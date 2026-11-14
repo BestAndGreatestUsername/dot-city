@@ -249,6 +249,11 @@ export interface Tuning {
     bruteFromWave: number;
     /** At most this many of the dead walk at once. */
     maxDead: number;
+    /** The dead rise this many steps (over reachable ground) outside a city. */
+    riseMin: number;
+    riseMax: number;
+    /** Seconds between working out again how the dead reach each city. */
+    fieldSeconds: number;
     blitzEconomy: number;
     blitzGrowth: number;
     blitzStartGold: number;
@@ -654,6 +659,12 @@ export interface GameState {
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
   wave: number;
   nextWave: number;
+  /**
+   * Apocalypse: for each colony (by id - 1), how many steps over open, unowned ground each
+   * square is from that colony's land (0 on it, -1 where the dead cannot reach it). The dead
+   * rise only where they can reach a city, and follow this in.
+   */
+  deadFields: Array<Int16Array | null>;
   /** The colony that met the mode's goal (0 while nobody has). */
   winner: number;
   colonies: Colony[];

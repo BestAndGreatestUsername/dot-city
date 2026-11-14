@@ -10,7 +10,7 @@
 
 import { unitTuning } from './catalog';
 import { nextFloat, nextInt } from './rng';
-import { cellAt } from './topo';
+import { cellAt, step as neighbour } from './topo';
 import { Terrain, UnitType, type GameState, type SimEvent, type Tuning } from './types';
 
 export const MODES = ['conquest', 'laststand', 'goldrush', 'apocalypse', 'blitz', 'sandbox'] as const;
@@ -110,46 +110,46 @@ function spawnWave(s: GameState, t: Tuning, events: SimEvent[]): void {
   for (const colony of s.colonies) {
     if (!colony.alive) continue;
     const tx = (colony.tower % w) + 1;
-    const ty = ((colony.tower / w) | 0) + 1;
-    // Two or three packs from different sides.
+    const field = s.deadFields[colony.id - 1];
+    if (!field) continue;
+    // Where the dead may rise: open, unowned ground a few steps outside this city, that
+    // connects to it on foot. (Never across water or behind a wall of rock.)
+    const spots: number[] = [];
+    for (let c = 0; c < field.length; c++) if (field[c] >= m.riseMin && field[c] <= m.riseMax) spots.push(c);
+    if (spots.length === 0 || perColony === 0) continue;
+    // Two or three packs, from different sides: each new spot as far as can be from the others.
     const packs = s.wave >= 3 ? 3 : 2;
+    const chosen: number[] = [];
     for (let p = 0; p < packs; p++) {
-      // Walk out from the tower until past the city's edge, then a few squares more.
-      let spot = -1;
-      for (let tries = 0; tries < 10 && spot < 0; tries++) {
-        const a = nextFloat(s) * Math.PI * 2;
-        let outside = 0;
-        for (let r = 3; r < 60; r++) {
-          const c = cellAt(s, Math.round(tx + Math.cos(a) * r), Math.round(ty + Math.sin(a) * r));
-          if (c < 0) break;
-          const open = s.terrain[c] === Terrain.Grass || s.terrain[c] === Terrain.Forest;
-          if (s.owner[c] !== 0 || !open) {
-            outside = 0;
-            continue;
-          }
-          if (++outside >= 3) {
+      let spot = spots[nextInt(s, spots.length)];
+      if (chosen.length > 0) {
+        let bestGap = -1;
+        for (let k = 0; k < 16; k++) {
+          const c = spots[nextInt(s, spots.length)];
+          let gap = Infinity;
+          for (const q of chosen) gap = Math.min(gap, Math.hypot((c % w) - (q % w), ((c / w) | 0) - ((q / w) | 0)));
+          if (gap > bestGap) {
+            bestGap = gap;
             spot = c;
-            break;
           }
         }
       }
-      if (spot < 0) continue;
+      chosen.push(spot);
       const sx = (spot % w) + 0.5;
       const sy = ((spot / w) | 0) + 0.5;
-      if (perColony === 0) break;
       const count = Math.max(1, Math.round(perColony / packs));
       for (let i = 0; i < count; i++) {
         const big = s.wave >= m.bruteFromWave && i === 0 && (s.wave + p) % 2 === 0;
         const type = big ? UnitType.Brute : UnitType.Zombie;
         const def = big ? brute : zombie;
-        // Scatter the pack over open ground around the spot.
+        // Scatter the pack over reachable ground around the spot.
         let x = sx;
         let y = sy;
         for (let k = 0; k < 6; k++) {
           const cx = sx + (nextFloat(s) - 0.5) * 3;
           const cy = sy + (nextFloat(s) - 0.5) * 3;
           const c = cellAt(s, Math.floor(cx), Math.floor(cy));
-          if (c >= 0 && s.owner[c] === 0 && (s.terrain[c] === Terrain.Grass || s.terrain[c] === Terrain.Forest)) {
+          if (c >= 0 && field[c] >= 2) {
             x = cx;
             y = cy;
             break;
@@ -185,9 +185,50 @@ function spawnWave(s: GameState, t: Tuning, events: SimEvent[]): void {
   s.navDirty = true;
 }
 
+/**
+ * How many steps each square is from a colony's land over open, unowned ground (0 on its land,
+ * -1 where nothing on foot can get to it from there).
+ */
+export function deadField(s: GameState, owner: number): Int16Array {
+  const n = s.kind.length;
+  const field = new Int16Array(n).fill(-1);
+  const queue = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  for (let c = 0; c < n; c++) {
+    if (s.owner[c] !== owner) continue;
+    field[c] = 0;
+    queue[tail++] = c;
+  }
+  while (head < tail) {
+    const c = queue[head++];
+    const next = field[c] + 1;
+    for (let d = 0; d < 4; d++) {
+      const nb = neighbour(s, c, d);
+      if (nb < 0 || field[nb] !== -1 || s.owner[nb] !== 0) continue;
+      if (s.terrain[nb] !== Terrain.Grass && s.terrain[nb] !== Terrain.Forest) continue;
+      field[nb] = next;
+      queue[tail++] = nb;
+    }
+  }
+  return field;
+}
+
 /** Each tick: keep score, raise the dead, and declare a winner when someone meets the mode's goal. */
 export function stepMode(s: GameState, t: Tuning, events: SimEvent[]): void {
   const m = t.modes;
+  if (s.mode === 'apocalypse') {
+    // Cities grow and fall: work out again, every few seconds, how the dead can reach each one.
+    const every = Math.round(m.fieldSeconds * t.tickRate);
+    const due = s.tick >= s.nextWave;
+    for (const colony of s.colonies) {
+      if (!colony.alive) {
+        s.deadFields[colony.id - 1] = null;
+        continue;
+      }
+      if (due || !s.deadFields[colony.id - 1] || (s.tick + colony.id * 7) % every === 0) s.deadFields[colony.id - 1] = deadField(s, colony.id);
+    }
+  }
   if (s.mode === 'apocalypse' && s.tick >= s.nextWave && s.colonies.some((c) => c.alive)) {
     spawnWave(s, t, events);
     s.nextWave = s.tick + Math.round(m.waveSeconds * t.tickRate);

@@ -3,6 +3,7 @@ import tuningJson from '../src/data/tuning.json';
 import { costOf, countFarmLinks, farmYieldAt, goldPerSecond } from '../src/sim/economy';
 import { chooseTarget } from '../src/sim/ai';
 import { generateMap, MAP_TYPES } from '../src/sim/mapgen';
+import { deadField, setupMode } from '../src/sim/modes';
 import { nextInt } from '../src/sim/rng';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, colonySize, createEmptyState, createGame, hashState, isSource, refreshAround } from '../src/sim/state';
@@ -396,6 +397,45 @@ describe('game modes', () => {
     while (s.wave < 3) step(s, tuning, later);
     const third = later.find((e) => e.type === 'wave' && e.wave === 3);
     if (first?.type === 'wave' && third?.type === 'wave') expect(third.count).toBeGreaterThan(first.count);
+  });
+
+  it('the dead only rise where they can walk to the city, and find their way round water', () => {
+    const W = 48;
+    const s = createEmptyState(W, W, 7, 'local');
+    addColony(s, 20 * W + 20, tuning);
+    // A lake ring around the city, with one gap to the east; beyond the ring, an island
+    // fully cut off by more water to the west.
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - 21, y - 21);
+        if (r > 9 && r < 11 && !(x > 28 && Math.abs(y - 21) <= 1)) s.terrain[y * W + x] = Terrain.Water;
+        if (x <= 4) s.terrain[y * W + x] = x === 4 ? Terrain.Water : Terrain.Grass;
+      }
+    }
+    setupMode(s, tuning, 'apocalypse');
+    s.nextWave = 0;
+    const events: SimEvent[] = [];
+    step(s, tuning, events);
+    const dead = s.units.filter((u) => u.owner === 0);
+    expect(dead.length).toBeGreaterThan(0);
+    const field = deadField(s, 1);
+    for (const u of dead) expect(field[cellAt(s, Math.floor(u.x), Math.floor(u.y))]).toBeGreaterThanOrEqual(0);
+    // And they get to the city, through the gap, and start chewing on it.
+    const later = run(s, 900);
+    expect(later.some((e) => e.type === 'hit' && s.owner[e.cell] === 1)).toBe(true);
+  });
+
+  it('a bewitched zombie fights for its new master without breaking anything', () => {
+    const s = createGame({ seed: 4, model: 'local', colonies: 2, tuning, bots: [2], mode: 'apocalypse' });
+    s.nextWave = s.tick;
+    run(s, 1);
+    const zombie = s.units.find((u) => u.owner === 0);
+    expect(zombie).toBeDefined();
+    if (!zombie) return;
+    zombie.owner = 1;
+    zombie.home = -1;
+    zombie.target = -1;
+    expect(() => run(s, 300)).not.toThrow();
   });
 
   it('a zombie bites the living of any colony, and towers shoot the dead', () => {

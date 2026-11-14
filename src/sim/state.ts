@@ -63,6 +63,7 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     mode: 'conquest',
     wave: 0,
     nextWave: 0,
+    deadFields: [],
     winner: 0,
     colonies: [],
   };

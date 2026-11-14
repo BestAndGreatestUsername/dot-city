@@ -187,6 +187,8 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Mage]: 3,
   [UnitType.Assassin]: 3,
   [UnitType.Gunship]: 5,
+  [UnitType.Zombie]: 1,
+  [UnitType.Brute]: 6,
 };
 
 interface View {

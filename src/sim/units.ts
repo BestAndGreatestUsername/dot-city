@@ -1040,6 +1040,22 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
     gx = (home.tower % w) + 1;
     gy = ((home.tower / w) | 0) + 1;
   }
+  // Without the living in sight, follow the reach map in, step by step, round water and rock.
+  const field = !victim && u.target !== undefined && u.target > 0 ? s.deadFields[u.target - 1] : null;
+  if (field && cell >= 0 && field[cell] > 0) {
+    let best = -1;
+    let bestValue = field[cell];
+    for (let d = 0; d < 4; d++) {
+      const n = neighbour(s, cell, d);
+      if (n < 0 || field[n] < 0 || field[n] >= bestValue) continue;
+      bestValue = field[n];
+      best = n;
+    }
+    if (best >= 0) {
+      moveToward(s, t, u, (best % w) + 0.5 + ((u.id % 5) - 2) * 0.08, ((best / w) | 0) + 0.5 + ((u.id % 7) - 3) * 0.06, def.speed);
+      return;
+    }
+  }
   if ((u.wanderUntil ?? 0) > s.tick) {
     // Stumble sideways round whatever was in the way.
     const dx = deltaX(s, u.x, gx);

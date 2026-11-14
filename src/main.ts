@@ -235,6 +235,9 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Mage]: ['mage', 'mages'],
   [UnitType.Assassin]: ['assassin', 'assassins'],
   [UnitType.Gunship]: ['gunship', 'gunships'],
+  // The dead join an army only when a Hex Tower bewitches them.
+  [UnitType.Zombie]: ['tame zombie', 'tame zombies'],
+  [UnitType.Brute]: ['tame brute', 'tame brutes'],
 };
 void UNIT_KEY;
 
@@ -792,7 +795,7 @@ function refreshArmyList(alive: Map<number, number>): void {
     }
     const chip = document.createElement('span');
     chip.className = 'chip';
-    chip.title = `${n} ${UNIT_NAMES[type][n === 1 ? 0 : 1]}`;
+    chip.title = `${n} ${UNIT_NAMES[type]?.[n === 1 ? 0 : 1] ?? 'units'}`;
     const img = document.createElement('img');
     img.src = src;
     img.alt = '';
