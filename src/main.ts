@@ -193,8 +193,8 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more.`,
   [Kind.MissileSilo]: `Every ${U.silo.cooldownSeconds} seconds it fires a missile at a random building (never a house) of the colony you are attacking, or of the nearest rival while you hold. Any range: it lands ${U.silo.flightSeconds} seconds later and blasts everything within ${U.silo.splash} squares.`,
   [Kind.NukeSilo]: `Every ${U.nuke.cooldownSeconds} seconds a nuclear warhead flies at a random building of the colony you are attacking. It lands ${U.nuke.flightSeconds} seconds later and flattens everything within ${U.nuke.splash} squares, armies included.`,
-  [Kind.Hex]: `Shoots nothing. Every enemy killed by a tower within ${U.hex.range} squares of it rises again, bewitched, with ${Math.round((U.hex.hypnoHealth ?? 0.5) * 100)}% health, and fights for you from then on (aircraft excepted). Dear, with a short reach: build it among your strongest towers.`,
-  [Kind.Teleport]: `Every ${U.teleport.cooldownSeconds} seconds it grabs the nearest group of attackers (everyone within ${U.teleport.splash} squares of the first) and flings them ${U.teleport.jumpMin} to ${U.teleport.jumpMax} squares away from your city, dazed for 3 seconds.`,
+  [Kind.Hex]: `Shoots nothing. Every enemy killed by a tower within ${U.hex.range} squares of it rises again, bewitched, at full health, and fights for you from then on (aircraft excepted). Dear, with a short reach: build it among your strongest towers.`,
+  [Kind.Teleport]: `Every ${U.teleport.cooldownSeconds} seconds it grabs the nearest group of attackers (everyone within ${U.teleport.splash} squares of the first) and flings them ${U.teleport.jumpMin} to ${U.teleport.jumpMax} squares away from your city, dazed for 3 seconds. Always onto ground they can walk back from.`,
   [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
   [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
   [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further.`,
@@ -1021,7 +1021,7 @@ function yieldsOf(kind: number): string[] {
       // Army buildings: how many units, and what each costs to keep.
       if (!isProducer(kind)) return [];
       const def = unitTuning(tuning, PRODUCES[kind]);
-      return [`KEEPS ${def.cap + me().mods.armySize} ${UNIT_NAMES[PRODUCES[kind]]?.[1]?.toUpperCase() ?? 'UNITS'}`, `UPKEEP ${((def.upkeep ?? 0) * 60).toFixed(1)} GOLD/MIN EACH`];
+      return [`KEEPS ${def.cap + me().mods.armySize} ${UNIT_NAMES[PRODUCES[kind]]?.[1]?.toUpperCase() ?? 'UNITS'}`];
     }
   }
 }
@@ -1123,7 +1123,6 @@ function refreshIncome(): void {
   }
   for (const [kind, r] of byKind) rows.push([KIND_NAMES[kind].toUpperCase(), r.total, `${r.count} · best ${r.best.toFixed(1)}`, SCIENCE.includes(kind) ? 'science' : 'gold']);
   if (colony.counts[Kind.Research] > 0) rows.push(['RESEARCH', (colony.counts[Kind.Research] - d.research) * e.researchSciencePerSecond * m.science * 60, `${colony.counts[Kind.Research]} buildings`, 'science']);
-  if (colony.upkeep > 0) rows.push(['ARMY UPKEEP', -colony.upkeep * 60, `${state.units.filter((u) => u.owner === PLAYER).length} units`, 'gold']);
   const html =
     '<h2>INCOME PER MINUTE <span class="h2-note">I</span></h2>' +
     rows
@@ -1181,7 +1180,7 @@ function refreshHud(): void {
   const fromFarms = (e.farmGoldPerSecond * (colony.counts[Kind.Farm] - d.farms) + e.farmNeighbourBonus * (colony.farmLinks - d.farmLinks)) * colony.mods.gold;
   const fromHouses = goldPerSecond(colony, tuning) - fromFarms - colony.bonusGold;
   const part = (label: string, value: number) => `<span>${label} <b>+${value.toFixed(1)}</b></span>`;
-  const split = part('HOUSES', fromHouses) + part('ECONOMY', fromFarms + colony.bonusGold) + (colony.upkeep > 0.005 ? `<span class="upkeep">ARMY <b>-${colony.upkeep.toFixed(1)}</b></span>` : '');
+  const split = part('HOUSES', fromHouses) + part('ECONOMY', fromFarms + colony.bonusGold);
   const splitEl = $('gold-split');
   if (splitEl.innerHTML !== split) splitEl.innerHTML = split;
   setText('res-science', `${Math.floor(colony.science)}/${nextThreshold(tuning, colony)}`);

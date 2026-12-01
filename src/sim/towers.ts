@@ -22,9 +22,10 @@ import { isProducer, towerRange, unitMaxHp, unitTuning, unlockTuning } from './c
 import { damageCell, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, deltaX, deltaY, dist, wrapPoint } from './topo';
+import { deadField } from './modes';
 import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
-import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
+import { Kind, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
 function bellFactor(s: GameState, t: Tuning, owner: number, x: number, y: number): number {
@@ -426,14 +427,18 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         ax /= len;
         ay /= len;
         const out = Math.atan2(ay, ax);
+        // Only ground that connects on foot to this colony's land: nobody is stranded on an island
+        // or behind a wall of rock.
+        const reach = deadField(s, owner);
         for (const u of group) {
-          for (let tries = 0; tries < 12; tries++) {
-            const angle = out + (nextFloat(s) - 0.5) * 1.8;
+          for (let tries = 0; tries < 24; tries++) {
+            // The first tries fan out away from the city; later ones look all round.
+            const angle = out + (nextFloat(s) - 0.5) * (tries < 12 ? 1.8 : Math.PI * 2);
             const jump = (spec.jumpMin ?? 12) + nextFloat(s) * ((spec.jumpMax ?? 20) - (spec.jumpMin ?? 12));
             const nx = first.x + Math.cos(angle) * jump;
             const ny = first.y + Math.sin(angle) * jump;
             const cell = cellAt(s, Math.floor(nx), Math.floor(ny));
-            if (cell < 0 || s.owner[cell] !== 0 || (s.terrain[cell] !== Terrain.Grass && s.terrain[cell] !== Terrain.Forest)) continue;
+            if (cell < 0 || reach[cell] < 1) continue;
             const p = { x: Math.floor(nx) + 0.5, y: Math.floor(ny) + 0.5 };
             wrapPoint(s, p);
             events.push({ type: 'teleport', x0: u.x, y0: u.y, x1: p.x, y1: p.y, owner });

@@ -1475,10 +1475,6 @@ body.on-title #view {
   cursor: pointer;
 }
 
-.gold-split .upkeep b {
-  color: #ff8a7a;
-}
-
 .panel.income {
   top: 230px;
   left: 12px;

@@ -108,15 +108,15 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Ballista | research | Longest range; a huge bolt at the toughest enemy in sight. |
 | Flame Tower | research | Short range; scorches every enemy near it at once. |
 | Bell Tower | research | Towers near it reload 40% faster. |
-| Frost Tower | research | Chills every enemy in range: half speed, half the strikes. |
+| Frost Tower | research | Chills every enemy in range: half speed, half the strikes. Barely hurts: the chill is its job. |
 | Lightning Tower | research | A bolt that leaps between up to five enemies. |
 | Shrine | research | Heals your squares, tower and units nearby. |
 | Bastion | research | A wall twice as tough again (1600 health). |
 | Thorn Wall | research | A tough wall (550 health) that cuts every enemy who strikes it for 6 damage. |
 | Cannon Tower | research | Long-range shells that blast whole groups. |
 | Obelisk | research | A beam that locks on and burns hotter the longer it holds. |
-| Hex Tower | research (Medieval) | 320 gold. Shoots nothing: every enemy killed by a tower within 2.5 squares of it rises again, bewitched, with half its health, and fights for you (aircraft excepted). |
-| Teleport Tower | research (Gunpowder) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds. |
+| Hex Tower | research (Medieval) | 320 gold. Shoots nothing: every enemy killed by a tower within 2.5 squares of it rises again, bewitched, at full health, and fights for you (aircraft excepted). |
+| Teleport Tower | research (Gunpowder) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds, always onto ground they can walk back from (never an island or behind rock). |
 | Marksman Tower | research (Gunpowder) | Range 8, armour-piercing; picks off the back line first (monks, bearers, sappers, mages, catapults, artillery). |
 | Radar | research (Industrial) | Every tower within 3 squares reaches 2 squares further. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
@@ -147,7 +147,7 @@ A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 min
 
 ### Army
 
-Every army building keeps a fixed number of its units alive, raising new ones for free, but **every living unit costs upkeep** (gold a second, shown as ARMY in the gold split and on each army building's card). With an empty treasury no new units are raised. Towers cost nothing to keep, are about twice as tough as they were, and ordinary soldiers only do 70% of their damage to them (siege units such as rams do full damage): a ring of towers is now a real defence, and an army is an investment.
+Every army building keeps a fixed number of its units alive, for free. Towers hit harder than they used to and ordinary soldiers only do 85% of their damage to them (siege units such as rams do full damage), so a ring of towers is a real defence; army buildings cost a little more.
 
 Units do not all march at the Center Tower. Some go for their own targets first:
 
@@ -204,7 +204,7 @@ Everything you hear is synthesised in the browser (no audio files):
 
 - **Projectiles** each have their own look: crossbow bolts streak, arrows arc with a wooden shaft and white fletching, ballista bolts leave a wake, cannonballs and boulders tumble on an arc with a smoke trail, mage fireballs glow violet, hexes spiral green, a marksman's shot is a hair-thin tracer, a railgun slug is a blinding cyan beam with rings rippling along it, gunships spit yellow tracers.
 - **Missiles and nukes** are in the air for a few seconds: a target marker (red for a missile, gold for a nuke) appears where they will land, and the warhead climbs, arcs and plunges with a flame and a smoke trail. The damage happens when it lands. A nuke flashes the screen white, sends a shockwave out and raises a mushroom cloud. Everyone is warned when a nuke is launched; you are warned when a missile is coming for you.
-- **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a minute right now (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), research and army upkeep. Hovering a placed money building also says what it is earning.
+- **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a minute right now (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), and research. Hovering a placed money building also says what it is earning.
 - **Defence view** (`G`): the reach of every one of your towers at once, so the gaps in your cover stand out.
 - **Hover a unit** to see whose it is, its health, and what it does.
 - **Health bars** have a dark frame, notches every quarter, green, then gold, then red as health falls, a pale chunk that shows what was just lost and drains away, and a blink below a quarter. Center Towers get a bigger bar framed in their colony's colour.

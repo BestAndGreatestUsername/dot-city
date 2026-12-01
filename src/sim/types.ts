@@ -237,8 +237,6 @@ export interface UnitTuning {
   stealth?: number;
   /** Ram: never fights units; it only batters squares. */
   noFight?: boolean;
-  /** Gold this unit costs its colony each second while it lives. */
-  upkeep?: number;
   /** What it goes for when attacking, before the enemy's tower: walls, defences, economy or army buildings. */
   goal?: 'walls' | 'defences' | 'economy' | 'army';
 }
@@ -600,8 +598,6 @@ export interface Colony {
   unlocked: number[];
   /** Houses touching a mountain or water (they earn a bonus), counted once a second. */
   terrainHouses: number;
-  /** Gold per second its living units cost, worked out each tick. */
-  upkeep: number;
   /** Gold and science per second from money and science buildings, worked out each tick. */
   bonusGold: number;
   bonusScience: number;

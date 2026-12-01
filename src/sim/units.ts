@@ -61,8 +61,6 @@ export function stepProduction(s: GameState, t: Tuning): void {
     const colony = s.colonies[s.owner[c] - 1];
     const mods = colony.mods;
     const cap = def.cap + mods.armySize;
-    // Broke: an empty treasury raises nobody new.
-    if (colony.gold < 1 && (def.upkeep ?? 0) > 0) continue;
     if ((living.get(c) ?? 0) >= cap) {
       s.timer[c] = 0;
       continue;

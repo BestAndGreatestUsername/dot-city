@@ -634,18 +634,23 @@ describe('the later ages: every new thing has its own job', () => {
     }
   });
 
-  it('towers are worth building: a crossbow tower shrugs off part of every soldier blow, and armies cost upkeep', () => {
+  it('a tower shrugs off part of every ordinary soldier blow; a ram does full damage', () => {
     const s = board();
     const tower = place(s, 10, 6, 2, Kind.Crossbow);
     s.colonies[0].order = 2;
     unit(s, 1, UnitType.Warrior, 9.5, 6.5, 1000).cooldown = 0;
     run(s, 1);
     expect(calm.health.crossbow - s.hp[tower]).toBeCloseTo(unitTuning(calm, UnitType.Warrior).damage * calm.combat.towerHardness, 0);
-    const gold = s.colonies[0].gold;
-    for (let i = 0; i < 10; i++) unit(s, 1, UnitType.Knight, 2.5, 9.5);
-    run(s, 10);
-    expect(s.colonies[0].upkeep).toBeGreaterThan(0.5);
-    expect(s.colonies[0].gold).toBeLessThan(gold + goldPerSecond(s.colonies[0], calm));
+  });
+
+  it('a teleport tower never strands anyone: they land on ground that walks back to the city', () => {
+    const s = board();
+    // A moat of water cuts off the whole east side: no landing over there.
+    for (let y = 0; y < H; y++) s.terrain[at(20, y)] = Terrain.Water;
+    place(s, 8, 6, 1, Kind.Teleport);
+    const group = [unit(s, 2, UnitType.Warrior, 11.5, 6.5), unit(s, 2, UnitType.Warrior, 12, 6.8)];
+    defend(s, 2);
+    for (const u of group) expect(u.x).toBeLessThan(20);
   });
 
   it('sappers go for walls, assassins for money buildings', () => {

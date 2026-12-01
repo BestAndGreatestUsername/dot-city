@@ -1,6 +1,6 @@
 // Gold, science and building prices (D7, D8), and what money and science buildings yield.
 
-import { ECONOMY, isLocked, SCIENCE, unitTuning, unlockTuning } from './catalog';
+import { ECONOMY, isLocked, SCIENCE, unlockTuning } from './catalog';
 import { isActive } from './health';
 import { ownFarmNeighbours } from './state';
 import { deltaX, deltaY, offset, step } from './topo';
@@ -236,14 +236,7 @@ export function refreshYields(s: GameState, t: Tuning): void {
   }
 }
 
-/** Gold per second every colony's living units cost. */
-function refreshUpkeep(s: GameState, t: Tuning): void {
-  for (const colony of s.colonies) colony.upkeep = 0;
-  for (const u of s.units) {
-    if (u.owner === 0 || u.hp <= 0) continue;
-    s.colonies[u.owner - 1].upkeep += unitTuning(t, u.type).upkeep ?? 0;
-  }
-}
+
 
 /**
  * Houses touching a mountain (a quarry) or water (a fishing village) earn extra. Counted once a
@@ -266,11 +259,10 @@ export function countTerrainHouses(s: GameState): void {
 export function stepEconomy(s: GameState, t: Tuning): void {
   if (s.tick % t.tickRate === 0) countTerrainHouses(s);
   refreshYields(s, t);
-  refreshUpkeep(s, t);
   for (const colony of s.colonies) {
     if (!colony.alive) continue;
-    // An army is paid for every second it lives; the treasury never goes below empty.
-    colony.gold = Math.max(0, colony.gold + (goldPerSecond(colony, t) - colony.upkeep) / t.tickRate);
+    // (An Alchemist burns gold: the treasury never goes below empty.)
+    colony.gold = Math.max(0, colony.gold + goldPerSecond(colony, t) / t.tickRate);
     colony.science += sciencePerSecond(colony, t) / t.tickRate;
   }
 }

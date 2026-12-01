@@ -104,7 +104,6 @@ export function addColony(s: GameState, towerCell: number, t: Tuning): Colony {
     age: 1,
     unlocked: [],
     bonusGold: 0,
-    upkeep: 0,
     terrainHouses: 0,
     bonusScience: 0,
     linkDirty: false,
