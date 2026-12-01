@@ -9,7 +9,7 @@ import { ownFarmNeighbours } from '../sim/state';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit } from '../sim/types';
 import { COLONY, PAL } from './palette';
 import { buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
-import { buildingYield } from '../sim/economy';
+import { buildingYield, earningAt } from '../sim/economy';
 import { ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
 import { deltaX, deltaY, step as neighbour } from '../sim/topo';
 
@@ -19,6 +19,10 @@ export interface ViewOptions {
   /** Kind of the selected building tool, or 0 for none. */
   toolKind: number;
   canConvertHover: boolean;
+  /** Show what each of the player's money and science buildings earns, over its roof. */
+  showIncome?: boolean;
+  /** Show the reach of every one of the player's towers at once. */
+  showRanges?: boolean;
 }
 
 interface Effect {
@@ -457,6 +461,13 @@ export class Renderer {
           this.burst(e.x, e.y + 0.3, 10, [PAL.groundDark, PAL.trunk, PAL.ground, '#5d6b4a'], now, 2, 1.2);
           effect('puff', -1, e.x, e.y + 0.2);
           break;
+        case 'teleport':
+          // Gone in a flash of violet light, and back in another far away.
+          this.burst(e.x0, e.y0, 8, [PAL.void, PAL.science, '#ffffff'], now, 1.8, -0.4);
+          this.burst(e.x1, e.y1, 8, [PAL.void, PAL.science, '#ffffff'], now + 80, 1.8, -0.4);
+          this.effects.push({ kind: 'blast', style: 'magic', radius: 0.8, start: now, cell: -1, x: e.x0, y: e.y0 });
+          this.effects.push({ kind: 'blast', style: 'magic', radius: 0.8, start: now + 80, cell: -1, x: e.x1, y: e.y1 });
+          break;
         case 'charm':
           this.floaters.push({ x: e.x, y: e.y - 0.7, text: 'BEWITCHED!', color: PAL.holy, start: now, life: 1100 });
           break;
@@ -779,6 +790,23 @@ export class Renderer {
     this.shots.length = keptShots;
 
     this.drawIncome(now, size, ox, oy, onScreen);
+    if (view.showIncome) this.drawIncomeView(size, ox, oy, onScreen);
+    if (view.showRanges) {
+      // The defence view: every tower's reach, faintly, so gaps in the cover stand out.
+      const me = s.colonies[this.player - 1];
+      for (const c of s.military) {
+        const k = s.kind[c];
+        if (s.owner[c] !== this.player || !isTower(k)) continue;
+        const range = towerRange(t, me, k);
+        if (range <= 0) continue;
+        const x = this.wx((c % s.width) + 0.5) * size - ox;
+        const y = this.wy(((c / s.width) | 0) + 0.5) * size - oy;
+        if (x < -range * size || y < -range * size || x > this.canvas.width + range * size || y > this.canvas.height + range * size) continue;
+        const support = k === Kind.Bell || k === Kind.Shrine || k === Kind.Hex || k === Kind.Radar || k === Kind.Factory || k === Kind.PowerPlant;
+        this.ring(x, y, range * size, z + 2, PAL.ink, 0.5);
+        this.ring(x, y, range * size, z, support ? PAL.holy : PAL.gold, 0.85);
+      }
+    }
     this.drawHarvest(now, size, ox, oy);
     this.drawParticles(now, size, ox, oy);
     this.drawFloaters(now, size, ox, oy);
@@ -1120,6 +1148,36 @@ export class Renderer {
     for (const id of this.seen.keys()) if (!alive.has(id)) {
       this.seen.delete(id);
       this.bornAt.delete(id);
+    }
+  }
+
+  /**
+   * The income view: over every money and science building of the player, what it earns a
+   * minute right now (gold in gold, science in teal; a spark when a Power Plant boosts it, and a
+   * zero in red when it earns nothing).
+   */
+  private drawIncomeView(size: number, ox: number, oy: number, onScreen: (x: number, y: number) => boolean): void {
+    const s = this.state;
+    const w = s.width;
+    const z = this.zoom;
+    for (const c of s.military) {
+      if (s.owner[c] !== this.player) continue;
+      const kind = s.kind[c];
+      if (!ECONOMY.includes(kind) && !SCIENCE.includes(kind)) continue;
+      const x = this.wx((c % w) + 0.5) * size - ox;
+      const y = this.wy(((c / w) | 0) + 0.5) * size - oy;
+      if (!onScreen(x, y)) continue;
+      const e = earningAt(s, this.tuning, c);
+      const science = SCIENCE.includes(kind);
+      const perMin = (science ? e.science : e.gold) * 60;
+      const label = (perMin >= 0 ? '+' : '') + perMin.toFixed(Math.abs(perMin) < 10 ? 1 : 0) + (e.powered ? '*' : '');
+      const color = Math.abs(perMin) < 0.05 || perMin < 0 ? PAL.bad : science ? PAL.science : PAL.gold;
+      const px = Math.max(8, z * 3.5);
+      this.ctx.font = `${Math.round(px)}px Silkscreen, monospace`;
+      const width = this.ctx.measureText(label).width;
+      this.ctx.fillStyle = 'rgba(18, 19, 31, 0.75)';
+      this.ctx.fillRect(Math.round(x - width / 2 - 3), Math.round(y - size * 0.55 - px / 2 - 2), Math.round(width + 6), Math.round(px + 4));
+      this.text(label, x - width / 2, y - size * 0.55, color, px);
     }
   }
 

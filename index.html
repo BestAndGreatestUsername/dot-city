@@ -60,7 +60,8 @@
           <b id="res-gold">0</b>
           <span id="res-gold-rate">+0/s</span>
         </div>
-        <div class="gold-split" id="gold-split" title="Where your gold comes from, per second"></div>
+        <div class="gold-split" id="gold-split" title="Where your gold comes from, per second. Click for the full breakdown (I)"></div>
+        <button id="btn-income" class="btn wide" title="Show what each money and science building earns (I)">INCOME VIEW</button>
         <div class="res" title="Science: made by research buildings. Fill the bar for a discovery.">
           <canvas id="icon-science" width="8" height="8"></canvas>
           <b id="res-science">0</b>
@@ -73,6 +74,8 @@
           <div class="meter hp"><i id="tower-bar"></i></div>
         </div>
       </div>
+
+      <div class="panel income hidden" id="income"></div>
 
       <div class="panel side right">
         <h2>MAP</h2>
@@ -116,7 +119,7 @@
           <kbd>DRAG</kbd> move map &nbsp;<kbd>WHEEL</kbd> zoom &nbsp;<kbd>H</kbd> home<br />
           <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd> building tabs &nbsp;<kbd>ESC</kbd> put a tool away<br />
           <kbd>SPACE</kbd> pause &nbsp;<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed &nbsp;<kbd>T</kbd> research<br />
-          <kbd>E</kbd> edge view &nbsp;<kbd>R</kbd> restart &nbsp;<kbd>M</kbd> this menu
+          <kbd>E</kbd> edge view &nbsp;<kbd>I</kbd> income view &nbsp;<kbd>G</kbd> defence view &nbsp;<kbd>R</kbd> restart &nbsp;<kbd>M</kbd> this menu
         </p>
         <div class="row">
           <button id="btn-help" class="btn">HOW TO PLAY</button>

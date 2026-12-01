@@ -75,8 +75,9 @@ export const Kind = {
   Alchemist: 59,
   University: 60,
   SpyDen: 61,
+  Teleport: 62,
 } as const;
-export const KIND_COUNT = 62;
+export const KIND_COUNT = 63;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -170,6 +171,11 @@ export interface UnlockTuning {
   charmHp?: number;
   /** Missile and nuke silos: seconds the warhead is in the air. */
   flightSeconds?: number;
+  /** Hex Tower: the share of full health a bewitched unit rises with. */
+  hypnoHealth?: number;
+  /** Teleport Tower: how far it flings a group, at least and at most. */
+  jumpMin?: number;
+  jumpMax?: number;
 }
 
 export interface UnitTuning {
@@ -231,6 +237,10 @@ export interface UnitTuning {
   stealth?: number;
   /** Ram: never fights units; it only batters squares. */
   noFight?: boolean;
+  /** Gold this unit costs its colony each second while it lives. */
+  upkeep?: number;
+  /** What it goes for when attacking, before the enemy's tower: walls, defences, economy or army buildings. */
+  goal?: 'walls' | 'defences' | 'economy' | 'army';
 }
 
 export interface Tuning {
@@ -375,6 +385,8 @@ export interface Tuning {
     defendRange: number;
     /** On Hold, enemies this many squares from the colony's land already count as intruders. */
     defendMargin: number;
+    /** Share of an ordinary soldier's damage that reaches a tower (siege does full damage). */
+    towerHardness: number;
     /** Seconds a square must go untouched before it starts to mend. */
     regenDelaySeconds: number;
     /** Share of full health a building or house mends per second; and the Center Tower. */
@@ -588,6 +600,8 @@ export interface Colony {
   unlocked: number[];
   /** Houses touching a mountain or water (they earn a bonus), counted once a second. */
   terrainHouses: number;
+  /** Gold per second its living units cost, worked out each tick. */
+  upkeep: number;
   /** Gold and science per second from money and science buildings, worked out each tick. */
   bonusGold: number;
   bonusScience: number;
@@ -726,6 +740,8 @@ export type SimEvent =
   | { type: 'nuke'; owner: number; victim: number; x: number; y: number }
   /** A Hex Tower bewitched an enemy unit: it now fights for `owner`. */
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
+  /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */
+  | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
   /** The ground itself changed (a sapper blasted a mountain away). */
   | { type: 'terrain'; cell: number }
   /** A unit was cut by the Thorn Wall it struck. */

@@ -65,11 +65,11 @@
       "costStep": 0
     },
     "barracks": {
-      "cost": 60,
+      "cost": 80,
       "costStep": 0
     },
     "kennel": {
-      "cost": 45,
+      "cost": 60,
       "costStep": 0
     }
   },
@@ -79,7 +79,7 @@
     "wall": 750,
     "farm": 2,
     "research": 40,
-    "crossbow": 80,
+    "crossbow": 145,
     "barracks": 90,
     "kennel": 70
   },
@@ -102,17 +102,18 @@
     "regenPerSecond": 0.05,
     "towerRegenPerSecond": 0.01,
     "defendRange": 32,
-    "defendMargin": 4
+    "defendMargin": 4,
+    "towerHardness": 0.7
   },
   "defence": {
     "crossbow": {
       "range": 5,
-      "damage": 6,
+      "damage": 10,
       "cooldownSeconds": 1
     },
     "tower": {
       "range": 6.5,
-      "damage": 8,
+      "damage": 12,
       "cooldownSeconds": 0.8
     }
   },
@@ -125,7 +126,8 @@
       "cap": 4,
       "spawnSeconds": 8,
       "rally": 0.1,
-      "rallyCap": 0.5
+      "rallyCap": 0.5,
+      "upkeep": 0.035
     },
     "shield": {
       "hp": 60,
@@ -135,7 +137,8 @@
       "cap": 4,
       "spawnSeconds": 12,
       "vsUnits": 0.7,
-      "towerArmor": 0.5
+      "towerArmor": 0.5,
+      "upkeep": 0.045
     },
     "hound": {
       "hp": 14,
@@ -145,7 +148,8 @@
       "cap": 6,
       "spawnSeconds": 6,
       "vsUnits": 0.5,
-      "plunder": 3
+      "plunder": 3,
+      "upkeep": 0.02
     },
     "archer": {
       "hp": 22,
@@ -157,7 +161,8 @@
       "range": 4,
       "siege": 0.15,
       "vsUnits": 1.3,
-      "shoots": true
+      "shoots": true,
+      "upkeep": 0.04
     },
     "spearman": {
       "hp": 45,
@@ -171,7 +176,8 @@
       "spearCooldownSeconds": 5,
       "vsUnits": 0.4,
       "throwSeconds": 4,
-      "spearVsUnits": 0.25
+      "spearVsUnits": 0.25,
+      "upkeep": 0.045
     },
     "knight": {
       "hp": 80,
@@ -183,7 +189,9 @@
       "chargeSeconds": 2,
       "chargeMultiplier": 3,
       "siege": 0.35,
-      "hunt": 6
+      "hunt": 6,
+      "upkeep": 0.07,
+      "goal": "army"
     },
     "catapult": {
       "hp": 50,
@@ -193,7 +201,8 @@
       "cap": 2,
       "spawnSeconds": 20,
       "range": 6,
-      "splash": 1.5
+      "splash": 1.5,
+      "upkeep": 0.08
     },
     "monk": {
       "hp": 30,
@@ -203,7 +212,8 @@
       "cap": 2,
       "spawnSeconds": 14,
       "range": 2.5,
-      "heal": 4
+      "heal": 4,
+      "upkeep": 0.04
     },
     "sapper": {
       "hp": 25,
@@ -212,7 +222,9 @@
       "cooldownSeconds": 1,
       "cap": 3,
       "spawnSeconds": 15,
-      "splash": 1.6
+      "splash": 1.6,
+      "upkeep": 0.04,
+      "goal": "walls"
     },
     "giant": {
       "hp": 420,
@@ -224,7 +236,8 @@
       "splash": 1.3,
       "siege": 1.5,
       "crush": true,
-      "armor": 0.6
+      "armor": 0.6,
+      "upkeep": 0.25
     },
     "bearer": {
       "hp": 40,
@@ -235,7 +248,8 @@
       "spawnSeconds": 14,
       "aura": 2.5,
       "auraDamage": 0.25,
-      "auraSpeed": 0.15
+      "auraSpeed": 0.15,
+      "upkeep": 0.04
     },
     "musketeer": {
       "hp": 40,
@@ -247,7 +261,8 @@
       "range": 5,
       "shoots": true,
       "antiHeavy": 2.5,
-      "siege": 0.3
+      "siege": 0.3,
+      "upkeep": 0.06
     },
     "artillery": {
       "hp": 60,
@@ -258,7 +273,8 @@
       "spawnSeconds": 22,
       "range": 9,
       "splash": 1.2,
-      "towersOnly": true
+      "towersOnly": true,
+      "upkeep": 0.1
     },
     "tank": {
       "hp": 260,
@@ -271,7 +287,8 @@
       "shoots": true,
       "splash": 1.2,
       "armor": 0.35,
-      "siege": 1.4
+      "siege": 1.4,
+      "upkeep": 0.18
     },
     "bomber": {
       "hp": 70,
@@ -281,7 +298,8 @@
       "cap": 2,
       "spawnSeconds": 30,
       "splash": 1.4,
-      "flies": true
+      "flies": true,
+      "upkeep": 0.15
     },
     "ram": {
       "hp": 140,
@@ -292,7 +310,9 @@
       "spawnSeconds": 18,
       "siege": 3,
       "armor": 0.5,
-      "noFight": true
+      "noFight": true,
+      "upkeep": 0.08,
+      "goal": "defences"
     },
     "mage": {
       "hp": 24,
@@ -304,7 +324,8 @@
       "range": 3.5,
       "shoots": true,
       "splash": 1.2,
-      "siege": 0.2
+      "siege": 0.2,
+      "upkeep": 0.06
     },
     "assassin": {
       "hp": 30,
@@ -315,7 +336,9 @@
       "spawnSeconds": 12,
       "stealth": 1.5,
       "siege": 1.2,
-      "vsUnits": 1.2
+      "vsUnits": 1.2,
+      "upkeep": 0.06,
+      "goal": "economy"
     },
     "gunship": {
       "hp": 90,
@@ -326,7 +349,8 @@
       "spawnSeconds": 26,
       "range": 3,
       "hunt": 8,
-      "flies": true
+      "flies": true,
+      "upkeep": 0.18
     },
     "zombie": {
       "hp": 30,
@@ -336,7 +360,8 @@
       "cap": 0,
       "spawnSeconds": 0,
       "siege": 1.5,
-      "hunt": 5
+      "hunt": 5,
+      "upkeep": 0
     },
     "brute": {
       "hp": 240,
@@ -347,7 +372,8 @@
       "spawnSeconds": 0,
       "siege": 2.5,
       "armor": 0.7,
-      "hunt": 4
+      "hunt": 4,
+      "upkeep": 0
     }
   },
   "ai": {
@@ -400,27 +426,27 @@
   "unlockables": {
     "ballista": {
       "cost": 70,
-      "health": 90,
+      "health": 155,
       "range": 8,
-      "damage": 26,
+      "damage": 40,
       "cooldownSeconds": 2.6
     },
     "flame": {
       "cost": 55,
-      "health": 80,
+      "health": 135,
       "range": 2.5,
-      "damage": 3,
+      "damage": 5,
       "cooldownSeconds": 0.5
     },
     "bell": {
       "cost": 50,
-      "health": 60,
+      "health": 120,
       "range": 3.5,
       "boost": 0.6
     },
     "frost": {
       "cost": 60,
-      "health": 80,
+      "health": 135,
       "range": 4.5,
       "damage": 1,
       "cooldownSeconds": 0.5,
@@ -429,9 +455,9 @@
     },
     "lightning": {
       "cost": 90,
-      "health": 90,
+      "health": 155,
       "range": 5.5,
-      "damage": 14,
+      "damage": 20,
       "cooldownSeconds": 1.6,
       "jumps": 4,
       "jumpRange": 2.5,
@@ -439,32 +465,32 @@
     },
     "shrine": {
       "cost": 70,
-      "health": 70,
+      "health": 140,
       "range": 3.5,
       "heal": 5,
       "cooldownSeconds": 1
     },
     "cannon": {
       "cost": 120,
-      "health": 140,
+      "health": 220,
       "range": 7,
-      "damage": 28,
+      "damage": 40,
       "cooldownSeconds": 3,
       "splash": 1.8
     },
     "obelisk": {
       "cost": 150,
-      "health": 150,
+      "health": 240,
       "range": 6.5,
       "damage": 3,
-      "maxDamage": 50,
+      "maxDamage": 70,
       "rampSeconds": 4
     },
     "mine": {
-      "cost": 60,
+      "cost": 70,
       "health": 60,
-      "gold": 0.3,
-      "per": 0.25
+      "gold": 0.25,
+      "per": 0.2
     },
     "fishery": {
       "cost": 50,
@@ -479,10 +505,10 @@
       "radius": 2
     },
     "bank": {
-      "cost": 160,
+      "cost": 140,
       "health": 120,
-      "rate": 0.005,
-      "cap": 4
+      "rate": 0.0025,
+      "cap": 1.2
     },
     "library": {
       "cost": 60,
@@ -499,42 +525,42 @@
     "academy": {
       "cost": 220,
       "health": 100,
-      "science": 1.6
+      "science": 0.9
     },
     "bastion": {
       "cost": 18,
       "health": 1600
     },
     "camp": {
-      "cost": 40,
+      "cost": 55,
       "health": 80
     },
     "archery": {
-      "cost": 55,
+      "cost": 75,
       "health": 70
     },
     "spearhall": {
-      "cost": 65,
+      "cost": 90,
       "health": 80
     },
     "stable": {
-      "cost": 85,
+      "cost": 115,
       "health": 90
     },
     "workshop": {
-      "cost": 100,
+      "cost": 135,
       "health": 90
     },
     "monastery": {
-      "cost": 70,
+      "cost": 95,
       "health": 60
     },
     "powder": {
-      "cost": 80,
+      "cost": 110,
       "health": 50
     },
     "lair": {
-      "cost": 180,
+      "cost": 245,
       "health": 160
     },
     "plaza": {
@@ -549,11 +575,11 @@
       "thorns": 6
     },
     "bannerhall": {
-      "cost": 75,
+      "cost": 100,
       "health": 80
     },
     "musket": {
-      "cost": 90,
+      "cost": 120,
       "health": 90
     },
     "press": {
@@ -570,26 +596,26 @@
     },
     "mgnest": {
       "cost": 110,
-      "health": 110,
+      "health": 170,
       "range": 6,
-      "damage": 2,
+      "damage": 3,
       "cooldownSeconds": 0.2
     },
     "artworks": {
-      "cost": 140,
+      "cost": 190,
       "health": 110
     },
     "tankworks": {
-      "cost": 200,
+      "cost": 270,
       "health": 160
     },
     "airfield": {
-      "cost": 220,
+      "cost": 295,
       "health": 140
     },
     "aa": {
       "cost": 120,
-      "health": 120,
+      "health": 185,
       "range": 7.5,
       "damage": 45,
       "cooldownSeconds": 1.2
@@ -609,24 +635,23 @@
       "flightSeconds": 2.2
     },
     "hex": {
-      "cost": 110,
-      "health": 80,
-      "range": 4.5,
-      "cooldownSeconds": 12,
-      "charmHp": 45
+      "cost": 320,
+      "health": 160,
+      "range": 2.5,
+      "hypnoHealth": 0.5
     },
     "marksman": {
       "cost": 100,
-      "health": 90,
+      "health": 155,
       "range": 8,
-      "damage": 34,
+      "damage": 48,
       "cooldownSeconds": 2.6
     },
     "railgun": {
       "cost": 230,
-      "health": 140,
+      "health": 220,
       "range": 10,
-      "damage": 80,
+      "damage": 110,
       "cooldownSeconds": 5
     },
     "radar": {
@@ -644,19 +669,19 @@
       "flightSeconds": 3.5
     },
     "ramworks": {
-      "cost": 90,
+      "cost": 120,
       "health": 100
     },
     "arcanum": {
-      "cost": 110,
+      "cost": 150,
       "health": 80
     },
     "guild": {
-      "cost": 95,
+      "cost": 130,
       "health": 70
     },
     "helipad": {
-      "cost": 240,
+      "cost": 325,
       "health": 130
     },
     "lumbermill": {
@@ -666,15 +691,16 @@
       "per": 0.12
     },
     "granary": {
-      "cost": 70,
+      "cost": 60,
       "health": 60,
-      "per": 0.015,
+      "per": 0.04,
       "radius": 2
     },
     "exchange": {
-      "cost": 200,
+      "cost": 160,
       "health": 100,
-      "per": 0.35
+      "per": 0.2,
+      "radius": 3
     },
     "alchemist": {
       "cost": 90,
@@ -691,7 +717,16 @@
     "spyden": {
       "cost": 110,
       "health": 60,
-      "per": 0.15
+      "per": 0.1
+    },
+    "teleport": {
+      "cost": 180,
+      "health": 135,
+      "range": 5,
+      "cooldownSeconds": 9,
+      "splash": 2,
+      "jumpMin": 14,
+      "jumpMax": 22
     }
   },
   "ages": [

@@ -1,6 +1,6 @@
 // Gold, science and building prices (D7, D8), and what money and science buildings yield.
 
-import { ECONOMY, isLocked, SCIENCE, unlockTuning } from './catalog';
+import { ECONOMY, isLocked, SCIENCE, unitTuning, unlockTuning } from './catalog';
 import { isActive } from './health';
 import { ownFarmNeighbours } from './state';
 import { deltaX, deltaY, offset, step } from './topo';
@@ -166,9 +166,15 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.Granary:
       return { gold: per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.Farm), science: 0 };
     case Kind.Exchange: {
-      // Every money building you own, anywhere (other exchanges excluded).
+      // Every money building of yours close by (other exchanges excluded): a trading quarter.
       let money = 0;
-      for (const k of ECONOMY) if (k !== Kind.Exchange) money += colony.counts[k];
+      const r = spec.radius ?? 3;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const n = offset(s, cell, dx, dy);
+          if (n >= 0 && n !== cell && s.owner[n] === owner && s.kind[n] !== Kind.Exchange && ECONOMY.includes(s.kind[n])) money++;
+        }
+      }
       return { gold: per * money, science: 0 };
     }
     case Kind.Alchemist:
@@ -186,42 +192,56 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
   }
 }
 
+/** Is a finished, connected Power Plant of this colony within reach of this square? */
+function powered(s: GameState, t: Tuning, cell: number, owner: number): boolean {
+  const plant = unlockTuning(t, Kind.PowerPlant);
+  if (!plant || s.colonies[owner - 1].counts[Kind.PowerPlant] === 0) return false;
+  const reach = plant.radius ?? 0;
+  const w = s.width;
+  for (const p of s.military) {
+    if (s.kind[p] !== Kind.PowerPlant || s.owner[p] !== owner || !isActive(s, p) || s.cutOff[p]) continue;
+    if (Math.abs(deltaX(s, cell % w, p % w)) <= reach && Math.abs(deltaY(s, (cell / w) | 0, (p / w) | 0)) <= reach) return true;
+  }
+  return false;
+}
+
+/**
+ * What the money or science building on this square earns right now, per second: nothing while
+ * it is going up or cut off, and more beside a Power Plant. This is what the income view shows.
+ */
+export function earningAt(s: GameState, t: Tuning, cell: number): { gold: number; science: number; powered: boolean } {
+  const kind = s.kind[cell];
+  const owner = s.owner[cell];
+  if (owner === 0 || (!ECONOMY.includes(kind) && !SCIENCE.includes(kind))) return { gold: 0, science: 0, powered: false };
+  if (!isActive(s, cell) || s.cutOff[cell] || !s.colonies[owner - 1].alive) return { gold: 0, science: 0, powered: false };
+  const y = buildingYield(s, t, cell, owner, kind);
+  const boost = y.gold > 0 && powered(s, t, cell, owner);
+  if (boost) y.gold *= 1 + (unlockTuning(t, Kind.PowerPlant)?.boost ?? 0);
+  return { gold: y.gold, science: y.science, powered: boost };
+}
+
 /** Add up what every finished, connected money and science building yields this tick. */
 export function refreshYields(s: GameState, t: Tuning): void {
   for (const colony of s.colonies) {
     colony.bonusGold = 0;
     colony.bonusScience = 0;
   }
-  // Finished, connected Power Plants by owner: money buildings near one earn more.
-  const plants = new Map<number, number[]>();
-  for (const c of s.military) {
-    if (s.kind[c] !== Kind.PowerPlant || !isActive(s, c) || s.cutOff[c]) continue;
-    const list = plants.get(s.owner[c]);
-    if (list) list.push(c);
-    else plants.set(s.owner[c], [c]);
-  }
-  const plant = unlockTuning(t, Kind.PowerPlant);
-  const w = s.width;
   for (const c of s.military) {
     const kind = s.kind[c];
     if (!ECONOMY.includes(kind) && !SCIENCE.includes(kind)) continue;
-    // Still being built, or cut off from the tower (D5): it yields nothing.
-    if (!isActive(s, c) || s.cutOff[c]) continue;
-    const owner = s.owner[c];
-    const colony = s.colonies[owner - 1];
-    if (!colony.alive) continue;
-    const y = buildingYield(s, t, c, owner, kind);
-    if (y.gold > 0) {
-      const reach = plant?.radius ?? 0;
-      for (const p of plants.get(owner) ?? []) {
-        if (Math.abs(deltaX(s, c % w, p % w)) <= reach && Math.abs(deltaY(s, (c / w) | 0, (p / w) | 0)) <= reach) {
-          y.gold *= 1 + (plant?.boost ?? 0);
-          break;
-        }
-      }
-    }
+    const y = earningAt(s, t, c);
+    const colony = s.colonies[s.owner[c] - 1];
     colony.bonusGold += y.gold;
     colony.bonusScience += y.science;
+  }
+}
+
+/** Gold per second every colony's living units cost. */
+function refreshUpkeep(s: GameState, t: Tuning): void {
+  for (const colony of s.colonies) colony.upkeep = 0;
+  for (const u of s.units) {
+    if (u.owner === 0 || u.hp <= 0) continue;
+    s.colonies[u.owner - 1].upkeep += unitTuning(t, u.type).upkeep ?? 0;
   }
 }
 
@@ -246,9 +266,11 @@ export function countTerrainHouses(s: GameState): void {
 export function stepEconomy(s: GameState, t: Tuning): void {
   if (s.tick % t.tickRate === 0) countTerrainHouses(s);
   refreshYields(s, t);
+  refreshUpkeep(s, t);
   for (const colony of s.colonies) {
     if (!colony.alive) continue;
-    colony.gold += goldPerSecond(colony, t) / t.tickRate;
+    // An army is paid for every second it lives; the treasury never goes below empty.
+    colony.gold = Math.max(0, colony.gold + (goldPerSecond(colony, t) - colony.upkeep) / t.tickRate);
     colony.science += sciencePerSecond(colony, t) / t.tickRate;
   }
 }

@@ -9,7 +9,8 @@
 //   Shrine     does not shoot: heals its own squares and units nearby
 //   Cannon     long range shells that blast everyone near where they land
 //   Obelisk    a beam that locks on and burns hotter the longer it holds
-//   Hex        bewitches a light enemy unit: it fights for you from then on
+//   Hex        does not shoot: whatever towers near it kill rises again on your side
+//   Teleport   flings a whole group of attackers far away from the city, dazed
 //   Marksman   long range, armour-piercing; picks off the back line first
 //   Railgun    a slug through every enemy in a straight line
 //   Radar      does not shoot: towers near it reach further
@@ -20,10 +21,10 @@
 import { isProducer, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { damageCell, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
-import { cellAt, deltaX, deltaY, dist } from './topo';
-import { nextInt } from './rng';
+import { cellAt, deltaX, deltaY, dist, wrapPoint } from './topo';
+import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
-import { Kind, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
 function bellFactor(s: GameState, t: Tuning, owner: number, x: number, y: number): number {
@@ -214,6 +215,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const x = (c % w) + 0.5;
     const y = ((c / w) | 0) + 0.5;
     const range = towerRange(t, colony, kind) + radarBonus(s, t, owner, x, y);
+    // Inside a Hex Tower's aura, whatever this tower kills rises again on its side.
+    setHex(s, t, events, hexAura(s, t, owner, x, y) ? owner : 0);
 
     if (kind === Kind.Obelisk) {
       fireObelisk(s, t, c, owner, x, y, range, enemiesIn, toughest);
@@ -368,32 +371,6 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         reload = spec.cooldownSeconds ?? 1;
         break;
       }
-      case Kind.Hex: {
-        // Bewitch the nearest light enemy: from now on it fights for this colony.
-        if (!spec) break;
-        let victim: Unit | null = null;
-        let best = Infinity;
-        enemiesIn(x, y, owner, range, (u, d) => {
-          if (unitMaxHp(t, s.colonies[u.owner - 1], u.type) > (spec.charmHp ?? 0)) return;
-          if (d < best) {
-            best = d;
-            victim = u;
-          }
-        });
-        const charmed = victim as Unit | null;
-        if (!charmed) break;
-        const from = charmed.owner;
-        charmed.owner = owner;
-        charmed.home = -1;
-        charmed.target = -1;
-        charmed.hp = Math.min(unitMaxHp(t, colony, charmed.type), charmed.hp + 10);
-        s.navDirty = true;
-        events.push({ type: 'shot', x0: x, y0: y, x1: charmed.x, y1: charmed.y, owner, style: 'hex' });
-        events.push({ type: 'blast', x: charmed.x, y: charmed.y, radius: 0.8, style: 'hex' });
-        events.push({ type: 'charm', owner, from, x: charmed.x, y: charmed.y });
-        reload = spec.cooldownSeconds ?? 1;
-        break;
-      }
       case Kind.Marksman: {
         // Picks off the back line first: healers, bearers, sappers, mages and siege engines.
         if (!spec) break;
@@ -433,6 +410,44 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         reload = spec.cooldownSeconds ?? 1;
         break;
       }
+      case Kind.Teleport: {
+        // Fling the nearest group of attackers far away, out from the city, and leave them dazed.
+        if (!spec) break;
+        const first = nearest(x, y, owner, range);
+        if (!first) break;
+        const group: Unit[] = [];
+        enemiesIn(first.x, first.y, owner, spec.splash ?? 2, (u) => group.push(u));
+        // Away from home: the direction from the Center Tower out through the group.
+        const hx = (colony.tower % w) + 1;
+        const hy = ((colony.tower / w) | 0) + 1;
+        let ax = deltaX(s, hx, first.x);
+        let ay = deltaY(s, hy, first.y);
+        const len = Math.hypot(ax, ay) || 1;
+        ax /= len;
+        ay /= len;
+        const out = Math.atan2(ay, ax);
+        for (const u of group) {
+          for (let tries = 0; tries < 12; tries++) {
+            const angle = out + (nextFloat(s) - 0.5) * 1.8;
+            const jump = (spec.jumpMin ?? 12) + nextFloat(s) * ((spec.jumpMax ?? 20) - (spec.jumpMin ?? 12));
+            const nx = first.x + Math.cos(angle) * jump;
+            const ny = first.y + Math.sin(angle) * jump;
+            const cell = cellAt(s, Math.floor(nx), Math.floor(ny));
+            if (cell < 0 || s.owner[cell] !== 0 || (s.terrain[cell] !== Terrain.Grass && s.terrain[cell] !== Terrain.Forest)) continue;
+            const p = { x: Math.floor(nx) + 0.5, y: Math.floor(ny) + 0.5 };
+            wrapPoint(s, p);
+            events.push({ type: 'teleport', x0: u.x, y0: u.y, x1: p.x, y1: p.y, owner });
+            u.x = p.x;
+            u.y = p.y;
+            // Dazed: slow for a few seconds.
+            u.slowFactor = 0.4;
+            u.slowUntil = s.tick + 3 * t.tickRate;
+            break;
+          }
+        }
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
       case Kind.Shrine: {
         if (!spec) break;
         if (healAround(s, t, colony, x, y, range, (spec.heal ?? 0), enemiesIn)) {
@@ -444,6 +459,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     }
     if (reload > 0) s.timer[c] = reload * m.towerReload * bellFactor(s, t, owner, x, y);
   }
+  setHex(s, t, events, 0);
 
   // Every Center Tower defends itself (D15).
   for (const colony of s.colonies) {
@@ -459,16 +475,60 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     // The Center Tower shoots at anything, aircraft included.
     const target = nearest(x, y, colony.id, def.range + colony.mods.towerRange, 'both');
     if (!target) continue;
+    setHex(s, t, events, hexAura(s, t, colony.id, x, y) ? colony.id : 0);
     hurt(t, target, def.damage * colony.mods.towerDamage);
+    setHex(s, t, events, 0);
     events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner: colony.id, style: 'bolt' });
     colony.towerReload = def.cooldownSeconds * colony.mods.towerReload * bellFactor(s, t, colony.id, x, y);
   }
 }
 
+/** The tower firing right now, if a Hex Tower's aura covers it: its kills rise on its side. */
+const hex = { owner: 0, s: null as GameState | null, t: null as Tuning | null, events: null as SimEvent[] | null };
+
+function setHex(s: GameState, t: Tuning, events: SimEvent[], owner: number): void {
+  hex.owner = owner;
+  hex.s = s;
+  hex.t = t;
+  hex.events = events;
+}
+
+/** Is this point inside the aura of one of the colony's finished Hex Towers? */
+function hexAura(s: GameState, t: Tuning, owner: number, x: number, y: number): boolean {
+  const colony = s.colonies[owner - 1];
+  if (!colony || colony.counts[Kind.Hex] === 0) return false;
+  const range = towerRange(t, colony, Kind.Hex);
+  const w = s.width;
+  for (const c of s.military) {
+    if (s.kind[c] !== Kind.Hex || s.owner[c] !== owner || !isActive(s, c)) continue;
+    if (dist(s, x, y, (c % w) + 0.5, ((c / w) | 0) + 0.5) <= range + 0.01) return true;
+  }
+  return false;
+}
+
+/** Hexed: the unit a tower just killed gets up again, bewitched, and fights for that tower's colony. */
+function hypnotize(u: Unit): void {
+  const s = hex.s;
+  const t = hex.t;
+  if (!s || !t) return;
+  const colony = s.colonies[hex.owner - 1];
+  const from = u.owner;
+  u.owner = hex.owner;
+  u.hp = unitMaxHp(t, colony, u.type) * (unlockTuning(t, Kind.Hex)?.hypnoHealth ?? 0.5);
+  u.home = -1;
+  u.target = -1;
+  u.cooldown = 10;
+  s.navDirty = true;
+  hex.events?.push({ type: 'blast', x: u.x, y: u.y, radius: 0.8, style: 'hex' });
+  hex.events?.push({ type: 'charm', owner: hex.owner, from, x: u.x, y: u.y });
+}
+
 /** Tower damage to a unit. Shields take only part of it; so do armoured units, unless the shot pierces armour. */
 function hurt(t: Tuning, u: Unit, damage: number, pierce = false): void {
   const def = unitTuning(t, u.type);
+  const was = u.hp;
   u.hp -= damage * (def.towerArmor ?? 1) * (pierce ? 1 : (def.armor ?? 1));
+  if (hex.owner > 0 && was > 0 && u.hp <= 0 && u.owner !== hex.owner && !def.flies) hypnotize(u);
 }
 
 /** Obelisk: hold the beam on one enemy; the longer it holds, the more it burns. */

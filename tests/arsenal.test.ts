@@ -504,17 +504,22 @@ describe('the later ages: every new thing has its own job', () => {
     expect(1000 - tank.hp).toBeLessThanOrEqual(10 * (mg.damage ?? 0) * (unitTuning(calm, UnitType.Tank).armor ?? 1) + 1e-6);
   });
 
-  it('bombers fly over walls to the most valuable building; only anti-air (and Center Towers) shoot them', () => {
+  it('bombers fly over walls to the dearest buildings, each to a different one; only anti-air (and Center Towers) shoot them', () => {
     const s = board();
     s.colonies[0].order = 2;
     for (let y = 0; y < H; y++) place(s, 22, y, 2, Kind.Wall);
     for (let y = 0; y < H; y++) place(s, 23, y, 2, Kind.Crossbow);
-    const prize = place(s, 30, 5, 2, Kind.Cannon);
+    place(s, 30, 5, 2, Kind.Cannon);
+    place(s, 30, 8, 2, Kind.Cannon);
     const bomber = unit(s, 1, UnitType.Bomber, 18.5, 5.5);
+    const wingman = unit(s, 1, UnitType.Bomber, 18.5, 6.5);
     bomber.target = -1;
-    const events = run(s, 80);
+    wingman.target = -1;
+    const events = run(s, 2);
+    expect(bomber.target).toBeGreaterThanOrEqual(0);
+    expect(wingman.target).not.toBe(bomber.target); // a squadron spreads its bombs
+    events.push(...run(s, 80));
     expect(bomber.hp).toBe(unitTuning(calm, UnitType.Bomber).hp); // crossbows cannot touch it
-    expect(s.kind[prize] !== Kind.Cannon || s.hp[prize] < calm.unlockables.cannon.health).toBe(true);
     expect(events.some((e) => e.type === 'blast')).toBe(true);
 
     const s2 = board();
@@ -601,14 +606,61 @@ describe('the later ages: every new thing has its own job', () => {
     expect(s.colonies[1].towerHp).toBeGreaterThan(tower * 0.5);
   });
 
-  it('a hex tower turns a light enemy to its side', () => {
+  it('a hex tower shoots nothing, but enemies killed by towers in its aura rise on your side', () => {
     const s = board();
     place(s, 6, 6, 1, Kind.Hex);
-    run(s, Math.round((calm.combat.buildSeconds + 0.5) * calm.tickRate));
-    const victim = unit(s, 2, UnitType.Warrior, 8.5, 6.5);
+    place(s, 7, 6, 1, Kind.Crossbow);
+    // Far from the hex, a second crossbow: its kills stay dead.
+    place(s, 6, 1, 1, Kind.Crossbow);
+    const near = unit(s, 2, UnitType.Warrior, 9.5, 6.5, 1);
+    const far = unit(s, 2, UnitType.Warrior, 8.5, 0.5, 1);
     const events = defend(s, 2);
     expect(events.some((e) => e.type === 'charm')).toBe(true);
-    expect(victim.owner).toBe(1);
+    expect(near.owner).toBe(1);
+    expect(near.hp).toBeGreaterThan(0);
+    expect(far.owner).toBe(2);
+    expect(far.hp).toBeLessThanOrEqual(0);
+  });
+
+  it('a teleport tower flings a group of attackers far from the city, dazed', () => {
+    const s = board();
+    place(s, 8, 6, 1, Kind.Teleport);
+    const group = [unit(s, 2, UnitType.Warrior, 11.5, 6.5), unit(s, 2, UnitType.Warrior, 12, 6.8), unit(s, 2, UnitType.Shield, 11.2, 7.1)];
+    const events = defend(s, 2);
+    expect(events.filter((e) => e.type === 'teleport').length).toBe(3);
+    for (const u of group) {
+      expect(Math.hypot(u.x - 8.5, u.y - 6.5)).toBeGreaterThan(8);
+      expect(u.slowUntil ?? 0).toBeGreaterThan(s.tick);
+    }
+  });
+
+  it('towers are worth building: a crossbow tower shrugs off part of every soldier blow, and armies cost upkeep', () => {
+    const s = board();
+    const tower = place(s, 10, 6, 2, Kind.Crossbow);
+    s.colonies[0].order = 2;
+    unit(s, 1, UnitType.Warrior, 9.5, 6.5, 1000).cooldown = 0;
+    run(s, 1);
+    expect(calm.health.crossbow - s.hp[tower]).toBeCloseTo(unitTuning(calm, UnitType.Warrior).damage * calm.combat.towerHardness, 0);
+    const gold = s.colonies[0].gold;
+    for (let i = 0; i < 10; i++) unit(s, 1, UnitType.Knight, 2.5, 9.5);
+    run(s, 10);
+    expect(s.colonies[0].upkeep).toBeGreaterThan(0.5);
+    expect(s.colonies[0].gold).toBeLessThan(gold + goldPerSecond(s.colonies[0], calm));
+  });
+
+  it('sappers go for walls, assassins for money buildings', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    const wall = place(s, 16, 2, 2, Kind.Wall);
+    const mine = place(s, 16, 9, 2, Kind.Mine);
+    const sapper = unit(s, 1, UnitType.Sapper, 12.5, 5.5);
+    const assassin = unit(s, 1, UnitType.Assassin, 12.5, 5.5);
+    const d0 = [Math.hypot(sapper.x - 16.5, sapper.y - 2.5), Math.hypot(assassin.x - 16.5, assassin.y - 9.5)];
+    run(s, 12);
+    expect(Math.hypot(sapper.x - 16.5, sapper.y - 2.5)).toBeLessThan(d0[0]);
+    expect(Math.hypot(assassin.x - 16.5, assassin.y - 9.5)).toBeLessThan(d0[1]);
+    void wall;
+    void mine;
   });
 
   it('a marksman shoots the healer behind the line first; a railgun pierces the whole line', () => {

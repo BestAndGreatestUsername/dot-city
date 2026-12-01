@@ -25,10 +25,11 @@
 //   Assassin  enemy towers only see it up close; fast and deadly
 //   Gunship   flies; rakes enemy units with fire; never touches buildings
 
-import { isAttacking, isProducer, PRODUCES, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { ECONOMY, isAttacking, isProducer, isTower, isWall, PRODUCES, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning } from './economy';
 import { damageCell, healthAt, isActive } from './health';
 import { defaultMods } from './research';
+import { nextInt } from './rng';
 import { passableFor, solidFor, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
@@ -60,6 +61,8 @@ export function stepProduction(s: GameState, t: Tuning): void {
     const colony = s.colonies[s.owner[c] - 1];
     const mods = colony.mods;
     const cap = def.cap + mods.armySize;
+    // Broke: an empty treasury raises nobody new.
+    if (colony.gold < 1 && (def.upkeep ?? 0) > 0) continue;
     if ((living.get(c) ?? 0) >= cap) {
       s.timer[c] = 0;
       continue;
@@ -385,6 +388,7 @@ function rallyMultiplier(s: GameState, blocks: Blocks, u: Unit, def: UnitTuning)
  * every enemy square around the one they strike.
  */
 function strikeSquare(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, c: number, damage: number, events: SimEvent[]): void {
+  if (isTower(s.kind[c]) && (def.siege ?? 1) < 2) damage *= t.combat.towerHardness;
   const wasHouse = s.kind[c] === Kind.House;
   const victim = s.owner[c];
   // Thorn Walls cut whoever strikes them.
@@ -674,6 +678,52 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       }
     }
 
+    // Some units go for one kind of building before anything else: sappers for walls, rams for
+    // towers, assassins for money and science, knights for the army buildings that raise defenders.
+    if (attacking && def.goal && s.tick >= (u.noChaseUntil ?? 0)) {
+      const goal = goalSquare(s, u, colony.order, def.goal);
+      if (goal >= 0) {
+        const gx = goal % w;
+        const gy = (goal / w) | 0;
+        const ddx = deltaX(s, cx, gx);
+        const ddy = deltaY(s, cy, gy);
+        if (Math.abs(ddx) + Math.abs(ddy) <= 1) {
+          claim(goal);
+          if (u.type === UnitType.Sapper) {
+            detonate(s, t, u, def, goal, baseDamage * siege, blocks, events);
+            continue;
+          }
+          if (u.cooldown === 0) {
+            const mult = strikeMultiplier(t, u, def);
+            strikeSquare(s, t, u, def, colony, goal, baseDamage * siege * mult, events);
+            events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: gx + 0.5, ty: gy + 0.5, owner: u.owner, heavy: mult > 1 || u.type === UnitType.Ram });
+            u.cooldown = cooldownTicks;
+          }
+          if (Math.abs(ddx) > 0) u.facing = ddx > 0 ? 1 : -1;
+          continue;
+        }
+        if (moveToward(s, t, u, gx + 0.5, gy + 0.5, speed, separation(s, blocks, u))) continue;
+        // Blocked: break through whatever enemy square stands in the way.
+        const dir = Math.abs(ddx) >= Math.abs(ddy) ? (ddx > 0 ? 1 : 3) : ddy > 0 ? 2 : 0;
+        const wall = neighbour(s, cell, dir);
+        if (wall >= 0 && solidFor(s, wall, u.owner)) {
+          claim(wall);
+          if (u.type === UnitType.Sapper) {
+            detonate(s, t, u, def, wall, baseDamage * siege, blocks, events);
+            continue;
+          }
+          if (u.cooldown === 0) {
+            strikeSquare(s, t, u, def, colony, wall, baseDamage * siege, events);
+            events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: (wall % w) + 0.5, ty: ((wall / w) | 0) + 0.5, owner: u.owner, heavy: false });
+            u.cooldown = cooldownTicks;
+          }
+          continue;
+        }
+        // No way through from here: follow the usual path for a while.
+        u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
+      }
+    }
+
     const field = attacking
       ? u.type === UnitType.Hound && colony.nav.raid
         ? colony.nav.raid
@@ -875,7 +925,7 @@ function stepBomber(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
     return;
   }
   // A target that is gone (or no longer the enemy's) is chosen again.
-  if (u.target === undefined || u.target < 0 || s.owner[u.target] !== victim.id) u.target = mostValuableBuilding(s, t, victim.id);
+  if (u.target === undefined || u.target < 0 || s.owner[u.target] !== victim.id) u.target = bomberTarget(s, t, u, victim.id);
   if (u.target < 0) return;
   const tx = (u.target % w) + 0.5;
   const ty = ((u.target / w) | 0) + 0.5;
@@ -1065,6 +1115,80 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
     gy = u.y + dx * side;
   }
   if (!moveToward(s, t, u, gx, gy, def.speed) && (u.wanderUntil ?? 0) <= s.tick) u.wanderUntil = s.tick + 15 + (u.id % 10);
+}
+
+/** Does this kind of square match what a unit goes for? */
+function matchesGoal(kind: number, goal: NonNullable<UnitTuning['goal']>): boolean {
+  switch (goal) {
+    case 'walls':
+      return isWall(kind);
+    case 'defences':
+      return isTower(kind);
+    case 'economy':
+      return ECONOMY.includes(kind) || SCIENCE.includes(kind) || kind === Kind.Research;
+    case 'army':
+      return isProducer(kind);
+  }
+}
+
+/**
+ * The nearest square of the target colony a unit goes for (walls, defences, economy or army
+ * buildings), within 12 squares, or -1. Remembered, and looked for again every two seconds.
+ */
+function goalSquare(s: GameState, u: Unit, victim: number, goal: NonNullable<UnitTuning['goal']>): number {
+  const keep = u.target !== undefined && u.target >= 0 && s.owner[u.target] === victim && matchesGoal(s.kind[u.target], goal);
+  if (keep && (s.tick + u.id) % 20 !== 0) return u.target as number;
+  const r = 12;
+  const cx = Math.floor(u.x);
+  const cy = Math.floor(u.y);
+  let best = -1;
+  let bestD = Infinity;
+  for (let y = cy - r; y <= cy + r; y++) {
+    for (let x = cx - r; x <= cx + r; x++) {
+      const c = cellAt(s, x, y);
+      if (c < 0 || s.owner[c] !== victim || !matchesGoal(s.kind[c], goal)) continue;
+      const d = Math.hypot(x + 0.5 - u.x, y + 0.5 - u.y);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+  }
+  u.target = best;
+  return best;
+}
+
+/** A sapper's charge goes off against a square: the squares around it, and the enemies near it. */
+function detonate(s: GameState, t: Tuning, u: Unit, def: UnitTuning, at: number, damage: number, blocks: Blocks, events: SimEvent[]): void {
+  const w = s.width;
+  const radius = def.splash ?? 1;
+  const bx = (at % w) + 0.5;
+  const by = ((at / w) | 0) + 0.5;
+  blastSquares(s, t, u.owner, bx, by, radius, damage, events);
+  forEachNearby(blocks, bx, by, radius, (o) => {
+    if (o.owner !== u.owner && dist(s, bx, by, o.x, o.y) <= radius) o.hp -= damage / 3;
+  });
+  events.push({ type: 'blast', x: bx, y: by, radius, style: 'cannon' });
+  u.hp = 0;
+}
+
+/**
+ * A bomber's next target: one of the target colony's dearest buildings that no other bomber of
+ * its colony is already flying at, so a squadron spreads its bombs instead of piling onto one.
+ */
+function bomberTarget(s: GameState, t: Tuning, u: Unit, victim: number): number {
+  const taken = new Set<number>();
+  for (const o of s.units) if (o !== u && o.owner === u.owner && o.type === UnitType.Bomber && o.target !== undefined && o.target >= 0) taken.add(o.target);
+  const options: Array<[number, number]> = [];
+  for (let c = 0; c < s.kind.length; c++) {
+    if (s.owner[c] !== victim || taken.has(c)) continue;
+    const kind = s.kind[c];
+    if (kind === Kind.House || kind === Kind.Farm || kind === Kind.Tower || kind === Kind.Wall) continue;
+    options.push([c, buildingTuning(t, kind)?.cost ?? 0]);
+  }
+  if (options.length === 0) return mostValuableBuilding(s, t, victim);
+  options.sort((p, q) => q[1] - p[1]);
+  return options[nextInt(s, Math.min(5, options.length))][0];
 }
 
 /** The most valuable building of a colony: the dearest one; the Center Tower only when nothing else is left. */

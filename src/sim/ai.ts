@@ -48,7 +48,7 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.Cannon]: 0.6,
   [Kind.Obelisk]: 0.5,
   [Kind.MachineGun]: 0.8,
-  [Kind.Hex]: 0.4,
+  [Kind.Teleport]: 0.4,
   [Kind.Marksman]: 0.6,
   [Kind.Railgun]: 0.6,
 };
@@ -100,7 +100,7 @@ export const DOCTRINES: Doctrine[] = [
   {
     // Turtles behind towers and bastions, then rolls forward with shields, archers and catapults.
     name: 'Fortress',
-    research: { ballista: 3, frost: 3, cannon: 3, bell: 3, bastion: 3, lightning: 2, obelisk: 2, shrine: 2, barracks: 2, archery: 2, workshop: 2, masonry: 3, engineering: 3, clockwork: 3, artillery: 3, citadel: 3, thorns: 3, mgnest: 3, aa: 3, musket: 2, marksman: 3, railgun: 3, radar: 3, hex: 2, concrete: 3, lodge: 3, ballistics: 3, satellites: 3, phalanx: 2 },
+    research: { ballista: 3, frost: 3, cannon: 3, bell: 3, bastion: 3, lightning: 2, obelisk: 2, shrine: 2, barracks: 2, archery: 2, workshop: 2, masonry: 3, engineering: 3, clockwork: 3, artillery: 3, citadel: 3, thorns: 3, mgnest: 3, aa: 3, musket: 2, marksman: 3, railgun: 3, radar: 3, hex: 2, teleport: 3, concrete: 3, lodge: 3, ballistics: 3, satellites: 3, phalanx: 2 },
     army: { [Kind.Barracks]: 3, [Kind.Archery]: 3, [Kind.Workshop]: 2 },
     defence: { [Kind.Ballista]: 2, [Kind.Cannon]: 2, [Kind.Frost]: 1.5, [Kind.Flame]: 1.5, [Kind.Marksman]: 2, [Kind.Railgun]: 2 },
     defenceScale: 2.4,
@@ -377,7 +377,7 @@ function bestSupportCell(v: View, kind: number): number {
         const k = s.kind[n];
         if (k === kind) crowded = true;
         const serves =
-          kind === Kind.Bell || kind === Kind.Radar ? isAttacking(k) : kind === Kind.Factory ? PRODUCERS.includes(k) : kind === Kind.PowerPlant ? ECONOMY.includes(k) : k !== Kind.House;
+          kind === Kind.Bell || kind === Kind.Radar || kind === Kind.Hex ? isAttacking(k) : kind === Kind.Factory ? PRODUCERS.includes(k) : kind === Kind.PowerPlant ? ECONOMY.includes(k) : k !== Kind.House;
         if (serves) score++;
       }
     }
@@ -668,6 +668,14 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       have: colony.counts[Kind.NukeSilo],
       kinds: [Kind.NukeSilo],
       place: () => bestInnerCell(v),
+    },
+    {
+      // The Hex Tower is dear: one among a cluster of towers, once there are enough of them.
+      weight: 0.4,
+      want: isLocked(colony, Kind.Hex) ? 0 : Math.floor(defences / 8),
+      have: colony.counts[Kind.Hex],
+      kinds: [Kind.Hex],
+      place: (k) => bestSupportCell(v, k),
     },
     {
       weight: 0.45,

@@ -133,6 +133,14 @@ const SOUNDS: Record<string, { tones: Tone[]; gap: number }> = {
     ],
     gap: 700,
   },
+  warp: {
+    tones: [
+      { wave: 'sine', freq: 200, to: 1600, dur: 0.25, vol: 0.09 },
+      { wave: 'triangle', freq: 1600, to: 300, dur: 0.3, vol: 0.06, delay: 0.12 },
+      { wave: 'noise', freq: 3000, to: 6000, dur: 0.2, vol: 0.05, filter: 'bandpass', q: 3 },
+    ],
+    gap: 250,
+  },
   // Blasts and magic.
   fire: { tones: [{ wave: 'noise', freq: 1400, to: 600, dur: 0.3, vol: 0.14, filter: 'bandpass', q: 0.8 }], gap: 120 },
   frost: {

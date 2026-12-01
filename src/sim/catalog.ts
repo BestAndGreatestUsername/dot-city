@@ -63,6 +63,7 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.Alchemist]: 'alchemist',
   [Kind.University]: 'university',
   [Kind.SpyDen]: 'spyden',
+  [Kind.Teleport]: 'teleport',
 };
 
 /** Research key of every building that has to be unlocked before it can be built. */
@@ -136,9 +137,9 @@ export function unitMaxHp(t: Tuning, colony: Colony | undefined, type: number): 
 }
 
 /** Towers that hurt enemy units. */
-export const ATTACKING: number[] = [Kind.Crossbow, Kind.Ballista, Kind.Flame, Kind.Frost, Kind.Lightning, Kind.Cannon, Kind.Obelisk, Kind.MachineGun, Kind.AABattery, Kind.MissileSilo, Kind.Hex, Kind.Marksman, Kind.Railgun, Kind.NukeSilo];
+export const ATTACKING: number[] = [Kind.Crossbow, Kind.Ballista, Kind.Flame, Kind.Frost, Kind.Lightning, Kind.Cannon, Kind.Obelisk, Kind.MachineGun, Kind.AABattery, Kind.MissileSilo, Kind.Marksman, Kind.Railgun, Kind.NukeSilo, Kind.Teleport];
 /** Buildings that help their own side instead: towers that boost or heal, and the production and power boosters. */
-export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar];
+export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex];
 export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.LumberMill, Kind.Granary, Kind.Exchange];
 export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen];
 /** Buildings that speed up the growth of the city around them. */

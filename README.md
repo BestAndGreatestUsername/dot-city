@@ -115,7 +115,8 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Thorn Wall | research | A tough wall (550 health) that cuts every enemy who strikes it for 6 damage. |
 | Cannon Tower | research | Long-range shells that blast whole groups. |
 | Obelisk | research | A beam that locks on and burns hotter the longer it holds. |
-| Hex Tower | research (Medieval) | Every 12 seconds it bewitches the nearest light enemy (45 health or less): it fights for you from then on. |
+| Hex Tower | research (Medieval) | 320 gold. Shoots nothing: every enemy killed by a tower within 2.5 squares of it rises again, bewitched, with half its health, and fights for you (aircraft excepted). |
+| Teleport Tower | research (Gunpowder) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds. |
 | Marksman Tower | research (Gunpowder) | Range 8, armour-piercing; picks off the back line first (monks, bearers, sappers, mages, catapults, artillery). |
 | Radar | research (Industrial) | Every tower within 3 squares reaches 2 squares further. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
@@ -127,26 +128,37 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | --- | --- | --- |
 | Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.01 gold/s, +0.0075 for every farm touching it: alone it earns half a house, in a full block twice a house. |
 | Research building | start | 0.2 science/s. |
-| Mine | research | 0.3 gold/s, +0.25 for every mountain around it: up to about 2 gold/s on a ridge. |
+| Mine | research | 0.25 gold/s, +0.2 for every mountain around it. |
 | Fishery | research | 0.25 gold/s, +0.12 for every water square around it. |
 | Library | research | 0.3 science/s, +0.15 for every science building touching it. |
 | Market | research | +0.045 gold/s for every house of yours within 2 squares. |
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
-| Bank | research | 0.5% of your saved gold every second, up to 4 gold/s. |
-| Academy | research | 1.6 science/s anywhere. |
+| Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
+| Academy | research | 0.9 science/s anywhere. |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
 | Lumber Mill | research (Medieval) | 0.2 gold/s, +0.12 for every forest square still standing around it. |
-| Granary | research (Medieval) | +0.015 gold/s for every farm of yours within 2 squares. |
+| Granary | research (Medieval) | +0.04 gold/s for every farm of yours within 2 squares. |
 | Alchemist | research (Medieval) | Burns 0.4 gold/s into 0.6 science/s (stops when your treasury is empty). |
-| Spy Den | research (Gunpowder) | +0.15 science/s for every rival still standing. |
+| Spy Den | research (Gunpowder) | +0.1 science/s for every rival still standing. |
 | University | research (Industrial) | +0.012 science/s for every house of yours within 3 squares. |
-| Stock Exchange | research (Modern) | +0.35 gold/s for every money building you own, anywhere. |
+| Stock Exchange | research (Modern) | +0.2 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
 
 A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 minutes a typical colony earns about 40% of its gold from houses, 25% from farms and a third from money buildings. Under your gold, the status panel splits your income into **HOUSES** and **ECONOMY** (farms plus every money building). Every 8 seconds each block of farms shows the gold it harvested over its middle, and hovering a farm says exactly what it earns and how much its neighbours add. When you are placing a money or science building, the tip bar shows what it would earn on the square under the cursor, and every money and science building pops its earnings over its roof every few seconds.
 
 ### Army
 
-Every army building keeps a fixed number of its units alive, for free. Every unit changes a battle in its own way, with a clear strength and a clear weakness:
+Every army building keeps a fixed number of its units alive, raising new ones for free, but **every living unit costs upkeep** (gold a second, shown as ARMY in the gold split and on each army building's card). With an empty treasury no new units are raised. Towers cost nothing to keep, are about twice as tough as they were, and ordinary soldiers only do 70% of their damage to them (siege units such as rams do full damage): a ring of towers is now a real defence, and an army is an investment.
+
+Units do not all march at the Center Tower. Some go for their own targets first:
+
+- **Hounds** raid houses all around the city.
+- **Sappers** run for the walls and blow them apart.
+- **Rams** go for the towers.
+- **Assassins** slip past the towers for money and science buildings.
+- **Knights** ride down units and go for the army buildings that raise defenders.
+- **Bombers** each pick a different one of the dearest buildings, so a squadron spreads its bombs.
+
+Every unit changes a battle in its own way, with a clear strength and a clear weakness:
 
 | Building | Unit | Role | Strength | Weakness |
 | --- | --- | --- | --- | --- |
@@ -192,6 +204,9 @@ Everything you hear is synthesised in the browser (no audio files):
 
 - **Projectiles** each have their own look: crossbow bolts streak, arrows arc with a wooden shaft and white fletching, ballista bolts leave a wake, cannonballs and boulders tumble on an arc with a smoke trail, mage fireballs glow violet, hexes spiral green, a marksman's shot is a hair-thin tracer, a railgun slug is a blinding cyan beam with rings rippling along it, gunships spit yellow tracers.
 - **Missiles and nukes** are in the air for a few seconds: a target marker (red for a missile, gold for a nuke) appears where they will land, and the warhead climbs, arcs and plunges with a flame and a smoke trail. The damage happens when it lands. A nuke flashes the screen white, sends a shockwave out and raises a mushroom cloud. Everyone is warned when a nuke is launched; you are warned when a missile is coming for you.
+- **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a minute right now (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), research and army upkeep. Hovering a placed money building also says what it is earning.
+- **Defence view** (`G`): the reach of every one of your towers at once, so the gaps in your cover stand out.
+- **Hover a unit** to see whose it is, its health, and what it does.
 - **Health bars** have a dark frame, notches every quarter, green, then gold, then red as health falls, a pale chunk that shows what was just lost and drains away, and a blink below a quarter. Center Towers get a bigger bar framed in their colony's colour.
 - **Volume:** MUSIC and SOUND in the menu (`M`), in steps of 25%, remembered between visits. Sound starts on your first click, as browsers require.
 
@@ -261,6 +276,8 @@ Every rival is run by an AI under the same rules and prices as you. Each follows
 | `Space` | Pause or resume (building and orders still work while paused) |
 | `1` `2` `3` | Game speed |
 | `E` | Edge view: highlights the squares that can still grow |
+| `I` | Income view: what every money and science building earns, and the full breakdown |
+| `G` | Defence view: the reach of all your towers |
 | `H` | Jump back to your tower |
 | `T` | Reopen the research card |
 | `R` | Restart this map |

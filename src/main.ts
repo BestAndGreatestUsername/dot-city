@@ -28,14 +28,16 @@ import {
   unitTuning,
   unlockTuning,
   type Category,
+  ECONOMY,
+  SCIENCE,
 } from './sim/catalog';
-import { buildingYield, canAfford, costOf, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
+import { buildingYield, canAfford, costOf, earningAt, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
 import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
 import { applyCommand, canConvert, step } from './sim/sim';
 import { colonySize, createGame, isGrowable, isSource, ownFarmNeighbours } from './sim/state';
-import { Kind, Terrain, UnitType, type GameState, type GrowthModel, type SimEvent, type Tuning } from './sim/types';
+import { Kind, Terrain, UnitType, type GameState, type GrowthModel, type SimEvent, type Tuning, type Unit } from './sim/types';
 
 const tuning = tuningJson as Tuning;
 const PLAYER = 1;
@@ -109,6 +111,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Marksman, name: 'MARKSMAN', label: 'Marksman Tower' },
       { kind: Kind.Railgun, name: 'RAILGUN', label: 'Railgun' },
       { kind: Kind.Radar, name: 'RADAR', label: 'Radar' },
+      { kind: Kind.Teleport, name: 'TELEPORT', label: 'Teleport Tower' },
       { kind: Kind.NukeSilo, name: 'NUKE', label: 'Nuke Silo' },
     ],
   },
@@ -190,13 +193,14 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more.`,
   [Kind.MissileSilo]: `Every ${U.silo.cooldownSeconds} seconds it fires a missile at a random building (never a house) of the colony you are attacking, or of the nearest rival while you hold. Any range: it lands ${U.silo.flightSeconds} seconds later and blasts everything within ${U.silo.splash} squares.`,
   [Kind.NukeSilo]: `Every ${U.nuke.cooldownSeconds} seconds a nuclear warhead flies at a random building of the colony you are attacking. It lands ${U.nuke.flightSeconds} seconds later and flattens everything within ${U.nuke.splash} squares, armies included.`,
-  [Kind.Hex]: `Every ${U.hex.cooldownSeconds} seconds it bewitches the nearest light enemy in range (${U.hex.charmHp} health or less): it fights for you from then on.`,
+  [Kind.Hex]: `Shoots nothing. Every enemy killed by a tower within ${U.hex.range} squares of it rises again, bewitched, with ${Math.round((U.hex.hypnoHealth ?? 0.5) * 100)}% health, and fights for you from then on (aircraft excepted). Dear, with a short reach: build it among your strongest towers.`,
+  [Kind.Teleport]: `Every ${U.teleport.cooldownSeconds} seconds it grabs the nearest group of attackers (everyone within ${U.teleport.splash} squares of the first) and flings them ${U.teleport.jumpMin} to ${U.teleport.jumpMax} squares away from your city, dazed for 3 seconds.`,
   [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
   [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
   [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further.`,
   [Kind.LumberMill]: 'Earns gold, and more for every forest square still standing around it.',
   [Kind.Granary]: `Earns gold for every farm of yours within ${U.granary.radius} squares.`,
-  [Kind.Exchange]: 'Earns gold for every money building you own, anywhere in your city.',
+  [Kind.Exchange]: `Earns gold for every money building of yours within ${U.exchange.radius} squares: build it in the middle of a trading quarter.`,
   [Kind.Alchemist]: `Turns gold into science: burns ${U.alchemist.upkeep} gold a second for ${U.alchemist.science} science. Stops when your treasury is empty.`,
   [Kind.University]: `Makes science for every house of yours within ${U.university.radius} squares.`,
   [Kind.SpyDen]: 'Steals science from every rival still standing: worth most early, in a crowded game.',
@@ -213,6 +217,47 @@ function unlockedBy(kind: number): string {
   const key = UNLOCK_KEY[kind];
   const option = RESEARCH.find((o) => o.unlock === key);
   return option ? option.name : 'research';
+}
+
+/** What each unit does, in a sentence, for the hover line. */
+const UNIT_ROLES: Record<number, string> = {
+  [UnitType.Warrior]: 'The mob: hits harder beside other warriors.',
+  [UnitType.Shield]: 'The escort: towers shoot it first, and it takes half their damage.',
+  [UnitType.Hound]: 'The raider: dodges fights and loots houses around the city.',
+  [UnitType.Archer]: 'The defender: shoots units from range; barely scratches buildings.',
+  [UnitType.Spearman]: 'The line-breaker: hurls spears through rows of buildings.',
+  [UnitType.Knight]: 'The hunter: rides down units, and goes for army buildings.',
+  [UnitType.Catapult]: 'Lobs boulders at towers from beyond their reach.',
+  [UnitType.Monk]: 'Heals the army around it. Never fights.',
+  [UnitType.Sapper]: 'Runs for the walls and blows them apart (and blasts through mountains).',
+  [UnitType.Giant]: 'Its stomp hits everyone around it and crushes buildings.',
+  [UnitType.Bearer]: 'Everyone near its banner hits harder and moves faster.',
+  [UnitType.Musketeer]: 'Huge armour-piercing shots: deadly to heavy units.',
+  [UnitType.Artillery]: 'Outranges every tower, and shells only towers.',
+  [UnitType.Tank]: 'Armoured; its shells hit everything in an area.',
+  [UnitType.Bomber]: 'Flies over everything to bomb the dearest buildings, each bomber its own.',
+  [UnitType.Ram]: 'Armoured; goes for the towers and smashes them. Never fights units.',
+  [UnitType.Mage]: 'Fireballs that burst over whole groups.',
+  [UnitType.Assassin]: 'Towers cannot see it till it is close; it goes for money and science buildings.',
+  [UnitType.Gunship]: 'Flies, and hunts units from the air.',
+  [UnitType.Zombie]: 'Bites the living and chews through anything.',
+  [UnitType.Brute]: 'A hulking zombie: slow, tough, and smashes buildings.',
+};
+
+/** The unit standing on (or nearest the middle of) this square, if any. */
+function unitAt(cell: number): Unit | null {
+  const x = (cell % state.width) + 0.5;
+  const y = ((cell / state.width) | 0) + 0.5;
+  let best: Unit | null = null;
+  let bestD = 0.75;
+  for (const u of state.units) {
+    const d = Math.hypot(u.x - x, u.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = u;
+    }
+  }
+  return best;
 }
 
 const UNIT_NAMES: Record<number, [string, string]> = {
@@ -313,6 +358,9 @@ function playEvents(): void {
       case 'airborne':
         sound.play('warn');
         break;
+      case 'teleport':
+        sound.play('warp', 1, { x: e.x0, y: e.y0 }, ear);
+        break;
       case 'rise':
         sound.play('groan', 0.8, { x: e.x, y: e.y }, ear);
         break;
@@ -366,6 +414,10 @@ const settings = {
   speed: 1,
   paused: true,
   showEdge: false,
+  /** The income view: each money and science building shows what it earns. */
+  showIncome: false,
+  /** The defence view: every tower's reach at once. */
+  showRanges: false,
   /** Kind of the selected building tool, or 0 for none. */
   tool: 0 as number,
   /** The hotbar tab on show. */
@@ -956,7 +1008,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Granary:
       return [`+${g(spec?.per ?? 0)} GOLD/MIN PER FARM WITHIN ${spec?.radius}`];
     case Kind.Exchange:
-      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER MONEY BUILDING YOU OWN`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER MONEY BUILDING WITHIN ${spec?.radius}`];
     case Kind.Alchemist:
       return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `COSTS ${g(spec?.upkeep ?? 0)} GOLD/MIN`];
     case Kind.University:
@@ -965,8 +1017,12 @@ function yieldsOf(kind: number): string[] {
       return [`+${sc(spec?.per ?? 0)} SCIENCE/MIN PER RIVAL ALIVE`];
     case Kind.Radar:
       return [`TOWERS +${spec?.boost} RANGE WITHIN ${spec?.radius}`];
-    default:
-      return [];
+    default: {
+      // Army buildings: how many units, and what each costs to keep.
+      if (!isProducer(kind)) return [];
+      const def = unitTuning(tuning, PRODUCES[kind]);
+      return [`KEEPS ${def.cap + me().mods.armySize} ${UNIT_NAMES[PRODUCES[kind]]?.[1]?.toUpperCase() ?? 'UNITS'}`, `UPKEEP ${((def.upkeep ?? 0) * 60).toFixed(1)} GOLD/MIN EACH`];
+    }
   }
 }
 
@@ -986,7 +1042,6 @@ function statsFor(kind: number): string[] {
   }
   if (isProducer(kind)) {
     const def = unitTuning(tuning, PRODUCES[kind]);
-    out.push(`${def.cap + colony.mods.armySize} UNITS`);
     out.push(`UNIT HEALTH ${Math.round(def.hp * colony.mods.unitHealth)}`);
     if (def.damage > 0) out.push(`UNIT DAMAGE ${def.damage}`);
     out.push(`SPEED ${def.speed}`);
@@ -997,6 +1052,8 @@ function statsFor(kind: number): string[] {
   if ((kind === Kind.Factory || kind === Kind.PowerPlant) && spec) out.push(`+${Math.round((spec.boost ?? 0) * 100)}%`, `REACH ${spec.radius}`);
   if ((kind === Kind.MissileSilo || kind === Kind.NukeSilo) && spec) out.push('ANY RANGE', `BLAST ${spec.splash}`);
   if (kind === Kind.Radar && spec) out.push(`+${spec.boost} RANGE`, `REACH ${spec.radius}`);
+  if (kind === Kind.Hex && spec) out.push('KILLS RISE FOR YOU');
+  if (kind === Kind.Teleport && spec) out.push(`FLINGS ${spec.jumpMin}-${spec.jumpMax} SQUARES`);
   if (kind === Kind.Thorns && spec) out.push(`CUTS ${spec.thorns} PER STRIKE`);
   return out;
 }
@@ -1031,6 +1088,50 @@ function syncControls(): void {
   const mapName = MAP_NAMES[state.mapType as MapType] ?? 'A custom map';
   setText('map-note', `This game: ${mapName}. You start beside ${FLAVOUR_TEXT[me().flavour] ?? 'open ground'}.`);
   levelButton.classList.toggle('on', settings.level >= 2);
+}
+
+/** The income view and breakdown: on with I, the INCOME button, or a click on the gold split. */
+function toggleIncome(): void {
+  settings.showIncome = !settings.showIncome;
+  $('income').classList.toggle('hidden', !settings.showIncome);
+  $('btn-income').classList.toggle('on', settings.showIncome);
+  refreshIncome();
+}
+
+/** Every source of gold and science, what it brings in a minute, and each kind's best building. */
+function refreshIncome(): void {
+  if (!settings.showIncome) return;
+  const colony = me();
+  const e = tuning.economy;
+  const m = colony.mods;
+  const rows: Array<[string, number, string, string]> = [];
+  const d = colony.dormant;
+  rows.push(['HOUSES', (e.houseGoldPerSecond * m.houseGold * (colony.houses - d.houses + e.terrainHouseBonus * colony.terrainHouses) + e.towerGoldPerSecond) * m.gold * 60, `${colony.houses} houses + tower`, 'gold']);
+  rows.push(['FARMS', (e.farmGoldPerSecond * (colony.counts[Kind.Farm] - d.farms) + e.farmNeighbourBonus * (colony.farmLinks - d.farmLinks)) * m.gold * 60, `${colony.counts[Kind.Farm]} farms`, 'gold']);
+  const byKind = new Map<number, { total: number; best: number; count: number }>();
+  for (const c of state.military) {
+    if (state.owner[c] !== PLAYER) continue;
+    const kind = state.kind[c];
+    if (!ECONOMY.includes(kind) && !SCIENCE.includes(kind)) continue;
+    const y = earningAt(state, tuning, c);
+    const v = (SCIENCE.includes(kind) ? y.science : y.gold) * 60;
+    const row = byKind.get(kind) ?? { total: 0, best: -Infinity, count: 0 };
+    row.total += v;
+    row.best = Math.max(row.best, v);
+    row.count++;
+    byKind.set(kind, row);
+  }
+  for (const [kind, r] of byKind) rows.push([KIND_NAMES[kind].toUpperCase(), r.total, `${r.count} · best ${r.best.toFixed(1)}`, SCIENCE.includes(kind) ? 'science' : 'gold']);
+  if (colony.counts[Kind.Research] > 0) rows.push(['RESEARCH', (colony.counts[Kind.Research] - d.research) * e.researchSciencePerSecond * m.science * 60, `${colony.counts[Kind.Research]} buildings`, 'science']);
+  if (colony.upkeep > 0) rows.push(['ARMY UPKEEP', -colony.upkeep * 60, `${state.units.filter((u) => u.owner === PLAYER).length} units`, 'gold']);
+  const html =
+    '<h2>INCOME PER MINUTE <span class="h2-note">I</span></h2>' +
+    rows
+      .map(([name, v, note, kind]) => `<div class="income-row ${kind}${v < 0 ? ' neg' : ''}"><span>${name}</span><b>${v >= 0 ? '+' : ''}${v.toFixed(1)}</b><i>${note}</i></div>`)
+      .join('') +
+    `<p class="note">Numbers over your buildings show what each earns a minute (* = boosted by a Power Plant; red = earning nothing).</p>`;
+  const el = $('income');
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 /** The mode's goal and the race for it, in the top bar. */
@@ -1069,6 +1170,7 @@ function perSecond(value: number): string {
 function refreshHud(): void {
   const colony = me();
   refreshObjective();
+  refreshIncome();
 
   setText('res-gold', Math.floor(colony.gold));
   setText('res-gold-rate', perSecond(goldPerSecond(colony, tuning)));
@@ -1079,7 +1181,7 @@ function refreshHud(): void {
   const fromFarms = (e.farmGoldPerSecond * (colony.counts[Kind.Farm] - d.farms) + e.farmNeighbourBonus * (colony.farmLinks - d.farmLinks)) * colony.mods.gold;
   const fromHouses = goldPerSecond(colony, tuning) - fromFarms - colony.bonusGold;
   const part = (label: string, value: number) => `<span>${label} <b>+${value.toFixed(1)}</b></span>`;
-  const split = part('HOUSES', fromHouses) + part('ECONOMY', fromFarms + colony.bonusGold);
+  const split = part('HOUSES', fromHouses) + part('ECONOMY', fromFarms + colony.bonusGold) + (colony.upkeep > 0.005 ? `<span class="upkeep">ARMY <b>-${colony.upkeep.toFixed(1)}</b></span>` : '');
   const splitEl = $('gold-split');
   if (splitEl.innerHTML !== split) splitEl.innerHTML = split;
   setText('res-science', `${Math.floor(colony.science)}/${nextThreshold(tuning, colony)}`);
@@ -1244,6 +1346,15 @@ function describe(cell: number): string {
       `</div>`
     );
   }
+  if (cell >= 0 && !settings.tool) {
+    const u = unitAt(cell);
+    if (u) {
+      const owner = u.owner === 0 ? 'The dead' : u.owner === PLAYER ? 'Your' : `${colonyName(u.owner)}'s`;
+      const name = UNIT_NAMES[u.type]?.[0] ?? 'unit';
+      const full = Math.round(unitTuning(tuning, u.type).hp * (u.owner > 0 ? state.colonies[u.owner - 1].mods.unitHealth : 1));
+      return `<span><b>${owner} ${name}</b> — ${Math.max(0, Math.ceil(u.hp))}/${full} health. ${UNIT_ROLES[u.type] ?? ''}</span>`;
+    }
+  }
   if (cell < 0) {
     return settings.tool
       ? '<span><b>BUILD MODE</b> — click or drag across your houses. <kbd>ESC</kbd> puts the tool away.</span>'
@@ -1270,7 +1381,11 @@ function describe(cell: number): string {
     }
     if (kind !== Kind.House) {
       const state_ = isActive(state, cell) ? '' : ' Still under construction: weak, and not working yet.';
-      return `<span><b>${who} ${KIND_NAMES[kind]}</b> — ${health} ${KIND_NOTES[kind]}${state_}</span>`;
+      const earn = earningAt(state, tuning, cell);
+      const earning = ECONOMY.includes(kind) || SCIENCE.includes(kind)
+        ? ` <b class="earning">${SCIENCE.includes(kind) ? `+${(earn.science * 60).toFixed(1)} science` : `${earn.gold >= 0 ? '+' : ''}${(earn.gold * 60).toFixed(1)} gold`} a minute right now${earn.powered ? ' (boosted by a Power Plant)' : ''}.</b>`
+        : '';
+      return `<span><b>${who} ${KIND_NAMES[kind]}</b> — ${health}${earning} ${KIND_NOTES[kind]}${state_}</span>`;
     }
     if (mine && settings.tool) return describeBuild(cell);
     if (state.edgePos[cell] !== -1) {
@@ -1607,6 +1722,11 @@ window.addEventListener('keydown', (e) => {
     syncControls();
   } else if (key === 'h') renderer.centerOnTower(me());
   else if (key === 't') setResearchOpen(true);
+  else if (key === 'i') toggleIncome();
+  else if (key === 'g') {
+    settings.showRanges = !settings.showRanges;
+    showToast(settings.showRanges ? 'DEFENCE VIEW: EVERY TOWER\'S REACH (G)' : 'DEFENCE VIEW OFF');
+  }
   else if (key === 'r') restart(false);
   else if (key === '+' || key === '=') renderer.zoomAt(canvas.width / 2, canvas.height / 2, 1);
   else if (key === '-') renderer.zoomAt(canvas.width / 2, canvas.height / 2, -1);
@@ -1666,6 +1786,8 @@ $('btn-help').addEventListener('click', () => {
   menu.classList.add('hidden');
   intro.classList.remove('hidden');
 });
+$('btn-income').addEventListener('click', toggleIncome);
+$('gold-split').addEventListener('click', toggleIncome);
 $('btn-title').addEventListener('click', () => {
   menuPause = false;
   menu.classList.add('hidden');
@@ -1939,6 +2061,8 @@ function frame(now: number): void {
     hover,
     showEdge: settings.showEdge,
     toolKind: settings.tool,
+    showRanges: settings.showRanges,
+    showIncome: settings.showIncome || (settings.tool !== 0 && (ECONOMY.includes(settings.tool) || SCIENCE.includes(settings.tool))),
     canConvertHover: hover >= 0 && settings.tool !== 0 && canConvert(state, PLAYER, hover) && canAfford(state, tuning, PLAYER, settings.tool),
   });
 

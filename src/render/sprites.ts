@@ -138,6 +138,7 @@ const ASSASSIN_UNIT = ['..pp..', '..pf..', '.pRRp.', 'W.RRp.', '..rr..', '.p.p..
 const GUNSHIP_UNIT = ['........', '...M....', '..RRRR..', 'MRRRRRRn', '.RRRRRR.', '...M....', '..MMMM..', '........'];
 const ZOMBIE_UNIT = ['..GG..', '..Gp..', '.RRRGG', 'GRrR..', '..rr..', '.p..p.'];
 const BRUTE_UNIT = ['..GGGG..', '..GpGp..', '..GGGG..', 'GRRRRRRG', 'GRRrRRRG', '.RRRRRR.', '..rr.rr.', '..pp.pp.'];
+const TELEPORT = ['.A.V.A..', '..AVA...', '.VAeAV..', '..AVA...', '.A.V.A..', '.SRRRSs.', '.SsVVsS.', 'DDDDDDDD'];
 const LAIR = ['..KKKK..', '.KKKKKK.', 'KKKRrKKK', 'KKppppKK', 'KppppppK', 'KppppppK', 'KkpppkKK', 'KKKKKKKK'];
 
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
@@ -321,6 +322,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.Alchemist]: paint(ALCHEMIST, colors),
       [Kind.University]: paint(UNIVERSITY, colors),
       [Kind.SpyDen]: paint(SPYDEN, colors),
+      [Kind.Teleport]: paint(TELEPORT, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),

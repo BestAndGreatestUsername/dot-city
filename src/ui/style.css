@@ -1468,3 +1468,61 @@ body.on-title #view {
     flex-direction: column;
   }
 }
+
+/* ---------- income view ---------- */
+
+.gold-split {
+  cursor: pointer;
+}
+
+.gold-split .upkeep b {
+  color: #ff8a7a;
+}
+
+.panel.income {
+  top: 230px;
+  left: 12px;
+  width: 260px;
+  max-height: calc(100vh - 360px);
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.income-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  padding: 3px 0;
+  border-bottom: 2px solid var(--panel-lo);
+}
+
+.income-row span {
+  font-family: var(--label);
+  font-size: 11px;
+}
+
+.income-row b {
+  text-align: right;
+  font-family: var(--label);
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.income-row.science b {
+  color: #3fd0c9;
+}
+
+.income-row.neg b {
+  color: #ff8a7a;
+}
+
+.income-row i {
+  grid-column: 1 / -1;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.earning {
+  color: var(--gold);
+}
