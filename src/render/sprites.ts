@@ -140,6 +140,24 @@ const ZOMBIE_UNIT = ['..GG..', '..Gp..', '.RRRGG', 'GRrR..', '..rr..', '.p..p.']
 const BRUTE_UNIT = ['..GGGG..', '..GpGp..', '..GGGG..', 'GRRRRRRG', 'GRRrRRRG', '.RRRRRR.', '..rr.rr.', '..pp.pp.'];
 const TELEPORT = ['.A.V.A..', '..AVA...', '.VAeAV..', '..AVA...', '.A.V.A..', '.SRRRSs.', '.SsVVsS.', 'DDDDDDDD'];
 const LAIR = ['..KKKK..', '.KKKKKK.', 'KKKRrKKK', 'KKppppKK', 'KppppppK', 'KppppppK', 'KkpppkKK', 'KKKKKKKK'];
+// The third wave: starters, modern weapons and the buildings that pay for them.
+const WATCHTOWER = ['..RRRR..', '.RRRRRr.', '..kWWk..', '..kpnk..', '...kk...', '..k..k..', '.k....k.', 'kkkkkkkk'];
+const TRADINGPOST = ['RWRWRWR.', 'rWrWrWr.', '.k....k.', '.kgg..k.', '.kkkkkk.', '.kYykkk.', '.kyYkkk.', '........'];
+const MORTAR = ['......M.', '.....MM.', '....MM..', '...MM...', '.SSMMSS.', 'SsRRRRsS', 'SsssssSs', 'DDDDDDDD'];
+const TESLA = ['.Z..Z...', '..AAA.Z.', '.AaaaA..', '..AAA...', '...MM...', '..MZZM..', '.SSRRSs.', 'DDDDDDDD'];
+const NAPALM = ['.....oO.', '....MMo.', '...MM...', '..MM....', '.SOOOSs.', '.SoOoSs.', '.SRRRSs.', 'DDDDDDDD'];
+const BUNKER = ['........', '........', '.SSSSSS.', 'SSSSSSSS', 'SppppppS', 'SSSSSSSs', 'sSRRRRSs', 'DDDDDDDD'];
+const SAM = ['.W...W..', '.WR..WR.', '..WR..WR', '..MMMMM.', '.SSMMSs.', '.SRRRSs.', '.SsssSs.', 'DDDDDDDD'];
+const EMP = ['..AAAA..', '.A....A.', 'A..ZZ..A', '.A.ZZ.A.', '..AMMA..', '.SSMMSs.', '.SRRRSs.', 'DDDDDDDD'];
+const LASER = ['........', '..MMM...', '.MMMMMMo', '.MRRM...', '..MM....', '.SSRRSs.', '.SsssSs.', 'DDDDDDDD'];
+const SHIELDGEN = ['..AAAA..', '.A....A.', 'A..MM..A', 'A.MeeM.A', 'A.MRRM.A', '.SSSSSs.', 'SSsssSSs', 'DDDDDDDD'];
+const DRONEBAY = ['M.M..M.M', '.M....M.', 'M.M..M.M', 'DDDDDDDD', 'DSSSSSSD', 'DSRRRRSD', 'DSSddSSD', 'DDDDDDDD'];
+const ROCKETS = ['.W......', '.WW.....', '.RW.....', '.R..HRr.', '.RHRRRRr', '..WWWWw.', '..WnWdw.', '..WWWdw.'];
+const OIL = ['...M....', '...M....', '..MpM...', '..M.M...', '.M.p.M..', '.MpppM..', 'MRRRRRM.', 'pppppppp'];
+const MALL = ['RRRRRRRR', 'rgRRRRgr', 'SSSSSSSS', 'SnnSSnnS', 'SnnSSnnS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
+const DATACENTER = ['MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'MpApZpAM', 'MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'DDDDDDDD'];
+const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
+const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
 const ARCHER_UNIT = ['..rr..', '..ffk.', '.RRk.k', '.RRRk.', '..rrk.', '.p.p..'];
@@ -251,6 +269,8 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Gunship]: GUNSHIP_UNIT,
     [UnitType.Zombie]: ZOMBIE_UNIT,
     [UnitType.Brute]: BRUTE_UNIT,
+    [UnitType.Drone]: DRONE_UNIT,
+    [UnitType.Rocketeer]: ROCKETEER_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -323,6 +343,21 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.University]: paint(UNIVERSITY, colors),
       [Kind.SpyDen]: paint(SPYDEN, colors),
       [Kind.Teleport]: paint(TELEPORT, colors),
+      [Kind.Watchtower]: paint(WATCHTOWER, colors),
+      [Kind.TradingPost]: paint(TRADINGPOST, colors),
+      [Kind.Mortar]: paint(MORTAR, colors),
+      [Kind.Tesla]: paint(TESLA, colors),
+      [Kind.Napalm]: paint(NAPALM, colors),
+      [Kind.Bunker]: paint(BUNKER, colors),
+      [Kind.SAM]: paint(SAM, colors),
+      [Kind.EMP]: paint(EMP, colors),
+      [Kind.Laser]: paint(LASER, colors),
+      [Kind.ShieldGen]: paint(SHIELDGEN, colors),
+      [Kind.DroneBay]: paint(DRONEBAY, colors),
+      [Kind.RocketRange]: paint(ROCKETS, colors),
+      [Kind.OilDerrick]: paint(OIL, colors),
+      [Kind.Mall]: paint(MALL, colors),
+      [Kind.DataCenter]: paint(DATACENTER, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),
@@ -346,6 +381,8 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Gunship]: both(GUNSHIP_UNIT),
       [UnitType.Zombie]: both(ZOMBIE_UNIT),
       [UnitType.Brute]: both(BRUTE_UNIT),
+      [UnitType.Drone]: both(DRONE_UNIT),
+      [UnitType.Rocketeer]: both(ROCKETEER_UNIT),
     },
     unitsWalk,
     unitsFlash,

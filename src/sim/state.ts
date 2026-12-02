@@ -60,6 +60,8 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     airborne: false,
     lastHit: new Int32Array(n).fill(-1000000),
     strikes: [],
+    shells: [],
+    fires: [],
     mode: 'conquest',
     wave: 0,
     nextWave: 0,

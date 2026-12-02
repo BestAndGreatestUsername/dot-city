@@ -261,7 +261,8 @@
       "spawnSeconds": 22,
       "range": 9,
       "splash": 1.2,
-      "towersOnly": true
+      "towersOnly": true,
+      "mech": true
     },
     "tank": {
       "hp": 260,
@@ -274,7 +275,8 @@
       "shoots": true,
       "splash": 1.2,
       "armor": 0.35,
-      "siege": 1.4
+      "siege": 1.4,
+      "mech": true
     },
     "bomber": {
       "hp": 70,
@@ -284,7 +286,8 @@
       "cap": 2,
       "spawnSeconds": 30,
       "splash": 1.4,
-      "flies": true
+      "flies": true,
+      "mech": true
     },
     "ram": {
       "hp": 140,
@@ -296,7 +299,8 @@
       "siege": 3,
       "armor": 0.5,
       "noFight": true,
-      "goal": "defences"
+      "goal": "defences",
+      "mech": true
     },
     "mage": {
       "hp": 24,
@@ -331,7 +335,8 @@
       "spawnSeconds": 26,
       "range": 3,
       "hunt": 8,
-      "flies": true
+      "flies": true,
+      "mech": true
     },
     "zombie": {
       "hp": 30,
@@ -353,6 +358,32 @@
       "siege": 2.5,
       "armor": 0.7,
       "hunt": 4
+    },
+    "drone": {
+      "hp": 22,
+      "speed": 3.6,
+      "damage": 55,
+      "cooldownSeconds": 1,
+      "cap": 3,
+      "spawnSeconds": 12,
+      "splash": 1,
+      "flies": true,
+      "kamikaze": true,
+      "mech": true
+    },
+    "rocketeer": {
+      "hp": 45,
+      "speed": 1.1,
+      "damage": 28,
+      "cooldownSeconds": 3,
+      "cap": 3,
+      "spawnSeconds": 13,
+      "range": 5.5,
+      "shoots": true,
+      "antiHeavy": 2.5,
+      "siege": 1.3,
+      "vsUnits": 0.6,
+      "splash": 0.8
     }
   },
   "ai": {
@@ -469,7 +500,7 @@
       "cost": 70,
       "health": 60,
       "gold": 0.25,
-      "per": 0.2
+      "per": 0.18
     },
     "fishery": {
       "cost": 50,
@@ -673,13 +704,13 @@
     "granary": {
       "cost": 60,
       "health": 60,
-      "per": 0.04,
+      "per": 0.06,
       "radius": 2
     },
     "exchange": {
       "cost": 160,
       "health": 100,
-      "per": 0.2,
+      "per": 0.3,
       "radius": 3
     },
     "alchemist": {
@@ -691,7 +722,7 @@
     "university": {
       "cost": 150,
       "health": 90,
-      "per": 0.012,
+      "per": 0.016,
       "radius": 3
     },
     "spyden": {
@@ -707,6 +738,109 @@
       "splash": 2,
       "jumpMin": 14,
       "jumpMax": 22
+    },
+    "watchtower": {
+      "cost": 35,
+      "health": 70,
+      "range": 6.5,
+      "damage": 5,
+      "cooldownSeconds": 1.1
+    },
+    "tradingpost": {
+      "cost": 45,
+      "health": 50,
+      "gold": 0.12,
+      "per": 0.06,
+      "radius": 4
+    },
+    "mortar": {
+      "cost": 150,
+      "health": 120,
+      "range": 10,
+      "minRange": 3,
+      "damage": 42,
+      "splash": 2.2,
+      "cooldownSeconds": 4.5
+    },
+    "tesla": {
+      "cost": 170,
+      "health": 130,
+      "range": 4,
+      "damage": 13,
+      "cooldownSeconds": 1.4,
+      "stunSeconds": 0.4,
+      "arcRange": 7
+    },
+    "napalm": {
+      "cost": 140,
+      "health": 110,
+      "range": 7,
+      "splash": 1.8,
+      "cooldownSeconds": 6,
+      "burnSeconds": 6,
+      "burnDps": 7
+    },
+    "bunker": {
+      "cost": 90,
+      "health": 900,
+      "range": 4,
+      "damage": 7,
+      "cooldownSeconds": 0.7
+    },
+    "sam": {
+      "cost": 210,
+      "health": 140,
+      "range": 9,
+      "damage": 36,
+      "splash": 0.9,
+      "vsAir": 1.6,
+      "cooldownSeconds": 1.8
+    },
+    "emp": {
+      "cost": 240,
+      "health": 140,
+      "range": 5.5,
+      "damage": 5,
+      "cooldownSeconds": 10,
+      "stunSeconds": 2.5,
+      "mechStunSeconds": 5
+    },
+    "laser": {
+      "cost": 260,
+      "health": 150,
+      "range": 7,
+      "damage": 30
+    },
+    "shieldgen": {
+      "cost": 260,
+      "health": 160,
+      "radius": 3,
+      "shield": 0.5
+    },
+    "dronebay": {
+      "cost": 230,
+      "health": 120
+    },
+    "rockets": {
+      "cost": 150,
+      "health": 100
+    },
+    "oil": {
+      "cost": 210,
+      "health": 45,
+      "gold": 0.9
+    },
+    "mall": {
+      "cost": 230,
+      "health": 110,
+      "per": 0.03,
+      "radius": 4
+    },
+    "datacenter": {
+      "cost": 300,
+      "health": 120,
+      "science": 1.3,
+      "boost": 0.5
     }
   },
   "ages": [

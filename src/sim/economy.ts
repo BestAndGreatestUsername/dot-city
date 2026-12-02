@@ -196,6 +196,15 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
       return colony.gold > (spec.upkeep ?? 0) ? { gold: -(spec.upkeep ?? 0), science: spec.science ?? 0 } : { gold: 0, science: 0 };
     case Kind.University:
       return { gold: 0, science: per * housesAround(s, cell, owner, spec.radius ?? 1) };
+    case Kind.TradingPost:
+      // A trade network: every other Trading Post of yours within reach adds to this one.
+      return { gold: (spec.gold ?? 0) + per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.TradingPost), science: 0 };
+    case Kind.OilDerrick:
+      return { gold: spec.gold ?? 0, science: 0 };
+    case Kind.Mall:
+      return { gold: per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
+    case Kind.DataCenter:
+      return { gold: 0, science: spec.science ?? 0 };
     case Kind.SpyDen: {
       let rivals = 0;
       for (const other of s.colonies) if (other.alive && other.id !== owner) rivals++;
@@ -207,7 +216,7 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
 }
 
 /** Is a finished, connected Power Plant of this colony within reach of this square? */
-function powered(s: GameState, t: Tuning, cell: number, owner: number): boolean {
+export function powered(s: GameState, t: Tuning, cell: number, owner: number): boolean {
   const plant = unlockTuning(t, Kind.PowerPlant);
   if (!plant || s.colonies[owner - 1].counts[Kind.PowerPlant] === 0) return false;
   const reach = plant.radius ?? 0;
@@ -229,8 +238,10 @@ export function earningAt(s: GameState, t: Tuning, cell: number): { gold: number
   if (owner === 0 || (!ECONOMY.includes(kind) && !SCIENCE.includes(kind))) return { gold: 0, science: 0, powered: false };
   if (!isActive(s, cell) || s.cutOff[cell] || !s.colonies[owner - 1].alive) return { gold: 0, science: 0, powered: false };
   const y = buildingYield(s, t, cell, owner, kind);
-  const boost = y.gold > 0 && powered(s, t, cell, owner);
-  if (boost) y.gold *= 1 + (unlockTuning(t, Kind.PowerPlant)?.boost ?? 0);
+  // A Data Center on the grid computes half as much again (a Power Grid combo).
+  const boost = (y.gold > 0 || kind === Kind.DataCenter) && powered(s, t, cell, owner);
+  if (boost && y.gold > 0) y.gold *= 1 + (unlockTuning(t, Kind.PowerPlant)?.boost ?? 0);
+  if (boost && kind === Kind.DataCenter) y.science *= 1 + (unlockTuning(t, Kind.DataCenter)?.boost ?? 0);
   return { gold: y.gold, science: y.science, powered: boost };
 }
 

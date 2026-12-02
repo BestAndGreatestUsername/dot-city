@@ -45,6 +45,8 @@ interface Shot {
   y0: number;
   x1: number;
   y1: number;
+  /** Flight time when the simulation set it (shells); otherwise SHOT_MS for its style. */
+  ms?: number;
 }
 
 const MAX_ZOOM = 10;
@@ -87,9 +89,29 @@ interface Seen {
   trail: number;
 }
 /** How long each kind of shot takes to fly, in milliseconds. */
-const SHOT_MS: Record<ShotStyle, number> = { bolt: 150, arrow: 220, ballista: 220, spear: 260, lightning: 170, cannon: 380, rock: 440, missile: 1300, magic: 320, rail: 300, hex: 420, sniper: 160, gun: 110 };
+const SHOT_MS: Record<ShotStyle, number> = {
+  bolt: 150,
+  arrow: 220,
+  ballista: 220,
+  spear: 260,
+  lightning: 170,
+  cannon: 380,
+  rock: 440,
+  missile: 1300,
+  magic: 320,
+  rail: 300,
+  hex: 420,
+  sniper: 160,
+  gun: 110,
+  mortar: 900,
+  napalm: 700,
+  rocket: 500,
+  sam: 400,
+  tesla: 160,
+  laser: 120,
+};
 /** How long each kind of blast lasts. */
-const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800 };
+const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420 };
 
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
@@ -98,7 +120,20 @@ const HARVEST_MS = 8000;
 const HORDE = { name: 'Horde', main: '#5e4b70', dark: '#3a2f48', light: '#a597b8' };
 
 /** Buildings that reach a square area around them: their area is outlined when placed or hovered. */
-const AREA_KINDS: number[] = [Kind.Factory, Kind.PowerPlant, Kind.Plaza, Kind.Radar, Kind.Granary, Kind.University, Kind.Market, Kind.LumberMill, Kind.Exchange];
+const AREA_KINDS: number[] = [
+  Kind.Factory,
+  Kind.PowerPlant,
+  Kind.Plaza,
+  Kind.Radar,
+  Kind.Granary,
+  Kind.University,
+  Kind.Market,
+  Kind.LumberMill,
+  Kind.Exchange,
+  Kind.ShieldGen,
+  Kind.TradingPost,
+  Kind.Mall,
+];
 
 export class Renderer {
   readonly sprites: SpriteSet = buildSprites();
@@ -128,6 +163,7 @@ export class Renderer {
   private shakeUntil = 0;
   private shakeSize = 0;
   private shakeStart = 0;
+  private lastBump = -Infinity;
   private shadows = new WeakMap<Sprite, Sprite>();
   private vignette: HTMLCanvasElement | null = null;
   /** The camera centre in cells, for this frame: things are drawn at their copy nearest to it. */
@@ -405,8 +441,10 @@ export class Renderer {
           break;
         case 'shot': {
           const style = e.style ?? 'bolt';
-          this.shots.push({ start: now, style, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1 });
-          if (style === 'cannon' || style === 'rock' || style === 'magic') landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
+          // A shell whose damage waits for its landing flies exactly that many ticks, at the
+          // current game speed, so the explosion (sent when it lands) meets it on arrival.
+          this.shots.push({ start: now, style, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, ms: e.ticks ? e.ticks * this.tickMs : undefined });
+          if (!e.ticks && (style === 'cannon' || style === 'rock' || style === 'magic')) landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
           if (style === 'rail') this.burst(e.x0, e.y0 - 0.3, 6, [PAL.science, PAL.scienceLight, '#ffffff'], now, 1.6, 0);
           if (style === 'sniper') this.burst(e.x1, e.y1, 3, [PAL.paper, PAL.bad], now, 1.4, 1);
           if (style === 'lightning') this.burst(e.x1, e.y1, 4, [PAL.spark, '#ffffff'], now, 2, 0);
@@ -426,7 +464,7 @@ export class Renderer {
             this.burst(e.x, e.y, 10, [PAL.holy, PAL.holyLight, PAL.void], now, 1.4, -0.8);
           } else if (e.style === 'nuke') {
             this.burst(e.x, e.y, 60, [PAL.fireLight, PAL.fire, '#ffffff', PAL.rockMid, PAL.rockDark], now, 7, 0.6);
-            this.shake(now, 3, 1100, e.x, e.y);
+            this.shake(now, 3, 1100, e.x, e.y, true);
             const sx = this.wx(e.x) * TILE * this.zoom - this.originX();
             const sy = this.wy(e.y) * TILE * this.zoom - this.originY();
             const margin = this.canvas.width * 0.5;
@@ -775,10 +813,12 @@ export class Renderer {
       }
     }
 
+    this.drawFires(now, size, ox, oy);
     this.drawEffects(now, cellX, cellY, size, ox, oy);
 
     // Units: one small sprite each, mirrored to face the way they walk.
     this.drawUnits(now, size, ox, oy, onScreen);
+    this.drawStuns(now, size, ox, oy);
 
     this.drawBeams(now, size, ox, oy);
     this.drawStrikes(now, size, ox, oy);
@@ -786,7 +826,7 @@ export class Renderer {
     // Everything in flight.
     let keptShots = 0;
     for (const shot of this.shots) {
-      const p = (now - shot.start) / SHOT_MS[shot.style];
+      const p = (now - shot.start) / (shot.ms ?? SHOT_MS[shot.style]);
       if (p >= 1) continue;
       this.shots[keptShots++] = shot;
       this.drawShot(shot, p, now, size, ox, oy);
@@ -1026,11 +1066,20 @@ export class Renderer {
   }
 
   /** A jolt of the camera, only for things the player can see. */
-  private shake(now: number, strength: number, ms: number, x: number, y: number): void {
+  private shake(now: number, strength: number, ms: number, x: number, y: number, major = false): void {
     const z = this.zoom;
     const sx = x * TILE * z - this.originX();
     const sy = y * TILE * z - this.originY();
     if (sx < 0 || sy < 0 || sx > this.canvas.width || sy > this.canvas.height) return;
+    // Everyday jolts (shells landing, buildings falling) are rationed: one small bump a second
+    // at most, so a battery of cannons does not turn into a constant earthquake. Only a nuke
+    // shakes hard.
+    if (!major) {
+      if (now - this.lastBump < 900) return;
+      this.lastBump = now;
+      strength = Math.min(strength, 1);
+      ms = Math.min(ms, 120);
+    }
     this.shakeStart = now;
     this.shakeUntil = Math.max(this.shakeUntil, now + ms);
     // Never more than a few pixels, however close the zoom.
@@ -1487,9 +1536,12 @@ export class Renderer {
         g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
         break;
       }
+      case 'tesla':
       case 'lightning': {
-        // A jagged bolt that flickers between two shapes, with a glow round it.
+        // A jagged bolt that flickers between two shapes, with a glow round it. Tesla arcs are
+        // electric blue.
         const flicker = Math.floor(now / 50) % 2;
+        const tesla = shot.style === 'tesla';
         let px = sx;
         let py = sy;
         const segments = 6;
@@ -1499,8 +1551,8 @@ export class Renderer {
           const jitter = i === segments ? 0 : (hash2(shot.start + flicker, i, 7) - 0.5) * size * 0.9;
           const nx = sx + (ex - sx) * k + jitter * ((ey - sy) / (Math.hypot(ex - sx, ey - sy) || 1));
           const ny = sy + (ey - sy) * k - jitter * ((ex - sx) / (Math.hypot(ex - sx, ey - sy) || 1));
-          this.pixelLine(px, py, nx, ny, Math.max(3, 2 * z), 'rgba(255, 243, 106, 0.25)');
-          this.pixelLine(px, py, nx, ny, Math.max(2, z), PAL.spark);
+          this.pixelLine(px, py, nx, ny, Math.max(3, 2 * z), tesla ? 'rgba(122, 215, 255, 0.3)' : 'rgba(255, 243, 106, 0.25)');
+          this.pixelLine(px, py, nx, ny, Math.max(2, z), tesla ? PAL.scienceLight : PAL.spark);
           this.pixelLine(px, py, nx, ny, half, '#ffffff');
           px = nx;
           py = ny;
@@ -1585,13 +1637,37 @@ export class Renderer {
         this.pixelLine(tx, ty, hx, hy, half, PAL.spark);
         break;
       }
+      case 'rocket':
+      case 'sam': {
+        // A rocket on a flat, fast path: a pale body, a flickering flame and a smoke trail.
+        const [hx, hy] = along(p);
+        for (let i = 1; i <= 6; i++) {
+          const [qx, qy] = along(Math.max(0, p - i * 0.06));
+          const b = Math.max(z, Math.round(z * (0.6 + i * 0.35)));
+          g.globalAlpha = 0.5 * (1 - i / 7);
+          g.fillStyle = i <= 1 ? PAL.fireLight : PAL.stoneLight;
+          g.fillRect(Math.round(qx - b / 2), Math.round(qy - b / 2), b, b);
+        }
+        g.globalAlpha = 1;
+        const [bx, by] = along(Math.max(0, p - 0.08));
+        this.pixelLine(bx, by, hx, hy, Math.max(2, z) + 2, PAL.ink);
+        this.pixelLine(bx, by, hx, hy, Math.max(2, z), shot.style === 'sam' ? PAL.paper : PAL.metal);
+        g.fillStyle = Math.floor(now / 50) % 2 ? PAL.fire : PAL.fireLight;
+        g.fillRect(Math.round(bx - z), Math.round(by - z), 2 * z, 2 * z);
+        g.fillStyle = shot.style === 'sam' ? PAL.bad : PAL.fire;
+        g.fillRect(Math.round(hx - z / 2), Math.round(hy - z / 2), z, z);
+        break;
+      }
       case 'cannon':
       case 'missile':
+      case 'mortar':
+      case 'napalm':
       case 'rock': {
         // A shell or boulder on an arc, with its shadow on the ground and a puff of smoke behind.
-        const height = shot.style === 'rock' ? 2.2 : shot.style === 'missile' ? 6 : 1.4;
+        // Mortar shells climb high; napalm canisters trail fire.
+        const height = shot.style === 'rock' ? 2.2 : shot.style === 'missile' ? 6 : shot.style === 'mortar' ? 5 : shot.style === 'napalm' ? 3 : 1.4;
         const lift = (q: number) => Math.sin(q * Math.PI) * size * height;
-        const r = shot.style === 'rock' ? 3 * z : 2 * z;
+        const r = shot.style === 'rock' || shot.style === 'mortar' ? 3 * z : 2 * z;
         const [x, y] = along(p);
         g.fillStyle = 'rgba(18, 19, 31, 0.35)';
         g.fillRect(Math.round(x - r / 2), Math.round(y - z / 2), r, z);
@@ -1601,7 +1677,7 @@ export class Renderer {
             const [qx, qy] = along(q);
             const b = Math.max(z, Math.round(z * (0.8 + i * 0.4)));
             g.globalAlpha = 0.45 * (1 - i / 5);
-            g.fillStyle = PAL.stoneLight;
+            g.fillStyle = shot.style === 'napalm' ? (i <= 2 ? PAL.fireLight : PAL.fire) : PAL.stoneLight;
             g.fillRect(Math.round(qx - b / 2), Math.round(qy - lift(q) - b / 2), b, b);
           }
           g.globalAlpha = 1;
@@ -1610,7 +1686,7 @@ export class Renderer {
         const left = Math.round(x - r / 2);
         g.fillStyle = PAL.ink;
         g.fillRect(left - 1, top - 1, r + 2, r + 2);
-        g.fillStyle = shot.style === 'rock' ? PAL.rockMid : PAL.metal;
+        g.fillStyle = shot.style === 'rock' ? PAL.rockMid : shot.style === 'napalm' ? PAL.fire : PAL.metal;
         g.fillRect(left, top, r, r);
         // A highlight that tumbles round as it flies.
         const spin = Math.floor(p * 8) % 4;
@@ -1737,6 +1813,40 @@ export class Renderer {
         this.ring(cx, cy, radius * (0.3 + 0.7 * p), z, PAL.ice, 1 - p);
         this.ring(cx, cy, radius * (0.15 + 0.55 * p), z, PAL.iceDark, (1 - p) * 0.6);
         break;
+      case 'emp': {
+        // A shockwave of blue light racing out, with a second ring close behind.
+        if (p < 0.12) {
+          g.globalAlpha = 0.5 * (1 - p / 0.12);
+          this.disk(cx, cy, radius * 0.5, radius * 0.4, Math.max(2, 2 * z), '#ffffff');
+          g.globalAlpha = 1;
+        }
+        this.ring(cx, cy, radius * (0.2 + 0.9 * p), Math.max(z, Math.round((1 - p) * 3) * z), PAL.scienceLight, 1 - p);
+        this.ring(cx, cy, radius * Math.max(0, 0.9 * p - 0.1), z, PAL.science, (1 - p) * 0.7);
+        break;
+      }
+      case 'tesla':
+        // A crackle of sparks around the coil.
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + e.start * 0.01;
+          const d = radius * (0.3 + 0.5 * hash2(Math.floor(e.start), i, 5));
+          g.globalAlpha = 1 - p;
+          g.fillStyle = i % 2 ? PAL.scienceLight : '#ffffff';
+          g.fillRect(Math.round(cx + Math.cos(a) * d - z / 2), Math.round(cy + Math.sin(a) * d - z / 2), z, z);
+        }
+        g.globalAlpha = 1;
+        break;
+      case 'napalm': {
+        // A splash of burning jelly.
+        const n = 14;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const d = radius * (0.3 + 0.7 * hash2(Math.floor(e.start), i, 4)) * Math.min(1, p * 3);
+          const b = Math.max(z, Math.round((1 - p) * 3) * z);
+          g.fillStyle = i % 3 === 0 ? PAL.fireLight : i % 3 === 1 ? PAL.fire : PAL.bad;
+          g.fillRect(Math.round(cx + Math.cos(a) * d - b / 2), Math.round(cy + Math.sin(a) * d * 0.7 - b / 2), b, b);
+        }
+        break;
+      }
       case 'heal': {
         // Green crosses rising.
         for (let i = 0; i < 6; i++) {
@@ -1834,15 +1944,78 @@ export class Renderer {
     }
   }
 
+  /** Napalm: patches of burning ground, flickering, dying down as they run out. */
+  private drawFires(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    if (s.fires.length === 0) return;
+    const g = this.ctx;
+    const z = this.zoom;
+    const b = Math.max(1, z);
+    for (const f of s.fires) {
+      const left = Math.max(0, (f.until - s.tick) / (this.tuning.tickRate * 6));
+      const cx = this.wx(f.x) * size - ox;
+      const cy = this.wy(f.y) * size - oy;
+      const r = f.radius * size;
+      g.globalAlpha = 0.18 * Math.min(1, left * 2);
+      this.disk(cx, cy, r, r * 0.75, Math.max(2, 2 * z), PAL.fire);
+      g.globalAlpha = 1;
+      const flames = Math.round(10 * f.radius);
+      for (let i = 0; i < flames; i++) {
+        const a = hash2(Math.floor(f.x * 7), i, 1) * Math.PI * 2;
+        const d = Math.sqrt(hash2(Math.floor(f.y * 7), i, 2)) * r * 0.9;
+        const flick = (Math.floor(now / 90) + i) % 3;
+        const fx = Math.round(cx + Math.cos(a) * d);
+        const fy = Math.round(cy + Math.sin(a) * d * 0.75);
+        if (left < 0.3 && i % 2 === 0) continue;
+        g.fillStyle = flick === 0 ? PAL.fireLight : flick === 1 ? PAL.fire : PAL.bad;
+        g.fillRect(fx - b, fy - 2 * b - flick * b, 2 * b, 2 * b + flick * b);
+      }
+    }
+  }
+
+  /** Stunned units: little stars circling over their heads. */
+  private drawStuns(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const g = this.ctx;
+    const z = this.zoom;
+    for (const u of s.units) {
+      if ((u.stunUntil ?? 0) <= s.tick || u.hp <= 0) continue;
+      const cx = this.wx(u.x) * size - ox;
+      const cy = this.wy(u.y) * size - oy - size * 0.7;
+      for (let i = 0; i < 3; i++) {
+        const a = now / 180 + (i * Math.PI * 2) / 3;
+        g.fillStyle = i === 0 ? '#ffffff' : PAL.scienceLight;
+        g.fillRect(Math.round(cx + Math.cos(a) * size * 0.35 - z / 2), Math.round(cy + Math.sin(a) * size * 0.12 - z / 2), z, z);
+      }
+    }
+  }
+
   /** Obelisk beams: drawn straight from the simulation, since a beam is held, not fired. */
   private drawBeams(now: number, size: number, ox: number, oy: number): void {
     const s = this.state;
-    if (!s.colonies.some((c) => c.counts[Kind.Obelisk] > 0)) return;
+    if (!s.colonies.some((c) => c.counts[Kind.Obelisk] > 0 || c.counts[Kind.Laser] > 0)) return;
     const z = this.zoom;
     const byId = new Map<number, Unit>();
     for (const u of s.units) byId.set(u.id, u);
     const ramp = this.tuning.unlockables.obelisk?.rampSeconds ?? 1;
     for (const c of s.military) {
+      if (s.kind[c] === Kind.Laser && s.lock[c] !== 0) {
+        // A laser: a thin, steady red line with a white core.
+        const target = byId.get(s.lock[c]);
+        if (!target) continue;
+        const bx = this.wx((c % s.width) + 0.5);
+        const by = this.wy(((c / s.width) | 0) + 0.5) - 0.3;
+        const x0 = bx * size - ox;
+        const y0 = by * size - oy;
+        const x1 = (bx + deltaX(s, (c % s.width) + 0.5, target.x)) * size - ox;
+        const y1 = (by + 0.3 + deltaY(s, ((c / s.width) | 0) + 0.5, target.y)) * size - oy;
+        const flicker = Math.floor(now / 40) % 2 === 0;
+        this.pixelLine(x0, y0, x1, y1, Math.max(2, z) + (flicker ? 1 : 0), 'rgba(255, 80, 80, 0.45)');
+        this.pixelLine(x0, y0, x1, y1, Math.max(1, Math.floor(z / 2)), '#ffffff');
+        this.ctx.fillStyle = flicker ? '#ffffff' : PAL.bad;
+        this.ctx.fillRect(Math.round(x1 - z), Math.round(y1 - z), 2 * z, 2 * z);
+        continue;
+      }
       if (s.kind[c] !== Kind.Obelisk || s.lock[c] === 0) continue;
       const target = byId.get(s.lock[c]);
       if (!target) continue;

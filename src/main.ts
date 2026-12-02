@@ -37,7 +37,7 @@ import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
 import { applyCommand, canConvert, step } from './sim/sim';
 import { colonySize, createGame, isGrowable, isSource, ownFarmNeighbours } from './sim/state';
-import { Kind, Terrain, UnitType, type GameState, type GrowthModel, type SimEvent, type Tuning, type Unit } from './sim/types';
+import { Kind, Terrain, UnitType, type BlastStyle, type GameState, type GrowthModel, type ShotStyle, type SimEvent, type Tuning, type Unit } from './sim/types';
 
 const tuning = tuningJson as Tuning;
 const PLAYER = 1;
@@ -61,15 +61,18 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
     key: 'z',
     tools: [
       { kind: Kind.Farm, name: 'FARM', label: 'Farm' },
+      { kind: Kind.TradingPost, name: 'TRADE POST', label: 'Trading Post' },
+      { kind: Kind.LumberMill, name: 'SAWMILL', label: 'Lumber Mill' },
       { kind: Kind.Mine, name: 'MINE', label: 'Mine' },
       { kind: Kind.Fishery, name: 'FISHERY', label: 'Fishery' },
       { kind: Kind.Market, name: 'MARKET', label: 'Market' },
       { kind: Kind.Bank, name: 'BANK', label: 'Bank' },
       { kind: Kind.Plaza, name: 'PLAZA', label: 'Plaza' },
       { kind: Kind.PowerPlant, name: 'POWER', label: 'Power Plant' },
-      { kind: Kind.LumberMill, name: 'SAWMILL', label: 'Lumber Mill' },
       { kind: Kind.Granary, name: 'GRANARY', label: 'Granary' },
       { kind: Kind.Exchange, name: 'EXCHANGE', label: 'Stock Exchange' },
+      { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
+      { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
     ],
   },
   {
@@ -85,6 +88,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Alchemist, name: 'ALCHEMY', label: 'Alchemist' },
       { kind: Kind.University, name: 'UNIVERSITY', label: 'University' },
       { kind: Kind.SpyDen, name: 'SPIES', label: 'Spy Den' },
+      { kind: Kind.DataCenter, name: 'DATA', label: 'Data Center' },
     ],
   },
   {
@@ -96,6 +100,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Bastion, name: 'BASTION', label: 'Bastion' },
       { kind: Kind.Thorns, name: 'THORNS', label: 'Thorn Wall' },
       { kind: Kind.Crossbow, name: 'CROSSBOW', label: 'Crossbow Tower' },
+      { kind: Kind.Watchtower, name: 'LOOKOUT', label: 'Watchtower' },
       { kind: Kind.Ballista, name: 'BALLISTA', label: 'Ballista' },
       { kind: Kind.Flame, name: 'FLAME', label: 'Flame Tower' },
       { kind: Kind.Frost, name: 'FROST', label: 'Frost Tower' },
@@ -112,6 +117,14 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Railgun, name: 'RAILGUN', label: 'Railgun' },
       { kind: Kind.Radar, name: 'RADAR', label: 'Radar' },
       { kind: Kind.Teleport, name: 'TELEPORT', label: 'Teleport Tower' },
+      { kind: Kind.Mortar, name: 'MORTAR', label: 'Mortar Pit' },
+      { kind: Kind.Tesla, name: 'TESLA', label: 'Tesla Coil' },
+      { kind: Kind.Napalm, name: 'NAPALM', label: 'Napalm Launcher' },
+      { kind: Kind.Bunker, name: 'BUNKER', label: 'Bunker' },
+      { kind: Kind.SAM, name: 'SAM', label: 'SAM Site' },
+      { kind: Kind.EMP, name: 'EMP', label: 'EMP Tower' },
+      { kind: Kind.Laser, name: 'LASER', label: 'Laser Turret' },
+      { kind: Kind.ShieldGen, name: 'SHIELD', label: 'Shield Generator' },
       { kind: Kind.NukeSilo, name: 'NUKE', label: 'Nuke Silo' },
     ],
   },
@@ -140,6 +153,8 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Arcanum, name: 'MAGES', label: 'Arcane Hall' },
       { kind: Kind.Guild, name: 'ASSASSINS', label: "Thieves' Guild" },
       { kind: Kind.Helipad, name: 'GUNSHIPS', label: 'Helipad' },
+      { kind: Kind.RocketRange, name: 'ROCKETS', label: 'Rocket Range' },
+      { kind: Kind.DroneBay, name: 'DRONES', label: 'Drone Bay' },
     ],
   },
 ];
@@ -164,10 +179,10 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Academy]: `Makes ${U.academy.science} science a second, wherever it stands.`,
   [Kind.Crossbow]: 'Shoots the nearest enemy unit in range.',
   [Kind.Ballista]: `Range ${U.ballista.range}. Hurls a ${U.ballista.damage}-damage bolt at the toughest enemy in reach.`,
-  [Kind.Flame]: `Scorches every enemy within ${U.flame.range} squares at once.`,
-  [Kind.Frost]: `Chills every enemy within ${U.frost.range} squares: half speed, half the strikes.`,
+  [Kind.Flame]: `Scorches every enemy within ${U.flame.range} squares at once. WILDFIRE: napalm burns twice as hot near it.`,
+  [Kind.Frost]: `Chills every enemy within ${U.frost.range} squares: half speed, half the strikes. SHATTER: chilled enemies take +50% from cannon and mortar shells.`,
   [Kind.Lightning]: `A bolt that leaps between up to ${U.lightning.jumps! + 1} enemies.`,
-  [Kind.Cannon]: `Range ${U.cannon.range}. Shells blast every enemy near where they land.`,
+  [Kind.Cannon]: `Range ${U.cannon.range}. Shells blast every enemy near where they land. SHATTER: frozen enemies take +50%.`,
   [Kind.Obelisk]: `A beam that locks onto one enemy and burns hotter, up to ${U.obelisk.maxDamage} damage a second.`,
   [Kind.Bell]: 'Towers within reach reload 40% faster.',
   [Kind.Shrine]: 'Heals your squares, tower and units within reach.',
@@ -190,14 +205,13 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.TankFactory]: `Keeps ${cap(Kind.TankFactory)} tanks alive: armoured, they shell units and buildings in an area and shrug off small arms.`,
   [Kind.Airfield]: `Keeps ${cap(Kind.Airfield)} bombers alive. They fly over walls and water to bomb the most valuable building of the colony you attack. Only anti-air and Center Towers can hit them.`,
   [Kind.AABattery]: 'The only tower that can shoot down aircraft. It shoots at nothing else.',
-  [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more.`,
   [Kind.MissileSilo]: `Every ${U.silo.cooldownSeconds} seconds it fires a missile at a random building (never a house) of the colony you are attacking, or of the nearest rival while you hold. Any range: it lands ${U.silo.flightSeconds} seconds later and blasts everything within ${U.silo.splash} squares.`,
   [Kind.NukeSilo]: `Every ${U.nuke.cooldownSeconds} seconds a nuclear warhead flies at a random building of the colony you are attacking. It lands ${U.nuke.flightSeconds} seconds later and flattens everything within ${U.nuke.splash} squares, armies included.`,
   [Kind.Hex]: `Shoots nothing. Every enemy killed by a tower within ${U.hex.range} squares of it rises again, bewitched, at full health, and fights for you from then on (aircraft excepted). Dear, with a short reach: build it among your strongest towers.`,
   [Kind.Teleport]: `Every ${U.teleport.cooldownSeconds} seconds it grabs the nearest group of attackers (everyone within ${U.teleport.splash} squares of the first) and flings them ${U.teleport.jumpMin} to ${U.teleport.jumpMax} squares away from your city, dazed for 3 seconds. Always onto ground they can walk back from.`,
   [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
   [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
-  [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further.`,
+  [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further. SPOTTER: assassins near it are seen by all your towers.`,
   [Kind.LumberMill]: 'Earns gold for every forest square within 3 of it, and your city clearing forest nearby pays triple timber. Build it at the edge of a wood.',
   [Kind.Granary]: `Earns gold for every farm of yours within ${U.granary.radius} squares.`,
   [Kind.Exchange]: `Earns gold for every money building of yours within ${U.exchange.radius} squares: build it in the middle of a trading quarter.`,
@@ -210,6 +224,22 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Helipad]: `Keeps ${cap(Kind.Helipad)} gunships alive. They fly over everything and rake enemy units with fire; they never touch buildings. Only anti-air and Center Towers can hit them.`,
   [Kind.BannerHall]: `Keeps ${cap(Kind.BannerHall)} standard bearers alive. They never fight, but every unit near a banner hits ${Math.round((unitTuning(tuning, UnitType.Bearer).auraDamage ?? 0) * 100)}% harder and moves ${Math.round((unitTuning(tuning, UnitType.Bearer).auraSpeed ?? 0) * 100)}% faster.`,
   [Kind.GiantLair]: 'Keeps one giant alive. The juggernaut: its stomp hits every enemy around it and crushes the buildings too.',
+  [Kind.Watchtower]: `Cheap and quick. Range ${U.watchtower.range}, light shots. SPOTTER: assassins within its reach are seen by all your towers.`,
+  [Kind.TradingPost]: `Earns ${U.tradingpost.gold} gold a second anywhere, +${U.tradingpost.per} for every other Trading Post of yours within ${U.tradingpost.radius} squares: a trade network.`,
+  [Kind.Mortar]: `Range ${U.mortar.range}, but nothing closer than ${U.mortar.minRange}. Lobs heavy shells onto the thickest crowd it can see. SHATTER: frozen enemies take +50%.`,
+  [Kind.Tesla]: `Zaps every enemy within ${U.tesla.range} squares through any armour, stunning them. TESLA ARC: coils within ${U.tesla.arcRange} squares of each other fry everything between them.`,
+  [Kind.Napalm]: `Range ${U.napalm.range}. Sets the ground ablaze for ${U.napalm.burnSeconds} seconds where attackers walk. WILDFIRE: twice as hot near a Flame Tower.`,
+  [Kind.Bunker]: `A wall that shoots back: ${U.bunker.health} health and a machine gun reaching ${U.bunker.range} squares.`,
+  [Kind.SAM]: `Range ${U.sam.range}. Homing missiles: aircraft first (${U.sam.vsAir}x damage), then anything on the ground.`,
+  [Kind.EMP]: `Every ${U.emp.cooldownSeconds} seconds a pulse stuns every attacker within ${U.emp.range} squares for ${U.emp.stunSeconds} seconds, aircraft too. Machines (tanks, aircraft, drones, rams, artillery) stay down ${U.emp.mechStunSeconds} seconds.`,
+  [Kind.Laser]: `Range ${U.laser.range}. A beam that never misses: ${U.laser.damage} damage a second through any armour, at aircraft too.`,
+  [Kind.ShieldGen]: `Shoots nothing. Everything of yours within ${U.shieldgen.radius} squares takes ${Math.round((1 - (U.shieldgen.shield ?? 1)) * 100)}% less damage, the Center Tower included.`,
+  [Kind.DroneBay]: `Keeps ${cap(Kind.DroneBay)} drones alive. Cheap and fast, they fly into the enemy's towers and blow up with them, two to a tower.`,
+  [Kind.RocketRange]: `Keeps ${cap(Kind.RocketRange)} rocket troopers alive. Rockets from ${unitTuning(tuning, UnitType.Rocketeer).range} squares wreck tanks, giants and buildings. Swarms overrun them.`,
+  [Kind.OilDerrick]: `Pumps ${U.oil.gold} gold a second anywhere, but has only ${U.oil.health} health: guard it well.`,
+  [Kind.Mall]: `Earns gold for every house of yours within ${U.mall.radius} squares: put it in the heart of the city.`,
+  [Kind.DataCenter]: `Makes ${U.datacenter.science} science a second, half as much again on a Power Plant's grid.`,
+  [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more. POWER GRID: Tesla Coils, Lasers, SAM Sites, EMP Towers and Shield Generators near it work 30% faster, and Data Centers compute 50% more.`,
 };
 
 /** The research option that unlocks a building, for the hotbar's locked buttons. */
@@ -242,6 +272,8 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Gunship]: 'Flies, and hunts units from the air.',
   [UnitType.Zombie]: 'Bites the living and chews through anything.',
   [UnitType.Brute]: 'A hulking zombie: slow, tough, and smashes buildings.',
+  [UnitType.Drone]: 'Flies into an enemy tower and blows up with it.',
+  [UnitType.Rocketeer]: 'Rockets that wreck tanks, giants and buildings; weak against swarms.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -283,6 +315,8 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   // The dead join an army only when a Hex Tower bewitches them.
   [UnitType.Zombie]: ['tame zombie', 'tame zombies'],
   [UnitType.Brute]: ['tame brute', 'tame brutes'],
+  [UnitType.Drone]: ['drone', 'drones'],
+  [UnitType.Rocketeer]: ['rocket trooper', 'rocket troopers'],
 };
 void UNIT_KEY;
 
@@ -331,13 +365,35 @@ function playEvents(): void {
         sound.play('hit', 1, cellSpot(e.cell), ear);
         break;
       case 'shot': {
-        const name = { bolt: 'bolt', arrow: 'arrow', ballista: 'ballista', spear: 'spear', lightning: 'zap', cannon: 'thud', rock: 'whoosh', missile: 'missile', magic: 'magic', rail: 'rail', hex: 'hex', sniper: 'sniper', gun: 'gun' }[e.style ?? 'bolt'];
-        sound.play(name, 1, { x: e.x0, y: e.y0 }, ear);
+        const names: Record<ShotStyle, string> = {
+          bolt: 'bolt',
+          arrow: 'arrow',
+          ballista: 'ballista',
+          spear: 'spear',
+          lightning: 'zap',
+          cannon: 'thud',
+          rock: 'whoosh',
+          missile: 'missile',
+          magic: 'magic',
+          rail: 'rail',
+          hex: 'hex',
+          sniper: 'sniper',
+          gun: 'gun',
+          mortar: 'thud',
+          napalm: 'whoosh',
+          rocket: 'missile',
+          sam: 'missile',
+          tesla: 'zap',
+          laser: 'rail',
+        };
+        // (A coil zaps many at once: one sound is enough.)
+        if (e.style === 'tesla' && events.indexOf(e) !== events.findIndex((o) => o.type === 'shot' && o.style === 'tesla' && o.x0 === e.x0 && o.y0 === e.y0)) break;
+        sound.play(names[e.style ?? 'bolt'], e.style === 'rocket' || e.style === 'sam' ? 0.5 : 1, { x: e.x0, y: e.y0 }, ear);
         break;
       }
       case 'blast': {
-        const name = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke' }[e.style];
-        sound.play(name, 1, { x: e.x, y: e.y }, ear);
+        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire' };
+        sound.play(names[e.style], 1, { x: e.x, y: e.y }, ear);
         break;
       }
       case 'unitDied':
@@ -463,6 +519,7 @@ function newGame(): void {
   freshUntil.clear();
   shownArmy = '';
   conquered = 0;
+  record = freshRecord();
   lastTowerAlarm = -Infinity;
   buildLegend();
   buildOrders();
@@ -570,6 +627,9 @@ function towerSpot(id: number): [number, number] {
 
 /** Towers the player has taken, for the end screen. */
 let conquered = 0;
+/** The rest of the game's record, for the end screen. */
+const freshRecord = () => ({ built: 0, lost: 0, razed: 0, peakArmy: 0, gold: 0, falls: [] as Array<{ id: number; tick: number; by: number[] }> });
+let record = freshRecord();
 /** When the player was last warned that their tower is being hit. */
 let lastTowerAlarm = -Infinity;
 let lastMissileWarning = 0;
@@ -588,11 +648,107 @@ function showEnd(won: boolean, headline?: string, line?: string): void {
   const stat = (value: string | number, label: string) => `<div><b>${value}</b><span>${label}</span></div>`;
   const title = headline ?? (won ? 'VICTORY' : 'YOUR TOWER HAS FALLEN');
   const text = line ?? (won ? 'Every rival tower has fallen. The map is yours.' : 'Your colony is gone. The rivals fight on without you.');
+  const k = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}K` : `${Math.round(v)}`);
+
+  // The standings: colonies still standing, biggest first, then the fallen, the last to fall first.
+  const fellAt = new Map(record.falls.map((f) => [f.id, f]));
+  const order = [...state.colonies].sort((a, b) => {
+    if (a.alive !== b.alive) return a.alive ? -1 : 1;
+    if (a.alive) return colonySize(b) - colonySize(a);
+    return (fellAt.get(b.id)?.tick ?? 0) - (fellAt.get(a.id)?.tick ?? 0);
+  });
+  const rows = order
+    .map((c, i) => {
+      const color = COLONY[(c.id - 1) % COLONY.length].main;
+      const name = c.id === PLAYER ? `${colonyName(c.id).toUpperCase()} (YOU)` : colonyName(c.id).toUpperCase();
+      const style = c.id === PLAYER ? 'YOUR CITY' : c.doctrine >= 0 ? doctrineOf(c).name.toUpperCase() : 'RIVAL';
+      const fall = fellAt.get(c.id);
+      const by = fall && fall.by.length > 0 ? ` TO ${fall.by.map((id) => (id === PLAYER ? 'YOU' : colonyName(id).toUpperCase())).join(' & ')}` : '';
+      const status = c.alive ? `<em class="up">STANDING · ${colonySize(c)}</em>` : `<em>FELL ${fall ? clock(fall.tick) : ''}${by}</em>`;
+      return `<li class="${c.id === PLAYER ? 'me' : ''}"><i>${i + 1}</i><s style="background:${color}"></s><span><b>${name}</b><small>${style} · PEAK ${Math.max(...samples[c.id - 1])} · ${c.picks.length} DISCOVERIES</small></span>${status}</li>`;
+    })
+    .join('');
+  const picks = colony.picks.length > 0 ? colony.picks.map((id) => `<span class="chip">${researchOption(id).name}</span>`).join('') : '<span class="dim">No discoveries this game.</span>';
+
   banner.innerHTML =
-    `<h1>${title}</h1><p>${text}</p><p class="note">${modeInfo(tuning, state.mode).name} &middot; ${LEVELS[settings.level]} &middot; ${MAP_NAMES[state.mapType as MapType] ?? ''}</p>` +
-    `<div class="end-stats">${stat(clock(state.tick), 'TIME')}${stat(peak, 'PEAK SIZE')}${stat(colony.picks.length, 'DISCOVERIES')}${stat(conquered, 'TOWERS TAKEN')}</div>` +
+    `<div class="end-head ${won ? 'won' : 'lost'}"><h1>${title}</h1><p>${text}</p><p class="note">${modeInfo(tuning, state.mode).name} &middot; ${LEVELS[settings.level]} &middot; ${MAP_NAMES[state.mapType as MapType] ?? ''} &middot; ${settings.seedName}</p></div>` +
+    `<div class="end-stats">${stat(clock(state.tick), 'TIME')}${stat(peak, 'PEAK SIZE')}${stat(conquered, 'TOWERS TAKEN')}${stat(colony.picks.length, 'DISCOVERIES')}` +
+    `${stat(k(record.gold), 'GOLD EARNED')}${stat(record.built, 'BUILDINGS BUILT')}${stat(record.peakArmy, 'BIGGEST ARMY')}${stat(record.razed, 'ENEMY BUILDINGS DOWN')}</div>` +
+    `<div class="end-body"><div class="end-graph"><h2>CITY SIZE OVER TIME</h2><canvas id="end-graph" width="360" height="190"></canvas></div>` +
+    `<div class="end-standings"><h2>STANDINGS</h2><ol>${rows}</ol></div></div>` +
+    `<div class="end-picks"><h2>YOUR DISCOVERIES</h2><div>${picks}</div></div>` +
     `<div class="row"><button class="btn on" data-act="again">PLAY THIS MAP AGAIN</button><button class="btn" data-act="new">NEW MAP</button><button class="btn" data-act="watch">${won ? 'KEEP PLAYING' : 'WATCH'}</button><button class="btn" data-act="title">MAIN MENU</button></div>`;
   banner.classList.remove('hidden');
+  const graph = banner.querySelector<HTMLCanvasElement>('#end-graph');
+  if (graph) drawEndGraph(graph);
+}
+
+/**
+ * The end screen's chart: every colony's size, second by second, in its own colour; yours
+ * drawn thickest and last. A cross marks where each fallen colony went down.
+ */
+function drawEndGraph(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const pad = { l: 34, r: 8, t: 8, b: 18 };
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#1b1c2e';
+  g.fillRect(0, 0, w, h);
+  const length = Math.max(2, ...samples.map((s) => s.length));
+  const top = Math.max(10, ...samples.map((s) => Math.max(...s)));
+  const x = (i: number) => pad.l + (i / (length - 1)) * (w - pad.l - pad.r);
+  const y = (v: number) => h - pad.b - (v / top) * (h - pad.t - pad.b);
+  // Grid lines and labels.
+  g.font = '8px Silkscreen, monospace';
+  g.fillStyle = '#5b5d80';
+  g.textBaseline = 'middle';
+  for (let q = 0; q <= 4; q++) {
+    const v = (top * q) / 4;
+    g.fillRect(pad.l, Math.round(y(v)), w - pad.l - pad.r, 1);
+    g.textAlign = 'right';
+    g.fillText(String(Math.round(v)), pad.l - 4, y(v));
+  }
+  g.textAlign = 'left';
+  g.fillText('0:00', pad.l, h - 7);
+  g.textAlign = 'right';
+  g.fillText(clock(state.tick), w - pad.r, h - 7);
+  const ids = state.colonies.map((c) => c.id).filter((id) => id !== PLAYER);
+  ids.push(PLAYER);
+  for (const id of ids) {
+    const series = samples[id - 1];
+    if (!series || series.length === 0) continue;
+    const color = COLONY[(id - 1) % COLONY.length].main;
+    const thick = id === PLAYER ? 3 : 2;
+    if (id === PLAYER) {
+      // An ink outline, so your line stands out over the others.
+      g.strokeStyle = '#12131f';
+      g.lineWidth = thick + 2;
+      g.beginPath();
+      series.forEach((v, i) => (i === 0 ? g.moveTo(x(i), y(v)) : g.lineTo(x(i), y(v))));
+      g.stroke();
+    }
+    g.strokeStyle = color;
+    g.lineWidth = thick;
+    g.beginPath();
+    series.forEach((v, i) => (i === 0 ? g.moveTo(x(i), y(v)) : g.lineTo(x(i), y(v))));
+    g.stroke();
+    const fall = record.falls.find((f) => f.id === id);
+    if (fall) {
+      // Where it went down: a little cross at the end of its line.
+      const i = Math.min(series.length - 1, Math.floor(fall.tick / tuning.tickRate));
+      const fx = Math.round(x(i));
+      const fy = Math.round(y(0));
+      g.fillStyle = '#12131f';
+      g.fillRect(fx - 4, fy - 5, 9, 9);
+      g.fillStyle = color;
+      for (let d = -3; d <= 3; d++) {
+        g.fillRect(fx + d, fy + d - 1, 1, 1);
+        g.fillRect(fx + d, fy - d - 1, 1, 1);
+      }
+    }
+  }
 }
 
 banner.addEventListener('click', (e) => {
@@ -787,6 +943,10 @@ const DOCTRINE_NOTES: Record<string, string> = {
   Siege: 'spearmen carve lines through cities; catapults, sappers and giants follow.',
   Horde: 'masses of warriors under banners, with monks behind them, again and again.',
   Merchant: 'gets rich first, then buys giants, knights and cannons.',
+  Scholars: 'research buildings everywhere: discoveries come fast, soldiers come late.',
+  Breadbasket: 'vast blocks of farms and granaries feed a huge, slow city.',
+  Warlord: 'no walls, hardly a tower: everything goes into an army that strikes early.',
+  Gunline: 'one enormous battery of guns, packed together on the side facing its enemies.',
 };
 
 /** The colony list: colour, name, playstyle and discoveries, who it is at war with, and its size. */
@@ -1017,6 +1177,14 @@ function yieldsOf(kind: number): string[] {
       return [`+${sc(spec?.per ?? 0)} SCIENCE/MIN PER RIVAL ALIVE`];
     case Kind.Radar:
       return [`TOWERS +${spec?.boost} RANGE WITHIN ${spec?.radius}`];
+    case Kind.TradingPost:
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER TRADING POST WITHIN ${spec?.radius}`];
+    case Kind.OilDerrick:
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
+    case Kind.Mall:
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
+    case Kind.DataCenter:
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${Math.round((spec?.boost ?? 0) * 100)}% ON A POWER GRID`];
     default: {
       // Army buildings: how many units, and what each costs to keep.
       if (!isProducer(kind)) return [];
@@ -1055,6 +1223,14 @@ function statsFor(kind: number): string[] {
   if (kind === Kind.Hex && spec) out.push('KILLS RISE FOR YOU');
   if (kind === Kind.Teleport && spec) out.push(`FLINGS ${spec.jumpMin}-${spec.jumpMax} SQUARES`);
   if (kind === Kind.Thorns && spec) out.push(`CUTS ${spec.thorns} PER STRIKE`);
+  if (kind === Kind.Laser && spec) out.push('DAMAGE PER SECOND', 'HITS AIRCRAFT');
+  if (kind === Kind.Mortar && spec) out.push(`MIN RANGE ${spec.minRange}`, `BLAST ${spec.splash}`);
+  if (kind === Kind.Tesla && spec) out.push('PIERCES ARMOUR', `ARCS ${spec.arcRange} TO OTHER COILS`);
+  if (kind === Kind.Napalm && spec) out.push(`BURNS ${spec.burnDps}/S FOR ${spec.burnSeconds}S`);
+  if (kind === Kind.SAM && spec) out.push(`x${spec.vsAir} VS AIRCRAFT`);
+  if (kind === Kind.EMP && spec) out.push(`STUN ${spec.stunSeconds}S (MACHINES ${spec.mechStunSeconds}S)`);
+  if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, `REACH ${spec.radius}`);
+  if (kind === Kind.Watchtower) out.push('SPOTS ASSASSINS');
   return out;
 }
 
@@ -1680,7 +1856,11 @@ canvas.addEventListener('mouseleave', () => {
   if (!pointer.down) hover = -1;
 });
 
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// No browser menu on a right-click anywhere in the game (panels, minimap, buttons, title
+// screen), except in the one text box, where copy and paste are useful.
+document.addEventListener('contextmenu', (e) => {
+  if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+});
 
 canvas.addEventListener(
   'wheel',
@@ -2015,7 +2195,27 @@ let acc = 0;
 let lastHud = 0;
 
 function sample(): void {
-  if (state.tick % tuning.tickRate === 0) samples.forEach((series, i) => series.push(colonySize(state.colonies[i])));
+  if (state.tick % tuning.tickRate !== 0) return;
+  samples.forEach((series, i) => series.push(colonySize(state.colonies[i])));
+  // The game record, for the end screen.
+  const colony = me();
+  if (colony.alive) {
+    record.gold += Math.max(0, goldPerSecond(colony, tuning));
+    let army = 0;
+    for (const u of state.units) if (u.owner === PLAYER) army++;
+    record.peakArmy = Math.max(record.peakArmy, army);
+  }
+}
+
+/** What happened this game, for the end screen: built, lost, fallen. */
+function recordEvents(): void {
+  if (onTitle) return;
+  for (const e of events) {
+    if (e.type === 'convert' && e.owner === PLAYER) record.built++;
+    else if (e.type === 'unitDied' && e.owner === PLAYER) record.lost++;
+    else if (e.type === 'destroy' && e.owner !== PLAYER && e.kind !== Kind.House) record.razed++;
+    else if (e.type === 'defeat') record.falls.push({ id: e.owner, tick: state.tick, by: e.by });
+  }
 }
 
 function frame(now: number): void {
@@ -2051,6 +2251,7 @@ function frame(now: number): void {
 
   if (events.length > 0) {
     playEvents();
+    recordEvents();
     noteEvents();
     renderer.apply(events, now);
     events.length = 0;
@@ -2080,6 +2281,8 @@ goToTitle();
 // Debug handle for automated checks.
 (window as unknown as Record<string, unknown>).dotCity = {
   getState: () => state,
+  /** Open the end screen as it stands, for checks. */
+  showEnd: (won: boolean) => showEnd(won),
   /** The sound system, for checks. */
   sound,
   settings,

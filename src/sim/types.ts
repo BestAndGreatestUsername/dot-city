@@ -76,14 +76,31 @@ export const Kind = {
   University: 60,
   SpyDen: 61,
   Teleport: 62,
+  // Available from the start, beside the first five:
+  Watchtower: 63,
+  TradingPost: 64,
+  // A third wave: modern weapons, counters and combos.
+  Mortar: 65,
+  Tesla: 66,
+  Napalm: 67,
+  Bunker: 68,
+  SAM: 69,
+  EMP: 70,
+  Laser: 71,
+  ShieldGen: 72,
+  DroneBay: 73,
+  RocketRange: 74,
+  OilDerrick: 75,
+  Mall: 76,
+  DataCenter: 77,
 } as const;
-export const KIND_COUNT = 63;
+export const KIND_COUNT = 78;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
 
 /** How many AI playstyles there are (see DOCTRINES in ai.ts). */
-export const DOCTRINE_COUNT = 5;
+export const DOCTRINE_COUNT = 9;
 
 export const UnitType = {
   Shield: 0,
@@ -108,6 +125,8 @@ export const UnitType = {
   /** Apocalypse: the dead. They belong to nobody (owner 0) and attack everyone. */
   Zombie: 19,
   Brute: 20,
+  Drone: 21,
+  Rocketeer: 22,
 } as const;
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -176,6 +195,20 @@ export interface UnlockTuning {
   /** Teleport Tower: how far it flings a group, at least and at most. */
   jumpMin?: number;
   jumpMax?: number;
+  /** Mortar: it cannot fire at anything closer than this. */
+  minRange?: number;
+  /** Tesla Coil, EMP Tower: how long a hit unit is stunned (machines: `mechStunSeconds`). */
+  stunSeconds?: number;
+  mechStunSeconds?: number;
+  /** Tesla Coil: coils this close arc to each other, zapping everyone between. */
+  arcRange?: number;
+  /** Napalm: how long the burning ground lasts, and damage per second to anyone in it. */
+  burnSeconds?: number;
+  burnDps?: number;
+  /** SAM Site: damage multiplier against aircraft. */
+  vsAir?: number;
+  /** Shield Generator: share of damage its covered squares still take. */
+  shield?: number;
 }
 
 export interface UnitTuning {
@@ -239,6 +272,10 @@ export interface UnitTuning {
   noFight?: boolean;
   /** What it goes for when attacking, before the enemy's tower: walls, defences, economy or army buildings. */
   goal?: 'walls' | 'defences' | 'economy' | 'army';
+  /** A machine (tanks, aircraft, drones, rams, artillery): EMP stuns it for longer. */
+  mech?: boolean;
+  /** Drone: flies into its target and blows up with it. */
+  kamikaze?: boolean;
 }
 
 export interface Tuning {
@@ -518,6 +555,8 @@ export interface Unit {
   /** Frost: slowed until this tick, to this share of its speed. */
   slowUntil?: number;
   slowFactor?: number;
+  /** Tesla Coil, EMP Tower: stunned (does nothing at all) until this tick. */
+  stunUntil?: number;
   /** Health at the start of the last tick: a spearman throws when it drops. */
   lastHp?: number;
   /** Spearman: no new spear before this tick. */
@@ -674,6 +713,10 @@ export interface GameState {
   lastHit: Int32Array;
   /** Missiles and nukes in the air: they land (and do their damage) on tick `land`. */
   strikes: Strike[];
+  /** Shells, boulders and fireballs in flight. */
+  shells: Shell[];
+  /** Napalm: patches of burning ground. */
+  fires: Fire[];
   /** The game mode (see modes.ts). */
   mode: 'conquest' | 'laststand' | 'goldrush' | 'apocalypse' | 'blitz' | 'sandbox';
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
@@ -715,8 +758,68 @@ export interface Strike {
   nuke: boolean;
 }
 
-export type ShotStyle = 'bolt' | 'ballista' | 'lightning' | 'cannon' | 'arrow' | 'spear' | 'rock' | 'missile' | 'magic' | 'rail' | 'hex' | 'sniper' | 'gun';
-export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke';
+/**
+ * A shell, boulder or fireball in the air. It does its damage when it lands, a few ticks after
+ * it was fired, so the hit and the explosion you see happen together.
+ */
+export interface Shell {
+  owner: number;
+  x: number;
+  y: number;
+  land: number;
+  radius: number;
+  /** Damage to enemy ground units within the radius (armour applies unless it pierces). */
+  units: number;
+  /** Damage to enemy squares within the radius (half at the rim). */
+  squares: number;
+  pierce: boolean;
+  /** The unit aimed at (takes full damage; the rest take `falloff` of it). 0 = none. */
+  target: number;
+  falloff: number;
+  /** Fired by a tower: tower rules apply (shields, Hex auras). */
+  tower: boolean;
+  /** A tower inside a Hex aura fired it: its kills rise for this colony. */
+  hex: number;
+  style: BlastStyle;
+  /** Also hits aircraft (SAM missiles). */
+  air?: boolean;
+  /** Mortar and cannon shells: chilled (frozen) enemies take extra damage — the Shatter combo. */
+  shatter?: boolean;
+  /** Napalm: leaves burning ground where it lands. */
+  fire?: { seconds: number; dps: number };
+}
+
+/** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */
+export interface Fire {
+  owner: number;
+  x: number;
+  y: number;
+  radius: number;
+  until: number;
+  dps: number;
+}
+
+export type ShotStyle =
+  | 'bolt'
+  | 'ballista'
+  | 'lightning'
+  | 'cannon'
+  | 'arrow'
+  | 'spear'
+  | 'rock'
+  | 'missile'
+  | 'magic'
+  | 'rail'
+  | 'hex'
+  | 'sniper'
+  | 'gun'
+  | 'mortar'
+  | 'napalm'
+  | 'rocket'
+  | 'sam'
+  | 'tesla'
+  | 'laser';
+export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm';
 
 export type SimEvent =
   | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
@@ -724,7 +827,8 @@ export type SimEvent =
   | { type: 'hit'; cell: number }
   | { type: 'destroy'; cell: number; owner: number; kind: number }
   | { type: 'clear'; cell: number }
-  | { type: 'shot'; x0: number; y0: number; x1: number; y1: number; owner: number; style?: ShotStyle }
+  /** `ticks`: how long it is in the air, for shots whose damage waits for the landing. */
+  | { type: 'shot'; x0: number; y0: number; x1: number; y1: number; owner: number; style?: ShotStyle; ticks?: number }
   /** An area effect: a flame burst, a frost pulse, a healing pulse or a cannon blast. */
   | { type: 'blast'; x: number; y: number; radius: number; style: BlastStyle }
   | { type: 'unitDied'; x: number; y: number; owner: number; unitType: number }
@@ -748,6 +852,8 @@ export type SimEvent =
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
   /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
+  /** Napalm set the ground burning here (`wild`: twice as hot, next to a Flame Tower). */
+  | { type: 'fire'; x: number; y: number; radius: number; seconds: number; owner: number; wild: boolean }
   /** A healer mended its friends: `amount` health in all, around (x, y). */
   | { type: 'mend'; x: number; y: number; amount: number; owner: number }
   /** The ground itself changed (a sapper blasted a mountain away). */

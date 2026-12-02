@@ -30,6 +30,7 @@ import { buildingTuning } from './economy';
 import { damageCell, healthAt, isActive } from './health';
 import { defaultMods } from './research';
 import { nextInt } from './rng';
+import { fireShell } from './shells';
 import { passableFor, solidFor, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
@@ -552,6 +553,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
   for (const u of s.units) {
     if (u.hp <= 0) continue;
     const def = unitTuning(t, u.type);
+    // Stunned by a Tesla Coil or an EMP: it does nothing at all (an aircraft hangs in the air).
+    if ((u.stunUntil ?? 0) > s.tick) continue;
     // The dead belong to nobody, and go their own way.
     if (u.owner === 0) {
       stepZombie(s, t, u, def, blocks, events);
@@ -656,14 +659,12 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
             const armor = def.antiHeavy ? 1 : (foeDef.armor ?? 1);
             const damage = baseDamage * strikeMultiplier(t, u, def) * vsUnits * heavy * armor;
             if (u.type === UnitType.Tank) {
-              // A tank shell bursts: everyone near the target is hit (through their own armour).
-              const splash = def.splash ?? 1;
-              forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
-                if (o.owner === u.owner || unitTuning(t, o.type).flies || dist(s, enemy.x, enemy.y, o.x, o.y) > splash) return;
-                o.hp -= baseDamage * vsUnits * (unitTuning(t, o.type).armor ?? 1);
-              });
-              events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'cannon' });
-              events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'cannon' });
+              // A tank shell bursts where it lands: everyone near is hit (through their own armour).
+              fireShell(
+                s,
+                { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: baseDamage * vsUnits, shot: 'cannon', blast: 'cannon' },
+                events,
+              );
             } else if (u.type === UnitType.Giant) {
               // Stomp: everyone around the giant feels it, and so do the squares it stands among.
               forEachNearby(blocks, u.x, u.y, def.splash ?? 1, (o) => {
@@ -672,14 +673,19 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
               if (def.crush) blastSquares(s, t, u.owner, u.x, u.y, def.splash ?? 1, baseDamage * siege * 0.5, events);
               events.push({ type: 'blast', x: u.x, y: u.y, radius: def.splash ?? 1, style: 'cannon' });
             } else if (u.type === UnitType.Mage) {
-              // A fireball bursts over the whole group around its target.
-              const splash = def.splash ?? 1;
-              forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
-                if (o.owner === u.owner || unitTuning(t, o.type).flies || dist(s, enemy.x, enemy.y, o.x, o.y) > splash) return;
-                o.hp -= damage * (o === enemy ? 1 : 0.7) * (unitTuning(t, o.type).armor ?? 1) / armor;
-              });
-              events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'magic' });
-              events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'magic' });
+              // A fireball bursts over the whole group around its target, when it gets there.
+              fireShell(
+                s,
+                { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: damage / armor, target: enemy.id, falloff: 0.7, shot: 'magic', blast: 'magic' },
+                events,
+              );
+            } else if (u.type === UnitType.Rocketeer) {
+              // A rocket: lands a moment later and wrecks whatever heavy thing it was fired at.
+              fireShell(
+                s,
+                { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 0.8, units: damage, pierce: true, target: enemy.id, falloff: 0.4, shot: 'rocket', blast: 'cannon' },
+                events,
+              );
             } else if (u.type !== UnitType.Tank) {
               enemy.hp -= damage;
             }
@@ -732,16 +738,17 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // Catapult: anything of the target colony within range gets a boulder, shooting towers first.
     // Artillery outranges every tower and shells nothing but towers.
-    if ((u.type === UnitType.Catapult || u.type === UnitType.Artillery) && attacking) {
+    // Rocket troopers, with no enemy unit about, put rockets into the nearest building, towers first.
+    if ((u.type === UnitType.Catapult || u.type === UnitType.Artillery || u.type === UnitType.Rocketeer) && attacking) {
       let c = nearestEnemySquare(s, u, def.range ?? 0, colony.order, (k) => isAttacking(k) || k === Kind.Tower);
       if (c >= 0 && def.towersOnly && !(isAttacking(s.kind[c]) || s.kind[c] === Kind.Tower)) c = -1;
       if (c >= 0) {
         if (u.cooldown === 0) {
           const tx = u.x + deltaX(s, u.x, (c % w) + 0.5);
           const ty = u.y + deltaY(s, u.y, ((c / w) | 0) + 0.5);
-          blastSquares(s, t, u.owner, tx, ty, def.splash ?? 1, baseDamage * siege, events);
-          events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style: u.type === UnitType.Artillery ? 'cannon' : 'rock' });
-          events.push({ type: 'blast', x: tx, y: ty, radius: def.splash ?? 1, style: 'cannon' });
+          // The boulder (or shell) smashes the squares where it lands, a moment later.
+          const shot = u.type === UnitType.Artillery ? 'cannon' : u.type === UnitType.Rocketeer ? 'rocket' : 'rock';
+          fireShell(s, { owner: u.owner, x0: u.x, y0: u.y, x: tx, y: ty, radius: def.splash ?? 1, squares: baseDamage * siege, shot, blast: 'cannon' }, events);
           u.cooldown = cooldownTicks;
           u.facing = tx > u.x ? 1 : -1;
         }
@@ -1085,7 +1092,7 @@ function stepBomber(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
     return;
   }
   // A target that is gone (or no longer the enemy's) is chosen again.
-  if (u.target === undefined || u.target < 0 || s.owner[u.target] !== victim.id) u.target = bomberTarget(s, t, u, victim.id);
+  if (u.target === undefined || u.target < 0 || s.owner[u.target] !== victim.id) u.target = def.kamikaze ? droneTarget(s, u, victim.id) : bomberTarget(s, t, u, victim.id);
   if (u.target < 0) return;
   const tx = (u.target % w) + 0.5;
   const ty = ((u.target / w) | 0) + 0.5;
@@ -1095,6 +1102,40 @@ function stepBomber(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
   events.push({ type: 'blast', x: tx, y: ty, radius, style: 'cannon' });
   u.cooldown = cooldownTicks;
   u.target = -1;
+  // A drone goes up with its target.
+  if (def.kamikaze) u.hp = 0;
+}
+
+/**
+ * Drone: the enemy tower that shoots nearest to it, at most two drones to a tower, so a swarm
+ * picks a city's defences apart one by one.
+ */
+function droneTarget(s: GameState, u: Unit, victim: number): number {
+  const taken = new Map<number, number>();
+  for (const o of s.units) if (o !== u && o.owner === u.owner && o.type === UnitType.Drone && o.target !== undefined && o.target >= 0) taken.set(o.target, (taken.get(o.target) ?? 0) + 1);
+  const w = s.width;
+  let best = -1;
+  let bestD = Infinity;
+  for (const c of s.military) {
+    if (s.owner[c] !== victim || !isAttacking(s.kind[c]) || (taken.get(c) ?? 0) >= 2) continue;
+    const d = dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  // No towers left: whatever else is most valuable.
+  if (best < 0) {
+    for (const c of s.military) {
+      if (s.owner[c] !== victim || (taken.get(c) ?? 0) >= 2) continue;
+      const d = dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+  }
+  return best >= 0 ? best : s.colonies[victim - 1].tower;
 }
 
 /**

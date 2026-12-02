@@ -2,6 +2,7 @@
 
 import { acts, unitMaxHp, unlockTuning } from './catalog';
 import { addPending, ownFarmNeighbours, refreshAround, removeEdge } from './state';
+import { deltaX, deltaY } from './topo';
 import { Kind, type Colony, type GameState, type SimEvent, type Tuning } from './types';
 
 export function maxHealth(t: Tuning, kind: number): number {
@@ -179,10 +180,31 @@ export function defeatColony(s: GameState, t: Tuning, colony: Colony, events: Si
   events.push({ type: 'defeat', owner: colony.id, by: victors.map((v) => v.id), plunder: victors.length > 0 ? plunder : 0 });
 }
 
+/**
+ * Shield Generator: a square inside the square area of a finished generator of its colony takes
+ * only part of any damage (they do not stack). 1 when there is none.
+ */
+export function shieldFactor(s: GameState, t: Tuning, c: number, owner: number): number {
+  const colony = s.colonies[owner - 1];
+  if (!colony || colony.counts[Kind.ShieldGen] === 0) return 1;
+  const spec = unlockTuning(t, Kind.ShieldGen);
+  if (!spec) return 1;
+  const r = spec.radius ?? 3;
+  const w = s.width;
+  const x = c % w;
+  const y = (c / w) | 0;
+  for (const g of s.military) {
+    if (s.kind[g] !== Kind.ShieldGen || s.owner[g] !== owner || !isActive(s, g)) continue;
+    if (Math.abs(deltaX(s, x, g % w)) <= r && Math.abs(deltaY(s, y, (g / w) | 0)) <= r) return spec.shield ?? 1;
+  }
+  return 1;
+}
+
 /** Hurt whatever stands on a cell. Returns true if the cell was destroyed. */
 export function damageCell(s: GameState, t: Tuning, c: number, amount: number, events: SimEvent[]): boolean {
   const owner = s.owner[c];
   if (owner === 0) return false;
+  amount *= shieldFactor(s, t, c, owner);
   events.push({ type: 'hit', cell: c });
   s.lastHit[c] = s.tick;
   if (s.kind[c] === Kind.Tower) {

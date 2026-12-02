@@ -187,7 +187,12 @@ describe('towers', () => {
     place(s, 12, 5, 1, Kind.Cannon);
     const clump = [unit(s, 2, UnitType.Warrior, 17.5, 5.5, 100), unit(s, 2, UnitType.Warrior, 18.3, 5.9, 100), unit(s, 2, UnitType.Warrior, 17.9, 6.6, 100)];
     const apart = unit(s, 2, UnitType.Warrior, 17.5, 9.5, 100);
-    const events = defend(s, 1);
+    // Fired: the shell is in the air, and nobody is hurt yet.
+    const fired = defend(s, 1);
+    expect(fired.some((e) => e.type === 'shot' && e.style === 'cannon')).toBe(true);
+    for (const u of clump) expect(u.hp).toBe(100);
+    // It lands a few ticks later: the damage and the explosion come together.
+    const events = defend(s, 4);
     for (const u of clump) expect(u.hp).toBe(100 - calm.unlockables.cannon.damage!);
     expect(apart.hp).toBe(100);
     expect(events.some((e) => e.type === 'blast' && e.style === 'cannon')).toBe(true);

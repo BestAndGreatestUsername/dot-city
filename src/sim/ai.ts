@@ -51,6 +51,14 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.Teleport]: 0.4,
   [Kind.Marksman]: 0.6,
   [Kind.Railgun]: 0.6,
+  [Kind.Watchtower]: 0.7,
+  [Kind.Mortar]: 0.6,
+  [Kind.Tesla]: 0.6,
+  [Kind.Napalm]: 0.5,
+  [Kind.Bunker]: 0.7,
+  [Kind.SAM]: 0.5,
+  [Kind.EMP]: 0.3,
+  [Kind.Laser]: 0.6,
 };
 
 /** How the AI spreads its army over the buildings it has unlocked. */
@@ -74,10 +82,32 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.Arcanum]: 0.6,
   [Kind.Guild]: 0.5,
   [Kind.Helipad]: 0.4,
+  [Kind.DroneBay]: 0.5,
+  [Kind.RocketRange]: 0.7,
 };
 
-const ECONOMY_MIX: Record<number, number> = { [Kind.Mine]: 1, [Kind.Fishery]: 1, [Kind.Market]: 0.7, [Kind.Bank]: 0.3, [Kind.LumberMill]: 1, [Kind.Granary]: 0.6, [Kind.Exchange]: 0.4 };
-const SCIENCE_MIX: Record<number, number> = { [Kind.Library]: 1, [Kind.Observatory]: 0.6, [Kind.Academy]: 0.3, [Kind.PrintingPress]: 0.6, [Kind.Alchemist]: 0.4, [Kind.University]: 0.7, [Kind.SpyDen]: 0.5 };
+const ECONOMY_MIX: Record<number, number> = {
+  [Kind.Mine]: 1,
+  [Kind.Fishery]: 1,
+  [Kind.Market]: 0.7,
+  [Kind.Bank]: 0.3,
+  [Kind.LumberMill]: 1,
+  [Kind.Granary]: 0.6,
+  [Kind.Exchange]: 0.4,
+  [Kind.TradingPost]: 0.7,
+  [Kind.OilDerrick]: 0.6,
+  [Kind.Mall]: 0.6,
+};
+const SCIENCE_MIX: Record<number, number> = {
+  [Kind.Library]: 1,
+  [Kind.Observatory]: 0.6,
+  [Kind.Academy]: 0.3,
+  [Kind.PrintingPress]: 0.6,
+  [Kind.Alchemist]: 0.4,
+  [Kind.University]: 0.7,
+  [Kind.SpyDen]: 0.5,
+  [Kind.DataCenter]: 0.4,
+};
 
 /** An AI playstyle. */
 export interface Doctrine {
@@ -94,6 +124,13 @@ export interface Doctrine {
   /** Seconds before its first attack, and how full its army must be before it sets out. */
   attackAfter: number;
   readyShare: number;
+  /** Multipliers on how many farms and how much science (research and science buildings) it wants. */
+  farmScale?: number;
+  scienceScale?: number;
+  /** Multiplier on how keen it is to wall its tower in (0: never builds walls). */
+  wallScale?: number;
+  /** Packs its towers together in one great battery facing the enemy, instead of spreading them. */
+  cluster?: boolean;
 }
 
 export const DOCTRINES: Doctrine[] = [
@@ -157,7 +194,73 @@ export const DOCTRINES: Doctrine[] = [
     attackAfter: 480,
     readyShare: 0.9,
   },
+  {
+    // Buries itself in books: research buildings everywhere, discoveries come fast, few soldiers.
+    name: 'Scholars',
+    research: { library: 3, observatory: 3, academy: 3, press: 3, university: 3, alchemist: 3, spyden: 3, datacenter: 3, scribes: 3, enlightenment: 3, golden: 2, tesla: 2, laser: 2, emp: 2, shieldgen: 2, hex: 2, teleport: 2 },
+    army: { [Kind.Arcanum]: 3, [Kind.Monastery]: 2 },
+    defence: { [Kind.Tesla]: 2, [Kind.Laser]: 2, [Kind.Lightning]: 2, [Kind.EMP]: 2 },
+    defenceScale: 0.9,
+    armyScale: 0.7,
+    economyScale: 0.8,
+    attackAfter: 520,
+    readyShare: 0.9,
+    scienceScale: 3,
+    farmScale: 0.8,
+  },
+  {
+    // Endless fields: vast blocks of farms and granaries feed a huge but slow city.
+    name: 'Breadbasket',
+    research: { granary: 4, soil: 3, plaza: 3, boomtown: 3, market: 2, mall: 3, trade: 2, phalanx: 2, barracks: 2, napalm: 2, mortar: 2 },
+    army: { [Kind.Barracks]: 2, [Kind.SpearHall]: 2, [Kind.Kennel]: 1.5 },
+    defence: { [Kind.Mortar]: 2, [Kind.Napalm]: 2, [Kind.Watchtower]: 1.5 },
+    defenceScale: 0.9,
+    armyScale: 1,
+    economyScale: 1.2,
+    attackAfter: 420,
+    readyShare: 0.85,
+    farmScale: 2.4,
+  },
+  {
+    // All army, no walls, hardly a tower: it bets everything on hitting first and hardest.
+    name: 'Warlord',
+    research: { stable: 3, lair: 3, rockets: 3, dronebay: 3, tankworks: 3, kennel: 2, bannerhall: 3, bloodoath: 3, whetstones: 3, totalwar: 3, drill: 3, assembly: 3, conscription: 3, march: 2 },
+    army: { [Kind.Stable]: 2, [Kind.GiantLair]: 2, [Kind.RocketRange]: 2.5, [Kind.DroneBay]: 2.5, [Kind.TankFactory]: 2, [Kind.BannerHall]: 1.5 },
+    defence: {},
+    defenceScale: 0.2,
+    armyScale: 2,
+    economyScale: 1,
+    attackAfter: 170,
+    readyShare: 0.6,
+    wallScale: 0,
+  },
+  {
+    // One enormous battery of guns, packed shoulder to shoulder on the side facing its enemies.
+    name: 'Gunline',
+    research: { mgnest: 3, cannon: 3, mortar: 3, bunker: 3, sam: 3, railgun: 3, marksman: 2, ballista: 2, bell: 3, radar: 3, power: 3, rapidfire: 3, clockwork: 3, ballistics: 3, artillery: 3, satellites: 3 },
+    army: { [Kind.MusketRange]: 2, [Kind.Archery]: 2 },
+    defence: { [Kind.MachineGun]: 2.5, [Kind.Cannon]: 2, [Kind.Mortar]: 2, [Kind.Bunker]: 2, [Kind.Ballista]: 1.5, [Kind.SAM]: 1.5 },
+    defenceScale: 2,
+    armyScale: 0.8,
+    economyScale: 1,
+    attackAfter: 400,
+    readyShare: 0.85,
+    wallScale: 0.5,
+    cluster: true,
+  },
 ];
+
+/**
+ * A little of each colony's own character on top of its doctrine: how much more or less than
+ * usual it spends on each part of its city (0.7 to 1.3), fixed for the game.
+ */
+function quirk(s: GameState, colony: Colony, salt: number): number {
+  let h = (s.seed ^ (colony.id * 0x9e3779b1) ^ (salt * 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return 0.7 + 0.6 * (h / 4294967296);
+}
 
 /** A colony's doctrine; colonies without one (the player) get a balanced default. */
 const BALANCED: Doctrine = { name: 'Balanced', research: {}, army: {}, defence: {}, defenceScale: 1, armyScale: 1, economyScale: 1, attackAfter: 300, readyShare: 0.8 };
@@ -189,6 +292,8 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Gunship]: 5,
   [UnitType.Zombie]: 1,
   [UnitType.Brute]: 6,
+  [UnitType.Drone]: 2,
+  [UnitType.Rocketeer]: 3,
 };
 
 interface View {
@@ -315,7 +420,7 @@ function bestFarmCell(v: View): number {
 }
 
 /** An attacking tower: where it covers the most squares nothing covers yet, not crowding another tower. */
-function bestDefenceCell(v: View, range: number): number {
+function bestDefenceCell(v: View, range: number, cluster = false): number {
   const { s, colony } = v;
   const w = s.width;
   const id = colony.id;
@@ -324,12 +429,14 @@ function bestDefenceCell(v: View, range: number): number {
   let bestScore = -Infinity;
   // Towers spread out first: no two closer than this. Once the city is covered, they thicken
   // the defence in layers, nearest the enemy first, so a big colony keeps getting stronger.
-  const spacing = 1.5;
+  // A Gunline does the opposite: every gun goes into one battery, shoulder to shoulder.
+  const spacing = cluster ? 0 : 1.5;
   for (const c of sample(v, 200)) {
     const x = c % w;
     const y = (c / w) | 0;
     let crowded = false;
     let cover = 0;
+    let guns = 0;
     for (let dy = -r; dy <= r && !crowded; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         const n = cellAt(s, x + dx, y + dy);
@@ -340,12 +447,15 @@ function bestDefenceCell(v: View, range: number): number {
           crowded = true;
           break;
         }
+        if (isAttacking(s.kind[n]) && d <= 2.5) guns++;
         // Squares nobody covers yet count fully; each tower already covering one counts for less.
         if (d <= range) cover += 1 / (1 + 2 * v.covered[n]);
       }
     }
-    if (crowded || cover < 1) continue;
-    const score = cover - 0.25 * distance(s, c, v.ex, v.ey) - (isInterior(v, c) ? 0 : 6) - 4 * ownFarmNeighbours(s, c, id);
+    if (crowded || (!cluster && cover < 1)) continue;
+    const score = cluster
+      ? 3 * guns - 0.6 * distance(s, c, v.ex, v.ey) - (isInterior(v, c) ? 0 : 3) - 4 * ownFarmNeighbours(s, c, id)
+      : cover - 0.25 * distance(s, c, v.ex, v.ey) - (isInterior(v, c) ? 0 : 6) - 4 * ownFarmNeighbours(s, c, id);
     if (score > bestScore) {
       bestScore = score;
       best = c;
@@ -359,7 +469,7 @@ function bestSupportCell(v: View, kind: number): number {
   const { s, t, colony } = v;
   const w = s.width;
   // Factories and Power Plants reach a square around them; towers by their range.
-  const range = kind === Kind.Factory || kind === Kind.PowerPlant || kind === Kind.Radar ? (unlockTuning(t, kind)?.radius ?? 3) : towerRange(t, colony, kind);
+  const range = kind === Kind.Factory || kind === Kind.PowerPlant || kind === Kind.Radar || kind === Kind.ShieldGen ? (unlockTuning(t, kind)?.radius ?? 3) : towerRange(t, colony, kind);
   const r = Math.ceil(range);
   let best = -1;
   let bestScore = 1;
@@ -552,7 +662,16 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   const v = buildView(s, t, colony);
   const size = colonySize(colony);
   const ring = v.houses.filter((c) => ringDistance(v, c) === 2);
-  const style = doctrineOf(colony);
+  const base = doctrineOf(colony);
+  // The doctrine, with this colony's own quirks on top: no two rivals build quite alike.
+  const style: Doctrine = {
+    ...base,
+    defenceScale: base.defenceScale * quirk(s, colony, 2),
+    armyScale: base.armyScale * quirk(s, colony, 3),
+    economyScale: base.economyScale * quirk(s, colony, 4),
+    farmScale: (base.farmScale ?? 1) * quirk(s, colony, 1),
+    scienceScale: (base.scienceScale ?? 1) * quirk(s, colony, 5),
+  };
   // Gold piling up is wasted: a rich colony raises its sights for towers and army buildings.
   const surplus = 1 + Math.min(2, Math.max(0, (colony.gold - 200) / 300));
 
@@ -574,13 +693,13 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
 
   const defenceKinds = Object.keys(DEFENCE_MIX).map(Number);
   // Does any rival have aircraft (or the means to make them)?
-  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0));
+  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0 || o.counts[Kind.DroneBay] > 0));
   const defences = sumCounts(colony, defenceKinds);
   const unlockedEconomy = ECONOMY.filter((k) => !isLocked(colony, k));
   const unlockedScience = SCIENCE.filter((k) => !isLocked(colony, k));
 
   const slots: Slot[] = [
-    { weight: 1, want: Math.floor(size * a.farmShare), have: colony.counts[Kind.Farm], kinds: [Kind.Farm], place: () => bestFarmCell(v) },
+    { weight: 1, want: Math.floor(size * Math.min(0.42, a.farmShare * (style.farmScale ?? 1))), have: colony.counts[Kind.Farm], kinds: [Kind.Farm], place: () => bestFarmCell(v) },
     {
       weight: 0.9,
       // Never more than a set number of towers (a little more for a Fortress): past that, spare
@@ -592,7 +711,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
         ) + (threat > 0 ? 4 : 0),
       have: defences,
       kinds: byShortage(t, colony, DEFENCE_MIX, style.defence, surplus - 1),
-      place: (k) => bestDefenceCell(v, towerRange(t, colony, k)),
+      place: (k) => bestDefenceCell(v, towerRange(t, colony, k), style.cluster === true),
     },
     {
       weight: 0.85,
@@ -620,7 +739,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     },
     {
       weight: 0.55,
-      want: unlockedScience.length > 0 ? Math.min(8, Math.floor(size / 90)) : 0,
+      want: unlockedScience.length > 0 ? Math.min(Math.round(8 * (style.scienceScale ?? 1)), Math.floor((size / 90) * (style.scienceScale ?? 1))) : 0,
       have: sumCounts(colony, SCIENCE),
       kinds: byShortage(t, colony, SCIENCE_MIX).filter((k) => k !== Kind.Academy || colony.counts[Kind.Academy] < 3),
       place: (k) => (k === Kind.Academy ? bestInnerCell(v) : bestYieldCell(v, k)),
@@ -636,10 +755,18 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     {
       // Anti-air only once some enemy has an airfield: then plenty of it.
       weight: 0.9,
-      want: isLocked(colony, Kind.AABattery) || !enemyFlies ? 0 : Math.min(8, 2 + Math.floor(size / 120)),
-      have: colony.counts[Kind.AABattery],
-      kinds: [Kind.AABattery],
+      want: (isLocked(colony, Kind.AABattery) && isLocked(colony, Kind.SAM)) || !enemyFlies ? 0 : Math.min(8, 2 + Math.floor(size / 120)),
+      have: colony.counts[Kind.AABattery] + colony.counts[Kind.SAM],
+      kinds: [Kind.SAM, Kind.AABattery].filter((k) => !isLocked(colony, k)),
       place: (k) => bestDefenceCell(v, towerRange(t, colony, k)),
+    },
+    {
+      // A Shield Generator over the densest cluster of buildings, once there is something to guard.
+      weight: 0.5,
+      want: isLocked(colony, Kind.ShieldGen) ? 0 : Math.floor(colony.buildings / 25),
+      have: colony.counts[Kind.ShieldGen],
+      kinds: [Kind.ShieldGen],
+      place: (k) => bestSupportCell(v, k),
     },
     {
       weight: 0.6,
@@ -701,7 +828,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     {
       // One research building early, so discoveries start coming; more as the colony grows.
       weight: colony.counts[Kind.Research] === 0 ? 0.95 : 0.5,
-      want: Math.min(a.maxResearch, Math.max(size >= 25 ? 1 : 0, Math.floor(size / a.squaresPerResearch))),
+      want: Math.min(Math.round(a.maxResearch * Math.max(1, style.scienceScale ?? 1)), Math.max(size >= 25 ? 1 : 0, Math.floor((size / a.squaresPerResearch) * (style.scienceScale ?? 1)))),
       have: colony.counts[Kind.Research],
       kinds: [Kind.Research],
       place: () => bestInnerCell(v),
@@ -720,7 +847,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     place: slot.place,
   }));
   ranked.push({
-    need: !stretched && size >= a.keepAtSize && ring.length > 0 ? 0.5 * Math.min(1, ring.length / KEEP_RING_CELLS + 0.3) : 0,
+    need: !stretched && size >= a.keepAtSize && ring.length > 0 ? 0.5 * (style.wallScale ?? 1) * Math.min(1, ring.length / KEEP_RING_CELLS + 0.3) : 0,
     kinds: [wallKind],
     place: () => bestWallCell(v, ring),
   });

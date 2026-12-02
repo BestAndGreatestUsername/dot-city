@@ -18,13 +18,15 @@
 //
 // Towers do nothing while under construction (D9). Cut-off towers keep firing (D5).
 
-import { isProducer, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { GRID_TOWERS, isProducer, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { powered } from './economy';
 import { damageCell, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, deltaX, deltaY, dist, wrapPoint } from './topo';
 import { deadField } from './modes';
 import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
+import { fireShell } from './shells';
 import { Kind, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
@@ -141,11 +143,108 @@ function stepStrikes(s: GameState, t: Tuning, events: SimEvent[]): void {
   s.strikes.length = keep;
 }
 
+/** Shells, boulders and fireballs that land this tick do their damage now, with the explosion. */
+function stepShells(s: GameState, t: Tuning, blocks: Blocks | null, events: SimEvent[]): void {
+  if (s.shells.length === 0) return;
+  let keep = 0;
+  for (const sh of s.shells) {
+    if (s.tick < sh.land) {
+      s.shells[keep++] = sh;
+      continue;
+    }
+    // Missiles home in: an anti-air missile lands wherever its aircraft has got to.
+    if (sh.air && sh.target > 0) {
+      const aimed = s.units.find((u) => u.id === sh.target && u.hp > 0);
+      if (aimed) {
+        sh.x = aimed.x;
+        sh.y = aimed.y;
+      }
+    }
+    if (sh.squares > 0) blastSquares(s, t, sh.owner, sh.x, sh.y, sh.radius, sh.squares, events);
+    if (sh.units > 0 && blocks) {
+      if (sh.tower) setHex(s, t, events, sh.hex);
+      forEachNearby(blocks, sh.x, sh.y, sh.radius + (sh.air ? 0.6 : 0), (u) => {
+        if (u.owner === sh.owner || u.hp <= 0) return;
+        const def = unitTuning(t, u.type);
+        if ((def.flies && !sh.air) || dist(s, sh.x, sh.y, u.x, u.y) > sh.radius + (def.flies ? 0.6 : 0)) return;
+        let damage = sh.units * (sh.target === 0 || u.id === sh.target ? 1 : sh.falloff);
+        // Shatter: shells hit a frozen enemy half as hard again.
+        if (sh.shatter && (u.slowUntil ?? 0) > s.tick) damage *= SHATTER;
+        if (def.flies) damage *= unlockTuning(t, Kind.SAM)?.vsAir ?? 1;
+        if (sh.tower) hurt(t, u, damage, sh.pierce);
+        else u.hp -= damage * (sh.pierce ? 1 : (def.armor ?? 1));
+      });
+      if (sh.tower) setHex(s, t, events, 0);
+    }
+    if (sh.fire) {
+      // Napalm: the ground keeps burning, and twice as hot within a Flame Tower's reach (Wildfire).
+      const wild = flameNear(s, t, sh.owner, sh.x, sh.y);
+      s.fires.push({ owner: sh.owner, x: sh.x, y: sh.y, radius: sh.radius, until: s.tick + Math.round(sh.fire.seconds * t.tickRate), dps: sh.fire.dps * (wild ? 2 : 1) });
+      events.push({ type: 'fire', x: sh.x, y: sh.y, radius: sh.radius, seconds: sh.fire.seconds, owner: sh.owner, wild });
+    }
+    events.push({ type: 'blast', x: sh.x, y: sh.y, radius: sh.radius, style: sh.style });
+  }
+  s.shells.length = keep;
+}
+
+/** Shatter combo: damage multiplier of shells against a chilled enemy. */
+export const SHATTER = 1.5;
+/** Power Grid combo: reload multiplier for modern towers near a Power Plant. */
+export const GRID_RELOAD = 0.7;
+
+/** Wildfire combo: is this point within reach of one of the colony's finished Flame Towers? */
+function flameNear(s: GameState, t: Tuning, owner: number, x: number, y: number): boolean {
+  const colony = s.colonies[owner - 1];
+  if (!colony || colony.counts[Kind.Flame] === 0) return false;
+  const range = towerRange(t, colony, Kind.Flame) + 1;
+  const w = s.width;
+  for (const c of s.military) {
+    if (s.kind[c] !== Kind.Flame || s.owner[c] !== owner || !isActive(s, c)) continue;
+    if (dist(s, x, y, (c % w) + 0.5, ((c / w) | 0) + 0.5) <= range) return true;
+  }
+  return false;
+}
+
+/** Burning ground hurts every enemy ground unit standing in it, every tick, until it dies down. */
+function stepFires(s: GameState, t: Tuning, blocks: Blocks | null): void {
+  if (s.fires.length === 0) return;
+  let keep = 0;
+  for (const f of s.fires) {
+    if (s.tick >= f.until) continue;
+    s.fires[keep++] = f;
+    if (!blocks) continue;
+    forEachNearby(blocks, f.x, f.y, f.radius, (u) => {
+      if (u.owner === f.owner || u.hp <= 0 || unitTuning(t, u.type).flies) return;
+      if (dist(s, f.x, f.y, u.x, u.y) <= f.radius) u.hp -= f.dps / t.tickRate;
+    });
+  }
+  s.fires.length = keep;
+}
+
+/**
+ * Spotters: assassins are seen as soon as they come within reach of one of the colony's
+ * Watchtowers or Radars, by every tower of that colony.
+ */
+function spotted(s: GameState, t: Tuning, owner: number, u: Unit): boolean {
+  const colony = s.colonies[owner - 1];
+  if (!colony || (colony.counts[Kind.Watchtower] === 0 && colony.counts[Kind.Radar] === 0)) return false;
+  const w = s.width;
+  for (const c of s.military) {
+    const k = s.kind[c];
+    if ((k !== Kind.Watchtower && k !== Kind.Radar) || s.owner[c] !== owner || !isActive(s, c)) continue;
+    const reach = k === Kind.Radar ? (unlockTuning(t, Kind.Radar)?.radius ?? 3) + 2 : towerRange(t, colony, k);
+    if (dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5) <= reach) return true;
+  }
+  return false;
+}
+
 export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void {
   const dt = 1 / t.tickRate;
   const w = s.width;
   stepStrikes(s, t, events);
   const blocks: Blocks | null = s.units.length > 0 ? buildBlocks(s) : null;
+  stepShells(s, t, blocks, events);
+  stepFires(s, t, blocks);
 
   /**
    * Enemy units in range. Towers see only ground units, AA Batteries only aircraft, Center
@@ -164,8 +263,9 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         const flies = def.flies === true;
         if ((air === 'ground' && flies) || (air === 'air' && !flies)) return;
         const d = dist(s, x, y, u.x, u.y);
-        // Assassins: towers only see them up close. (Healing your own, owner 0, sees everyone.)
-        if (owner !== 0 && def.stealth !== undefined && d > def.stealth) return;
+        // Assassins: towers only see them up close, or once a Watchtower or Radar has spotted
+        // them. (Healing your own, owner 0, sees everyone.)
+        if (owner !== 0 && def.stealth !== undefined && d > def.stealth && !spotted(s, t, owner, u)) return;
         if (d <= range) visit(u, d);
       },
       owner,
@@ -223,6 +323,12 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
       fireObelisk(s, t, c, owner, x, y, range, enemiesIn, toughest);
       continue;
     }
+    if (kind === Kind.Laser) {
+      fireLaser(s, t, c, owner, x, y, range, enemiesIn, nearest);
+      continue;
+    }
+    // Support towers that act through others (and aircraft yards) do nothing here.
+    if (kind === Kind.ShieldGen || kind === Kind.Radar || kind === Kind.Hex) continue;
     // Reloading. A tower fires on the very tick its reload runs out, so a 1-second reload
     // means one shot every 10 ticks, not 11.
     if (s.timer[c] > 0) {
@@ -316,14 +422,161 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         if (!spec) break;
         const target = nearest(x, y, owner, range);
         if (!target) break;
+        // The shell does its damage where it lands, a moment later.
+        fireShell(
+          s,
+          { owner, x0: x, y0: y, x: target.x, y: target.y, radius: spec.splash ?? 1, units: (spec.damage ?? 0) * m.towerDamage, tower: true, hex: hex.owner, shot: 'cannon', blast: 'cannon', shatter: true },
+          events,
+        );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Watchtower:
+      case Kind.Bunker: {
+        // Light, steady fire: a lookout's crossbow, a bunker's machine gun.
+        const target = nearest(x, y, owner, range);
+        if (!target || !spec) break;
+        hurt(t, target, (spec.damage ?? 0) * m.towerDamage);
+        events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: kind === Kind.Bunker ? 'gun' : 'bolt' });
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Mortar: {
+        // Lobs a heavy shell onto the thickest crowd it can see, but never at anything close.
+        if (!spec) break;
+        const near = spec.minRange ?? 0;
         const splash = spec.splash ?? 1;
-        const tx = target.x;
-        const ty = target.y;
-        enemiesIn(tx, ty, owner, splash, (u) => {
-          hurt(t, u, (spec.damage ?? 0) * m.towerDamage);
+        let aim: Unit | null = null;
+        let crowd = 0;
+        enemiesIn(x, y, owner, range, (u, d) => {
+          if (d < near) return;
+          let n = 0;
+          enemiesIn(u.x, u.y, owner, splash, () => n++);
+          if (n > crowd) {
+            crowd = n;
+            aim = u;
+          }
         });
-        events.push({ type: 'shot', x0: x, y0: y, x1: tx, y1: ty, owner, style: 'cannon' });
-        events.push({ type: 'blast', x: tx, y: ty, radius: splash, style: 'cannon' });
+        const shell = aim as Unit | null;
+        if (!shell) break;
+        fireShell(
+          s,
+          { owner, x0: x, y0: y, x: shell.x, y: shell.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, tower: true, hex: hex.owner, shot: 'mortar', blast: 'cannon', shatter: true },
+          events,
+        );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Napalm: {
+        // Sets the ground ablaze under the nearest crowd of attackers.
+        if (!spec) break;
+        const target = nearest(x, y, owner, range);
+        if (!target) break;
+        fireShell(
+          s,
+          {
+            owner,
+            x0: x,
+            y0: y,
+            x: target.x,
+            y: target.y,
+            radius: spec.splash ?? 1,
+            units: 4 * m.towerDamage,
+            tower: true,
+            hex: hex.owner,
+            shot: 'napalm',
+            blast: 'napalm',
+            fire: { seconds: spec.burnSeconds ?? 5, dps: (spec.burnDps ?? 5) * m.towerDamage },
+          },
+          events,
+        );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Tesla: {
+        // Zaps everyone close by, through any armour, and stuns them for a moment.
+        if (!spec) break;
+        const damage = (spec.damage ?? 0) * m.towerDamage;
+        const stun = Math.round((spec.stunSeconds ?? 0) * t.tickRate);
+        let hit = 0;
+        enemiesIn(x, y, owner, range, (u) => {
+          hurt(t, u, damage, true);
+          u.stunUntil = Math.max(u.stunUntil ?? 0, s.tick + stun);
+          events.push({ type: 'shot', x0: x, y0: y - 0.4, x1: u.x, y1: u.y, owner, style: 'tesla' });
+          hit++;
+        });
+        // Tesla Arc: a bolt jumps to every other coil close enough, frying everyone in between.
+        let arced = false;
+        if (hit > 0 || colony.counts[Kind.Tesla] > 1) {
+          const reach = spec.arcRange ?? 0;
+          for (const o of s.military) {
+            if (o === c || s.kind[o] !== Kind.Tesla || s.owner[o] !== owner || !isActive(s, o)) continue;
+            const ox = (o % w) + 0.5;
+            const oy = ((o / w) | 0) + 0.5;
+            const ex = x + deltaX(s, x, ox);
+            const ey = y + deltaY(s, y, oy);
+            if (Math.hypot(ex - x, ey - y) > reach) continue;
+            let zapped = 0;
+            enemiesIn((x + ex) / 2, (y + ey) / 2, owner, reach / 2 + 0.7, (u) => {
+              const ux = x + deltaX(s, x, u.x);
+              const uy = y + deltaY(s, y, u.y);
+              if (segmentDistance(ux, uy, x, y, ex, ey) > 0.7) return;
+              hurt(t, u, damage, true);
+              u.stunUntil = Math.max(u.stunUntil ?? 0, s.tick + stun);
+              zapped++;
+            });
+            if (zapped > 0) {
+              events.push({ type: 'shot', x0: x, y0: y - 0.4, x1: ex, y1: ey - 0.4, owner, style: 'lightning' });
+              arced = true;
+            }
+          }
+        }
+        if (hit === 0 && !arced) break;
+        events.push({ type: 'blast', x, y, radius: range, style: 'tesla' });
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.SAM: {
+        // Homing missiles: aircraft first, then anything on the ground.
+        if (!spec) break;
+        const target = nearest(x, y, owner, range, 'air') ?? nearest(x, y, owner, range);
+        if (!target) break;
+        fireShell(
+          s,
+          {
+            owner,
+            x0: x,
+            y0: y,
+            x: target.x,
+            y: target.y,
+            radius: spec.splash ?? 0.8,
+            units: (spec.damage ?? 0) * m.towerDamage,
+            pierce: true,
+            target: target.id,
+            falloff: 0.5,
+            air: true,
+            tower: true,
+            hex: hex.owner,
+            shot: 'sam',
+            blast: 'cannon',
+          },
+          events,
+        );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.EMP: {
+        // A pulse that stuns everyone near it, aircraft included; machines stay down twice as long.
+        if (!spec) break;
+        const victims: Unit[] = [];
+        enemiesIn(x, y, owner, range, (u) => victims.push(u), 'both');
+        if (victims.length === 0) break;
+        for (const u of victims) {
+          const mech = unitTuning(t, u.type).mech === true;
+          hurt(t, u, (spec.damage ?? 0) * m.towerDamage, true);
+          u.stunUntil = Math.max(u.stunUntil ?? 0, s.tick + Math.round(((mech ? spec.mechStunSeconds : spec.stunSeconds) ?? 1) * t.tickRate));
+        }
+        events.push({ type: 'blast', x, y, radius: range, style: 'emp' });
         reload = spec.cooldownSeconds ?? 1;
         break;
       }
@@ -462,6 +715,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         break;
       }
     }
+    // Power Grid: modern towers on a Power Plant's grid reload 30% faster.
+    if (reload > 0 && GRID_TOWERS.includes(kind) && powered(s, t, c, owner)) reload *= GRID_RELOAD;
     if (reload > 0) s.timer[c] = reload * m.towerReload * bellFactor(s, t, owner, x, y);
   }
   setHex(s, t, events, 0);
@@ -573,6 +828,51 @@ function fireObelisk(
   const start = spec.damage ?? 0;
   const dps = start + ((spec.maxDamage ?? start) - start) * Math.min(1, s.heat[c] / ramp);
   hurt(t, victim, dps * s.colonies[owner - 1].mods.towerDamage * dt);
+}
+
+/**
+ * Laser Turret: a steady beam on the nearest enemy, aircraft included, through any armour. It
+ * burns hotter on a Power Plant's grid. Uses the same lock as the Obelisk, so it is drawn alike.
+ */
+function fireLaser(
+  s: GameState,
+  t: Tuning,
+  c: number,
+  owner: number,
+  x: number,
+  y: number,
+  range: number,
+  enemiesIn: (x: number, y: number, owner: number, range: number, visit: (u: Unit, d: number) => void, air?: 'ground' | 'air' | 'both') => void,
+  nearest: (x: number, y: number, owner: number, range: number, air?: 'ground' | 'air' | 'both') => Unit | null,
+): void {
+  const spec = unlockTuning(t, Kind.Laser);
+  if (!spec) return;
+  const dt = 1 / t.tickRate;
+  let target: Unit | null = null;
+  const locked = s.lock[c];
+  if (locked > 0) {
+    enemiesIn(
+      x,
+      y,
+      owner,
+      range,
+      (u) => {
+        if (u.id === locked) target = u;
+      },
+      'both',
+    );
+  }
+  if (!target) {
+    target = nearest(x, y, owner, range, 'both');
+    s.lock[c] = target ? target.id : 0;
+    s.heat[c] = 0;
+  } else {
+    s.heat[c] += dt;
+  }
+  const victim = target as Unit | null;
+  if (!victim) return;
+  const grid = powered(s, t, c, owner) ? 1 / GRID_RELOAD : 1;
+  hurt(t, victim, (spec.damage ?? 0) * grid * s.colonies[owner - 1].mods.towerDamage * dt, true);
 }
 
 /** Shrine: restore health to the colony's own squares and units in range. Returns true if anything healed. */
