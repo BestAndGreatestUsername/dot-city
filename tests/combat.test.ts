@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { chooseTarget, doctrineOf, militaryOrder } from '../src/sim/ai';
 import { PRODUCERS } from '../src/sim/catalog';
-import { countFarmLinks } from '../src/sim/economy';
+import { buildingYield, countFarmLinks } from '../src/sim/economy';
+import { growInto } from '../src/sim/growth';
 import { damageCell, isActive, maxHealth } from '../src/sim/health';
 import { passableFor, raidGoals, solidFor } from '../src/sim/nav';
 import { applyCommand, step } from '../src/sim/sim';
@@ -325,9 +326,10 @@ describe('units do not get stuck', () => {
     run(s, 150);
     // The attacker went around the lake instead of pressing against it.
     expect(Math.hypot(theirs.x - start, theirs.y - 4.5)).toBeGreaterThan(2);
-    // The defender is not pressed against the water either (it went home, or out to meet the
-    // attacker coming round).
-    expect(mine.x).toBeLessThan(13);
+    // The defender is not pressed against the water either (it went home, or round the lake to
+    // meet the attacker coming round).
+    const pressed = mine.x > 13 && mine.x < 14 && mine.y > 2 && mine.y < 8;
+    expect(pressed).toBe(false);
   });
 
   it('a unit slides around the corner of an enemy square to reach an enemy unit', () => {
@@ -798,5 +800,107 @@ describe('armies spread out, healers keep up', () => {
     expect(Math.hypot(monk.x - hurt.x, monk.y - hurt.y)).toBeLessThan(3);
     expect(hurt.hp).toBeGreaterThan(5);
     expect(events.some((e) => e.type === 'mend')).toBe(true);
+  });
+
+  it('standard bearers march with the army, each in a spot of its own', () => {
+    const s = field();
+    s.colonies[0].order = 2;
+    for (let i = 0; i < 10; i++) spawn(s, 1, UnitType.Warrior, 9.5, 17.5 + (i % 5));
+    const bearers: Unit[] = [];
+    for (let i = 0; i < 4; i++) bearers.push(spawn(s, 1, UnitType.Bearer, 7.5, 19.5));
+    // Over the march, how close do the two nearest bearers stand on average?
+    let closest = 0;
+    let samples = 0;
+    for (let i = 0; i < 200; i++) {
+      step(s, calm, []);
+      if (i < 60) continue;
+      let least = Infinity;
+      for (let a = 0; a < bearers.length; a++) {
+        for (let b = a + 1; b < bearers.length; b++) least = Math.min(least, Math.hypot(bearers[a].x - bearers[b].x, bearers[a].y - bearers[b].y));
+      }
+      closest += least;
+      samples++;
+    }
+    // They kept up with the march...
+    expect(bearers.every((b) => b.x > 14)).toBe(true);
+    // ...each in a spot of its own, not shoulder to shoulder.
+    expect(closest / samples).toBeGreaterThan(1);
+  });
+
+  it('on Hold with nothing to fight, bearers rest at home instead of crowding the soldiers', () => {
+    const s = field();
+    placeBuilding(s, 8, 19, 1, Kind.Barracks);
+    const bearer = spawn(s, 1, UnitType.Bearer, 20.5, 19.5);
+    for (let i = 0; i < 6; i++) spawn(s, 1, UnitType.Warrior, 22.5, 17.5 + i);
+    for (let i = 0; i < 300; i++) step(s, calm, []);
+    expect(bearer.x).toBeLessThan(12);
+  });
+
+  it('an army beside a river finds the ford instead of pressing against the bank', () => {
+    const s = field();
+    // A river right in front of the barracks, with a ford only at the far bottom.
+    for (let y = 0; y < 36; y++) s.terrain[y * 64 + 11] = Terrain.Water;
+    s.navDirty = true;
+    s.colonies[0].order = 2;
+    const army: Unit[] = [];
+    for (let i = 0; i < 10; i++) army.push(spawn(s, 1, UnitType.Warrior, 9.5, 17.5 + (i % 5)));
+    for (let i = 0; i < 900; i++) step(s, calm, []);
+    expect(army.every((u) => u.hp <= 0 || u.x > 14)).toBe(true);
+  });
+
+  it('the Roads breakthrough lets every unit march over mountains', () => {
+    const s = field();
+    // A ridge from top to bottom between the two cities.
+    for (let y = 0; y < 40; y++) s.terrain[y * 64 + 30] = Terrain.Mountain;
+    s.navDirty = true;
+    s.colonies[0].order = 2;
+    const stuck = spawn(s, 1, UnitType.Warrior, 25.5, 19.5);
+    for (let i = 0; i < 200; i++) step(s, calm, []);
+    expect(stuck.x).toBeLessThan(30);
+
+    const t = structuredClone(s);
+    t.colonies[0].mods.roads = 1;
+    t.navDirty = true;
+    const walker = t.units.find((u) => u.id === stuck.id)!;
+    expect(passableFor(t, 19 * 64 + 30, 1)).toBe(true);
+    expect(passableFor(t, 19 * 64 + 30, 2)).toBe(false);
+    for (let i = 0; i < 200; i++) step(t, calm, []);
+    expect(walker.x).toBeGreaterThan(31);
+  });
+});
+
+describe('farms and lumber', () => {
+  it('a Lumber Mill earns from the forest within 3 squares, not only the squares touching it', () => {
+    const s = createEmptyState(30, 30, 5, 'local');
+    addColony(s, 5 * 30 + 5, calm);
+    const mill = 15 * 30 + 15;
+    // Forest two and three squares away, none touching.
+    for (let x = 12; x <= 18; x++) {
+      s.terrain[12 * 30 + x] = Terrain.Forest;
+      s.terrain[18 * 30 + x] = Terrain.Forest;
+    }
+    const near = buildingYield(s, calm, mill, 1, Kind.LumberMill).gold;
+    const spec = calm.unlockables.lumbermill;
+    expect(near).toBeCloseTo((spec.gold ?? 0) + (spec.per ?? 0) * 14, 5);
+  });
+
+  it('forest cleared near a Lumber Mill pays triple timber', () => {
+    const s = createEmptyState(30, 30, 5, 'local');
+    addColony(s, 5 * 30 + 5, tuning);
+    const colony = s.colonies[0];
+    // The tower's own squares run 5..6; grow out over forest to the right of it.
+    const forest = 5 * 30 + 7;
+    s.terrain[forest] = Terrain.Forest;
+    const mill = 6 * 30 + 8;
+    s.kind[mill] = Kind.LumberMill;
+    s.owner[mill] = 1;
+    s.hp[mill] = maxHealth(tuning, Kind.LumberMill);
+    s.readyTick[mill] = 0;
+    colony.counts[Kind.LumberMill]++;
+    const before = colony.gold;
+    const events: SimEvent[] = [];
+    growInto(s, forest, 1, tuning, events);
+    expect(colony.gold - before).toBe(tuning.economy.lumberGold * 3);
+    expect(events.some((e) => e.type === 'grow' && e.timber === tuning.economy.lumberGold * 3)).toBe(true);
   });
 });

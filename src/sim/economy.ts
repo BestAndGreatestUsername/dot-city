@@ -83,6 +83,19 @@ export function terrainAround(s: GameState, cell: number, terrain: number): numb
   return total;
 }
 
+/** How many cells within `radius` squares of this one (a square area, not counting it) have the given terrain. */
+export function terrainWithin(s: GameState, cell: number, terrain: number, radius: number): number {
+  let total = 0;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const n = offset(s, cell, dx, dy);
+      if (n >= 0 && s.terrain[n] === terrain) total++;
+    }
+  }
+  return total;
+}
+
 /** The colony's own houses within `radius` squares (a square area), not counting this cell. */
 function housesAround(s: GameState, cell: number, owner: number, radius: number): number {
   let total = 0;
@@ -162,7 +175,8 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.Academy:
       return { gold: 0, science: spec.science ?? 0 };
     case Kind.LumberMill:
-      return { gold: (spec.gold ?? 0) + per * terrainAround(s, cell, Terrain.Forest), science: 0 };
+      // Woodcutters range a few squares out: every forest square within reach counts.
+      return { gold: (spec.gold ?? 0) + per * terrainWithin(s, cell, Terrain.Forest, spec.radius ?? 1), science: 0 };
     case Kind.Granary:
       return { gold: per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.Farm), science: 0 };
     case Kind.Exchange: {

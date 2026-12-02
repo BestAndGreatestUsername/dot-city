@@ -534,6 +534,10 @@ export interface Unit {
   /** The colony the lane was chosen against (0 while holding), and ticks the unit has been blocked on it. */
   laneFor?: number;
   laneStuck?: number;
+  /** A detour round water: the cell it leads to, the next cell to step to (-1: no way round), and when it was worked out. */
+  pathGoal?: number;
+  pathStep?: number;
+  pathTick?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
   vx?: number;
   vy?: number;
@@ -715,7 +719,7 @@ export type ShotStyle = 'bolt' | 'ballista' | 'lightning' | 'cannon' | 'arrow' |
 export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke';
 
 export type SimEvent =
-  | { type: 'grow'; cell: number; owner: number; clearedForest: boolean }
+  | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
   | { type: 'convert'; cell: number; owner: number; to: number }
   | { type: 'hit'; cell: number }
   | { type: 'destroy'; cell: number; owner: number; kind: number }

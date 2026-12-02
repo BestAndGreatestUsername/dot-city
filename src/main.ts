@@ -198,7 +198,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
   [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
   [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further.`,
-  [Kind.LumberMill]: 'Earns gold, and more for every forest square still standing around it.',
+  [Kind.LumberMill]: 'Earns gold for every forest square within 3 of it, and your city clearing forest nearby pays triple timber. Build it at the edge of a wood.',
   [Kind.Granary]: `Earns gold for every farm of yours within ${U.granary.radius} squares.`,
   [Kind.Exchange]: `Earns gold for every money building of yours within ${U.exchange.radius} squares: build it in the middle of a trading quarter.`,
   [Kind.Alchemist]: `Turns gold into science: burns ${U.alchemist.upkeep} gold a second for ${U.alchemist.science} science. Stops when your treasury is empty.`,
@@ -1004,7 +1004,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Plaza:
       return [`CITY GROWS x${spec?.boost} WITHIN ${spec?.radius}`];
     case Kind.LumberMill:
-      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER FOREST AROUND`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER FOREST WITHIN ${spec?.radius}`, `TIMBER x3 WHEN CLEARED NEARBY`];
     case Kind.Granary:
       return [`+${g(spec?.per ?? 0)} GOLD/MIN PER FARM WITHIN ${spec?.radius}`];
     case Kind.Exchange:
@@ -1401,7 +1401,7 @@ function describe(cell: number): string {
   if (kind === Kind.Rubble) return '<span><b>Rubble</b> — nothing can grow here until it clears. Units can cross it.</span>';
   const terrain = state.terrain[cell];
   if (terrain === Terrain.Water) return '<span><b>Water</b> — closed to growth; armies on foot cannot cross it (aircraft fly over). Houses beside it earn 50% more.</span>';
-  if (terrain === Terrain.Mountain) return '<span><b>Mountain</b> — closed to growth, and armies on foot cannot cross it: only <b>Sappers</b> can blast a way through, and aircraft fly over. Houses beside it earn 50% more.</span>';
+  if (terrain === Terrain.Mountain) return '<span><b>Mountain</b> — closed to growth, and armies on foot cannot cross it: <b>Sappers</b> blast a way through, aircraft fly over, and the <b>Roads</b> breakthrough cuts passes for every unit. Houses beside it earn 50% more.</span>';
   const reach = isGrowable(state, cell) && touchesPlayer(cell) ? ' Your city can grow here next.' : '';
   if (terrain === Terrain.Forest) return `<span><b>Forest</b> — slow to grow into, but every square cleared pays +${tuning.economy.lumberGold} gold of timber. Lumber Mills earn from the forest left standing.${reach}</span>`;
   return `<span><b>Open grass</b> — free land.${reach}</span>`;

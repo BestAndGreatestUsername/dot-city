@@ -27,7 +27,7 @@
 // towers on the side the enemy is coming from.
 
 import { ATTACKING, ECONOMY, isAttacking, isLocked, isWall, PRODUCERS, PRODUCES, SCIENCE, towerRange, unitTuning, unlockTuning } from './catalog';
-import { buildingTuning, buildingYield, canAfford, terrainAround } from './economy';
+import { buildingTuning, buildingYield, canAfford, terrainAround, terrainWithin } from './economy';
 import { towerMaxHealth } from './health';
 import { researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
@@ -434,7 +434,7 @@ function bestYieldCell(v: View, kind: number): number {
   let bestScore = -Infinity;
   for (const c of sample(v, 250)) {
     if (needsTerrain) {
-      if (terrainAround(s, c, terrain) < least) continue;
+      if (kind === Kind.LumberMill ? terrainWithin(s, c, terrain, unlockTuning(t, kind)?.radius ?? 3) < 8 : terrainAround(s, c, terrain) < least) continue;
     } else if (!isInterior(v, c) || ringDistance(v, c) < 3) {
       continue;
     }

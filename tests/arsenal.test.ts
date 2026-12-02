@@ -91,7 +91,7 @@ describe('the catalog', () => {
     for (const kind of Object.keys(UNLOCK_KEY).map(Number)) expect(isLocked(colony, kind)).toBe(true);
   });
 
-  it('farms are free and fragile; alone a farm earns less than a house, in a full block twice as much', () => {
+  it('farms are free and fragile; alone a farm earns less than a house, in a full block nearly three times as much', () => {
     const s = board();
     const colony = s.colonies[0];
     colony.gold = 0;
@@ -101,7 +101,9 @@ describe('the catalog', () => {
     expect(calm.health.farm).toBeLessThan(calm.health.house);
     const e = calm.economy;
     expect(e.farmGoldPerSecond).toBeLessThan(e.houseGoldPerSecond);
-    expect(e.farmGoldPerSecond + 4 * e.farmNeighbourBonus).toBeCloseTo(2 * e.houseGoldPerSecond);
+    const block = e.farmGoldPerSecond + 4 * e.farmNeighbourBonus;
+    expect(block).toBeGreaterThan(2.5 * e.houseGoldPerSecond);
+    expect(block).toBeLessThan(3 * e.houseGoldPerSecond);
   });
 
   it('units on the attack go a little out of their way to trample enemy farms, but not far', () => {

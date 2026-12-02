@@ -1003,8 +1003,12 @@ kbd {
 
 #minimap {
   display: block;
-  width: 198px;
-  height: 198px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 198px;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto;
   image-rendering: pixelated;
   border: 3px solid var(--ink);
   background: var(--panel-lo);
@@ -1014,6 +1018,7 @@ kbd {
 .side.right {
   max-height: calc(100vh - 24px);
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
 }
 

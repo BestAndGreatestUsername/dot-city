@@ -98,7 +98,7 @@ const HARVEST_MS = 8000;
 const HORDE = { name: 'Horde', main: '#5e4b70', dark: '#3a2f48', light: '#a597b8' };
 
 /** Buildings that reach a square area around them: their area is outlined when placed or hovered. */
-const AREA_KINDS: number[] = [Kind.Factory, Kind.PowerPlant, Kind.Plaza, Kind.Radar, Kind.Granary, Kind.University, Kind.Market];
+const AREA_KINDS: number[] = [Kind.Factory, Kind.PowerPlant, Kind.Plaza, Kind.Radar, Kind.Granary, Kind.University, Kind.Market, Kind.LumberMill, Kind.Exchange];
 
 export class Renderer {
   readonly sprites: SpriteSet = buildSprites();
@@ -377,7 +377,7 @@ export class Renderer {
             if (e.owner === this.player) {
               const lx = (e.cell % this.state.width) + 0.5;
               const ly = ((e.cell / this.state.width) | 0) + 0.3;
-              this.floaters.push({ x: lx, y: ly, text: `+${this.tuning.economy.lumberGold}`, color: PAL.wheatDark, start: now, life: 900 });
+              this.float({ x: lx, y: ly, text: `+${e.timber ?? this.tuning.economy.lumberGold}`, color: PAL.wheatDark, start: now, life: 900 });
             }
           }
           this.paintTownAround(e.cell);
@@ -444,7 +444,7 @@ export class Renderer {
           const ly = ((e.cell / this.state.width) | 0) + 0.5;
           const ruins = e.feature === 1;
           this.burst(lx, ly, 18, ruins ? [PAL.void, PAL.holyLight, PAL.paper] : [PAL.gold, PAL.goldDark, PAL.paper], now, 2.6, -0.6);
-          this.floaters.push({ x: lx, y: ly - 0.6, text: ruins ? 'DISCOVERY!' : `+${e.gold}`, color: ruins ? PAL.holyLight : PAL.gold, start: now, life: 1600 });
+          this.float({ x: lx, y: ly - 0.6, text: ruins ? 'DISCOVERY!' : `+${e.gold}`, color: ruins ? PAL.holyLight : PAL.gold, start: now, life: 1600 });
           break;
         }
         case 'terrain':
@@ -469,11 +469,11 @@ export class Renderer {
           this.effects.push({ kind: 'blast', style: 'magic', radius: 0.8, start: now + 80, cell: -1, x: e.x1, y: e.y1 });
           break;
         case 'mend':
-          this.floaters.push({ x: e.x, y: e.y - 0.7, text: `+${Math.round(e.amount)}`, color: PAL.holy, start: now, life: 800 });
+          this.float({ x: e.x, y: e.y - 0.7, text: `+${Math.round(e.amount)}`, color: PAL.holy, start: now, life: 800 });
           this.burst(e.x, e.y, 6, [PAL.holy, PAL.holyLight], now, 1, -0.8);
           break;
         case 'charm':
-          this.floaters.push({ x: e.x, y: e.y - 0.7, text: 'BEWITCHED!', color: PAL.holy, start: now, life: 1100 });
+          this.float({ x: e.x, y: e.y - 0.7, text: 'BEWITCHED!', color: PAL.holy, start: now, life: 1100 });
           break;
         case 'thorns': {
           // Cut on a Thorn Wall: a spray of red.
@@ -483,7 +483,7 @@ export class Renderer {
         case 'loot': {
           // A hound sacked a house: a shower of coins and the gold it took.
           this.burst(e.x, e.y, 8, [PAL.gold, PAL.goldDark, PAL.gold], now, 1.6, 0.8);
-          this.floaters.push({ x: e.x, y: e.y - 0.6, text: `+${e.gold}`, color: PAL.gold, start: now, life: 900 });
+          this.float({ x: e.x, y: e.y - 0.6, text: `+${e.gold}`, color: PAL.gold, start: now, life: 900 });
           break;
         }
         case 'unitDied': {
@@ -1066,7 +1066,7 @@ export class Renderer {
         const lost = seen.hp - u.hp;
         seen.flashUntil = now + 110;
         this.burst(u.x, u.y - 0.2, lost >= 15 ? 6 : 3, [PAL.bad, PAL.paper], now, 1.6, 1);
-        if (lost >= 12) this.floaters.push({ x: u.x, y: u.y - 0.5, text: `-${Math.round(lost)}`, color: lost >= 30 ? PAL.fireLight : PAL.paper, start: now, life: 650 });
+        if (lost >= 12) this.float({ x: u.x, y: u.y - 0.5, text: `-${Math.round(lost)}`, color: lost >= 30 ? PAL.fireLight : PAL.paper, start: now, life: 650 });
       }
       seen.x = u.x;
       seen.y = u.y;
@@ -1313,18 +1313,31 @@ export class Renderer {
       this.floaters[keep++] = f;
       const p = age / f.life;
       this.ctx.globalAlpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
-      this.text(f.text, this.wx(f.x) * size - ox, (this.wy(f.y) - p * 0.8) * size - oy, f.color, Math.max(8, this.zoom * 4));
+      this.text(f.text, this.wx(f.x) * size - ox, (this.wy(f.y) - p * 0.8) * size - oy, f.color, Math.max(8, this.zoom * 4), 'center');
     }
     this.ctx.globalAlpha = 1;
     this.floaters.length = keep;
     if (this.floaters.length > 120) this.floaters.splice(0, this.floaters.length - 120);
   }
 
+  /**
+   * Add a floating number or word. In a crowded fight several land on the same spot at once:
+   * a new one that would cover a fresh one is lifted above it, so every number stays readable.
+   */
+  private float(f: Floater): void {
+    for (let tries = 0; tries < 5; tries++) {
+      const clash = this.floaters.some((o) => f.start - o.start < 350 && Math.abs(o.x - f.x) < 0.9 && Math.abs(o.y - f.y) < 0.4);
+      if (!clash) break;
+      f.y -= 0.4;
+    }
+    this.floaters.push(f);
+  }
+
   /** Pixel-font text with a dark outline, readable over anything. */
-  private text(text: string, x: number, y: number, color: string, px: number): void {
+  private text(text: string, x: number, y: number, color: string, px: number, align: CanvasTextAlign = 'left'): void {
     const g = this.ctx;
     g.font = `${Math.round(px)}px Silkscreen, monospace`;
-    g.textAlign = 'left';
+    g.textAlign = align;
     g.textBaseline = 'middle';
     const ix = Math.round(x);
     const iy = Math.round(y);

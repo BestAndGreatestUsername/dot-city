@@ -206,6 +206,92 @@ function clearLine(s: GameState, x0: number, y0: number, x1: number, y1: number,
   return true;
 }
 
+/** Is the straight line between two points free of water (and of stone, unless this colony has Roads)? Buildings don't count. */
+function groundLine(s: GameState, x0: number, y0: number, x1: number, y1: number, owner: number): boolean {
+  const roads = (s.colonies[owner - 1]?.mods.roads ?? 0) > 0;
+  const dx = deltaX(s, x0, x1);
+  const dy = deltaY(s, y0, y1);
+  const steps = Math.ceil(Math.hypot(dx, dy) / 0.25);
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps;
+    const c = cellOfPoint(s, x0 + dx * k, y0 + dy * k);
+    if (c < 0) return false;
+    const ground = s.terrain[c];
+    if (ground === Terrain.Water || (ground === Terrain.Mountain && !roads)) return false;
+  }
+  return true;
+}
+
+// Scratch space for pathStep's search, reused between calls.
+let seen = new Int32Array(0);
+let seenStamp = 0;
+
+/**
+ * The first cell to step to on the shortest walk to `goal` (or to beside it, if it is a building),
+ * round water, stone and other colonies' squares. -1 if it is more than `depth` steps away.
+ */
+function pathStep(s: GameState, u: Unit, start: number, goal: number, depth: number): number {
+  if (seen.length !== s.kind.length) {
+    seen = new Int32Array(s.kind.length);
+    seenStamp = 0;
+  }
+  const stamp = ++seenStamp;
+  seen[start] = stamp;
+  let frontier = [start];
+  let firsts = [-1];
+  for (let d = 0; d < depth && frontier.length > 0; d++) {
+    const next: number[] = [];
+    const nextFirsts: number[] = [];
+    for (let i = 0; i < frontier.length; i++) {
+      const c = frontier[i];
+      const first = firsts[i];
+      for (let dir = 0; dir < 4; dir++) {
+        const n = neighbour(s, c, dir);
+        if (n < 0 || seen[n] === stamp) continue;
+        seen[n] = stamp;
+        const step = first < 0 ? n : first;
+        if (n === goal) return first < 0 ? n : first;
+        if (!passableFor(s, n, u.owner)) continue;
+        next.push(n);
+        nextFirsts.push(step);
+      }
+    }
+    frontier = next;
+    firsts = nextFirsts;
+  }
+  return -1;
+}
+
+/**
+ * Walk towards a point: straight there if no water or stone is in the way, otherwise along the
+ * shortest way round (if there is one close enough). Returns false if the unit could not move on.
+ */
+function walkTo(s: GameState, t: Tuning, u: Unit, tx: number, ty: number, speed: number, push?: [number, number], depth = 14): boolean {
+  if (groundLine(s, u.x, u.y, tx, ty, u.owner)) return moveToward(s, t, u, tx, ty, speed, push);
+  const here = cellOfPoint(s, u.x, u.y);
+  const goal = cellOfPoint(s, tx, ty);
+  if (here < 0 || goal < 0) return false;
+  // The way round is worked out again only every few ticks, or once its next step is reached.
+  // (A target that has moved a square or two still counts as the same one.)
+  const w0 = s.width;
+  const sameGoal =
+    u.pathGoal !== undefined &&
+    Math.abs(deltaX(s, u.pathGoal % w0, goal % w0)) <= 2 &&
+    Math.abs(deltaY(s, (u.pathGoal / w0) | 0, (goal / w0) | 0)) <= 2;
+  let step: number;
+  if (sameGoal && s.tick - (u.pathTick ?? -100) < 8 && u.pathStep !== here) {
+    step = u.pathStep ?? -1;
+  } else {
+    step = pathStep(s, u, here, goal, depth);
+    u.pathGoal = goal;
+    u.pathStep = step;
+    u.pathTick = s.tick;
+  }
+  if (step < 0) return false;
+  const w = s.width;
+  return moveToward(s, t, u, (step % w) + 0.5, ((step / w) | 0) + 0.5, speed, push);
+}
+
 /**
  * Look ahead along the flow field: follow it downhill (diagonals allowed) for a few cells, as far
  * as the unit can see in a straight line, and aim there. Units then cut corners and walk
@@ -611,10 +697,10 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         // Chase it, unless a chase was blocked a moment ago. If water or an enemy square is in
         // the way, give up for a few seconds and carry on with the order: otherwise two units
         // on opposite sides of a lake would press against its edge forever.
+        // A foe across a river is followed the short way round, or not at all.
         if (s.tick >= (u.noChaseUntil ?? 0)) {
-          if (moveToward(s, t, u, enemy.x, enemy.y, speed, separation(s, blocks, u))) continue;
+          if (walkTo(s, t, u, enemy.x, enemy.y, speed, separation(s, blocks, u), 10)) continue;
           u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
-          continue;
         }
       }
       // On Hold: defend the land. Any intruder on or beside our squares, within reach, is hunted down.
@@ -630,7 +716,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
           }
         }
         if (target) {
-          if (moveToward(s, t, u, target.x, target.y, speed, separation(s, blocks, u))) continue;
+          if (walkTo(s, t, u, target.x, target.y, speed, separation(s, blocks, u), 18)) continue;
           u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
         }
       }
@@ -642,7 +728,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // Healers and standard bearers keep with the army: monks go to whoever is hurt most,
     // bearers to the thick of it. They never lead the way.
-    if ((u.type === UnitType.Monk || u.type === UnitType.Bearer) && supportMove(s, t, u, colony, blocks, speed)) continue;
+    if ((u.type === UnitType.Monk || u.type === UnitType.Bearer) && supportMove(s, t, u, colony, blocks, speed, (intruders.get(u.owner)?.length ?? 0) > 0)) continue;
 
     // Catapult: anything of the target colony within range gets a boulder, shooting towers first.
     // Artillery outranges every tower and shells nothing but towers.
@@ -682,7 +768,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
           if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
           continue;
         }
-        if (moveToward(s, t, u, fx + 0.5, fy + 0.5, speed, separation(s, blocks, u))) continue;
+        if (walkTo(s, t, u, fx + 0.5, fy + 0.5, speed, separation(s, blocks, u), 10)) continue;
         u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
       }
     }
@@ -711,10 +797,15 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
           if (Math.abs(ddx) > 0) u.facing = ddx > 0 ? 1 : -1;
           continue;
         }
-        if (moveToward(s, t, u, gx + 0.5, gy + 0.5, speed, separation(s, blocks, u))) continue;
-        // Blocked: break through whatever enemy square stands in the way.
+        // Water or stone between: go round it if the way round is short, else follow the usual
+        // path for a while. Only buildings between: walk on, and break through them if blocked.
+        const overLand = groundLine(s, u.x, u.y, gx + 0.5, gy + 0.5, u.owner);
+        if (!overLand) {
+          if (walkTo(s, t, u, gx + 0.5, gy + 0.5, speed, separation(s, blocks, u), 14)) continue;
+          u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
+        } else if (moveToward(s, t, u, gx + 0.5, gy + 0.5, speed, separation(s, blocks, u))) continue;
         const dir = Math.abs(ddx) >= Math.abs(ddy) ? (ddx > 0 ? 1 : 3) : ddy > 0 ? 2 : 0;
-        const wall = neighbour(s, cell, dir);
+        const wall = overLand ? neighbour(s, cell, dir) : -1;
         if (wall >= 0 && solidFor(s, wall, u.owner)) {
           claim(wall);
           if (u.type === UnitType.Sapper) {
@@ -741,14 +832,18 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       if (u.laneX !== undefined && u.laneX >= 0) {
         const lx = u.laneX;
         const ly = u.laneY ?? 0;
+        // Every second, check the way there is still clear of water and stone (the crowd may have
+        // pushed the unit round a lake): if not, the lane is given up for the common path.
         if (dist(s, u.x, u.y, lx, ly) < 1.5) {
           u.laneX = -1;
+        } else if ((s.tick + u.id) % 10 === 0 && !groundLine(s, u.x, u.y, lx, ly, u.owner)) {
+          u.laneX = -1;
         } else if (moveToward(s, t, u, lx, ly, speed, separation(s, blocks, u))) {
-          u.laneStuck = 0;
           continue;
         } else {
+          // Blocked ticks add up over the whole lane, so sliding along a bank cannot go on forever.
           u.laneStuck = (u.laneStuck ?? 0) + 1;
-          if (u.laneStuck > 15) u.laneX = -1;
+          if (u.laneStuck > 20) u.laneX = -1;
           else continue;
         }
       }
@@ -764,7 +859,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
           const c = cellAt(s, cx + dx, cy + dy);
           if (c < 0 || s.owner[c] !== colony.order || !isFree(c, baseDamage)) continue;
           const d = Math.hypot(cx + dx + 0.5 - u.x, cy + dy + 0.5 - u.y);
-          if (d < edgeD) {
+          if (d < edgeD && groundLine(s, u.x, u.y, cx + dx + 0.5, cy + dy + 0.5, u.owner)) {
             edgeD = d;
             edge = c;
           }
@@ -832,7 +927,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     if (u.type === UnitType.Sapper) {
       const touching = [0, 1, 2, 3].map((d) => neighbour(s, cell, d)).find((n) => n >= 0 && s.owner[n] === colony.order);
       // A mountain in the way: blast it into open ground.
-      if (attacking && touching === undefined && s.terrain[best] === Terrain.Mountain) {
+      if (attacking && touching === undefined && s.terrain[best] === Terrain.Mountain && colony.mods.roads <= 0) {
         const radius = def.splash ?? 1;
         const bx = (best % w) + 0.5;
         const by = ((best / w) | 0) + 0.5;
@@ -1079,9 +1174,11 @@ function stepGunship(
  * ground the unit may stand on, or the lane is narrowed (or dropped).
  */
 function assignLane(s: GameState, u: Unit, victim: Colony): void {
-  u.laneFor = victim.id;
   u.laneX = -1;
   u.laneStuck = 0;
+  // (No path worked out yet: try again next tick.)
+  if (!s.colonies[u.owner - 1]?.nav.tower) return;
+  u.laneFor = victim.id;
   const w = s.width;
   const tx = (victim.tower % w) + 1;
   const ty = ((victim.tower / w) | 0) + 1;
@@ -1093,12 +1190,18 @@ function assignLane(s: GameState, u: Unit, victim: Colony): void {
   if (lane === 0) return;
   const px = -dy / len;
   const py = dx / len;
+  // The turning point must be reachable in a straight line over land, and must bring the unit
+  // closer to the target along the real path: never across a river from the way on.
+  const field = s.colonies[u.owner - 1]?.nav.tower;
+  const here = cellOfPoint(s, u.x, u.y);
+  if (!field || here < 0 || field[here] === Infinity) return;
   let spread = lane * Math.max(3, Math.min(10, len * 0.15));
   for (let tries = 0; tries < 3; tries++, spread *= 0.6) {
     const p = { x: u.x + dx * 0.5 + px * spread, y: u.y + dy * 0.5 + py * spread };
     wrapPoint(s, p);
     const c = cellOfPoint(s, p.x, p.y);
     if (c < 0 || !passableFor(s, c, u.owner)) continue;
+    if (!(field[c] < field[here] * 0.9) || !groundLine(s, u.x, u.y, p.x, p.y, u.owner)) continue;
     u.laneX = p.x;
     u.laneY = p.y;
     return;
@@ -1110,7 +1213,7 @@ function assignLane(s: GameState, u: Unit, victim: Colony): void {
  * (and heals on its own as it arrives); otherwise both stay a step behind the middle of the
  * nearest group of fighters. Returns false when no fighter of theirs is anywhere about.
  */
-function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number): boolean {
+function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number, alert: boolean): boolean {
   const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer;
   let sx = 0;
   let sy = 0;
@@ -1132,9 +1235,11 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
   });
   const patient = hurt as Unit | null;
   if (patient) {
-    if (dist(s, u.x, u.y, patient.x, patient.y) > 1.2) moveToward(s, t, u, patient.x, patient.y, speed, separation(s, blocks, u));
-    return true;
+    if (dist(s, u.x, u.y, patient.x, patient.y) <= 1.2) return true;
+    if (walkTo(s, t, u, patient.x, patient.y, speed, separation(s, blocks, u), 12)) return true;
   }
+  // On Hold with nobody to fight, they rest at home like everyone else.
+  if (colony.order === 0 && !alert) return false;
   if (n === 0) {
     // Nobody close: catch up with the nearest fighter of ours anywhere, or let the order decide.
     let near: Unit | null = null;
@@ -1149,20 +1254,32 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
     }
     const lead = near as Unit | null;
     if (!lead || colony.order === 0) return false;
-    moveToward(s, t, u, lead.x, lead.y, speed, separation(s, blocks, u));
-    return true;
+    // Left behind (by knights, say): hurry to catch up.
+    return walkTo(s, t, u, lead.x, lead.y, speed * 1.5, separation(s, blocks, u), 20);
   }
-  // A step behind the middle of the group: towards home.
+  // Behind the middle of the group (towards home), each in a spot of its own around that point,
+  // so several bearers and monks fan out behind the line instead of piling onto one square.
   const w = s.width;
   const mx = u.x + sx / n;
   const my = u.y + sy / n;
   const hx = deltaX(s, mx, (colony.tower % w) + 1);
   const hy = deltaY(s, my, ((colony.tower / w) | 0) + 1);
   const hl = Math.hypot(hx, hy) || 1;
-  const gx = mx + (hx / hl) * 1.2;
-  const gy = my + (hy / hl) * 1.2;
-  if (dist(s, u.x, u.y, gx, gy) > 0.8) moveToward(s, t, u, gx, gy, speed * 1.1, separation(s, blocks, u));
-  return true;
+  const angle = (u.id * 2.399) % (Math.PI * 2);
+  const ring = 0.8 + ((u.id * 13) % 5) * 0.35;
+  let gx = mx + (hx / hl) * 1.6 + Math.cos(angle) * ring;
+  let gy = my + (hy / hl) * 1.6 + Math.sin(angle) * ring;
+  // A spot inside a building or the river is moved back towards home until it is open ground.
+  for (let k = 0; k < 5; k++) {
+    const p = { x: gx, y: gy };
+    wrapPoint(s, p);
+    const c = cellOfPoint(s, p.x, p.y);
+    if (c >= 0 && passableFor(s, c, u.owner)) break;
+    gx += hx / hl;
+    gy += hy / hl;
+  }
+  if (dist(s, u.x, u.y, gx, gy) <= 0.6) return true;
+  return walkTo(s, t, u, gx, gy, speed * 1.1, separation(s, blocks, u), 12);
 }
 
 /** Modifiers for units that belong to no colony (the dead): none. */

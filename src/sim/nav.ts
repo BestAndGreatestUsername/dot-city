@@ -14,8 +14,10 @@ import { Kind, Terrain, TOWER_SIZE, UnitType, type GameState, type Tuning, type 
 /** Could a unit of this colony stand on this cell right now? */
 export function passableFor(s: GameState, c: number, owner: number): boolean {
   // Water and stone stop every ground unit. (Aircraft fly over both; sappers blast stone away.)
+  // A colony with the Roads breakthrough has cut passes through the mountains.
   const ground = s.terrain[c];
-  if (ground === Terrain.Water || ground === Terrain.Mountain) return false;
+  if (ground === Terrain.Water) return false;
+  if (ground === Terrain.Mountain && !((s.colonies[owner - 1]?.mods.roads ?? 0) > 0)) return false;
   const o = s.owner[c];
   return o === 0 || o === owner;
 }
@@ -98,6 +100,8 @@ export interface FieldOptions {
   target: number;
   /** Sappers: mountains are not walls but obstacles they can blast, at this extra time each. */
   rock?: number;
+  /** Roads breakthrough: mountains are open ground for this colony. */
+  roads?: boolean;
 }
 
 /**
@@ -120,8 +124,8 @@ export function computeField(s: GameState, t: Tuning, goals: number[], o: FieldO
   /** Time for a unit standing next to `c` to end up standing on it. */
   const enterCost = (c: number): number => {
     if (isGoal[c]) return 0.01;
-    let cost = 1 / (o.unit.speed * terrainSpeed(s, t, c));
-    if (s.terrain[c] === Terrain.Mountain) cost += o.rock ?? 0;
+    let cost = 1 / (o.unit.speed * (o.roads ? 1 : terrainSpeed(s, t, c)));
+    if (s.terrain[c] === Terrain.Mountain && !o.roads) cost += o.rock ?? 0;
     const owner = s.owner[c];
     if (owner !== 0 && owner !== o.owner) {
       if (o.target === 0) return Infinity;
@@ -145,7 +149,7 @@ export function computeField(s: GameState, t: Tuning, goals: number[], o: FieldO
       if (v < 0) continue;
       // Nobody can ever stand in water, so no path may pass through it.
       // Nobody walks on water; only sappers' fields go through stone.
-      if (s.terrain[v] === Terrain.Mountain && !o.rock) continue;
+      if (s.terrain[v] === Terrain.Mountain && !o.rock && !o.roads) continue;
       if (s.terrain[v] === Terrain.Water) continue;
       if (next < field[v]) {
         field[v] = next;
@@ -219,10 +223,12 @@ export function refreshNav(s: GameState, t: Tuning): void {
         owner: colony.id,
         unit: t.units.shield,
         target: 0,
+        roads: colony.mods.roads > 0,
       });
       colony.nav.homeTick = s.tick;
     }
 
+    const roads = colony.mods.roads > 0;
     const target = colony.order > 0 ? s.colonies[colony.order - 1] : null;
     if (!target || !target.alive) {
       colony.nav.tower = null;
@@ -230,13 +236,13 @@ export function refreshNav(s: GameState, t: Tuning): void {
       colony.nav.raid = null;
       continue;
     }
-    colony.nav.tower = computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.shield, target: target.id });
+    colony.nav.tower = computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.shield, target: target.id, roads });
     // Sappers get a field of their own that runs straight through mountains.
     const sappers = s.units.some((u) => u.owner === colony.id && u.type === UnitType.Sapper);
-    colony.nav.rock = sappers ? computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.sapper, target: target.id, rock: 4 }) : null;
+    colony.nav.rock = sappers ? computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.sapper, target: target.id, rock: 4, roads }) : null;
     const houses = raidGoals(s, t, target.id);
     colony.nav.raid =
-      houses.length > 0 ? computeField(s, t, houses, { owner: colony.id, unit: t.units.hound, target: target.id }) : null;
+      houses.length > 0 ? computeField(s, t, houses, { owner: colony.id, unit: t.units.hound, target: target.id, roads }) : null;
   }
 }
 

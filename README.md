@@ -75,7 +75,7 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 
   The menu tells you which you got. Every map is checked so all colonies can reach each other on foot.
 - **Landmarks worth expanding towards:** **Ancient Ruins** give a free discovery, and **Treasure** gives 150 gold, to whichever city grows onto them first. Each colony has ruins at the same distance from its tower, and the richest finds lie in the contested ground between colonies.
-- **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: only **Sappers** can blast a way through rock, and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
+- **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains, and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
 - You share the map with **5 rivals** by default (1 to 7 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six and 128x128 for eight, and colonies start spread as far apart as the map allows.
 - Houses spread outward from your 2x2 Center Tower on their own. Each house earns gold; the tower adds a small base income.
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
@@ -126,7 +126,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 
 | Building | Unlocked by | What it does |
 | --- | --- | --- |
-| Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.01 gold/s, +0.0075 for every farm touching it: alone it earns half a house, in a full block twice a house. |
+| Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.014 gold/s, +0.01 for every farm touching it: alone it earns two thirds of a house, in a full block nearly three houses. |
 | Research building | start | 0.2 science/s. |
 | Mine | research | 0.25 gold/s, +0.2 for every mountain around it. |
 | Fishery | research | 0.25 gold/s, +0.12 for every water square around it. |
@@ -136,7 +136,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
-| Lumber Mill | research (Medieval) | 0.2 gold/s, +0.12 for every forest square still standing around it. |
+| Lumber Mill | research (Medieval) | 0.3 gold/s, +0.04 for every forest square within 3 squares (up to +1.9 in deep woods). Forest your city clears within its reach pays **triple timber** (9 gold a square instead of 3). |
 | Granary | research (Medieval) | +0.04 gold/s for every farm of yours within 2 squares. |
 | Alchemist | research (Medieval) | Burns 0.4 gold/s into 0.6 science/s (stops when your treasury is empty). |
 | Spy Den | research (Gunpowder) | +0.1 science/s for every rival still standing. |
@@ -172,7 +172,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Monastery | Monk | The healer | Keeps with the army, a step behind the middle of it, and goes to whoever is hurt most; heals 6 health a second to everyone around it (a green +N shows how much). | Never fights. |
 | Powder House | Sapper | The demolisher | The only unit that can blast a way through mountains; blows apart the squares it reaches. | Dies doing it. |
 | Giant's Lair | Giant | The juggernaut | Its stomp hits every enemy around it and crushes the buildings too. | One at a time; slow. |
-| Banner Hall | Standard Bearer | The inspiration | Stays in the thick of the army; every unit within 2.5 squares of its banner hits 25% harder and moves 15% faster. | Never fights. |
+| Banner Hall | Standard Bearer | The inspiration | Marches just behind the army, each bearer in a spot of its own so the banners cover the whole line; every unit within 2.5 squares of a banner hits 25% harder and moves 15% faster. On Hold it rests at home until intruders come. | Never fights. |
 | Ram Works | Battering Ram | The wall-breaker | Armoured (takes half damage); smashes buildings three times as hard. | Never fights units; slow. |
 | Arcane Hall | Mage | The artillery mage | Fireballs from 3.5 squares that burst over a whole group of enemy units. | Fragile; barely scratches buildings. |
 | Thieves' Guild | Assassin | The infiltrator | Enemy towers cannot see it until it is 1.5 squares away: it slips past defences. Fast, deadly up close. | Fragile once spotted. |
@@ -182,7 +182,8 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 - Anything left alone for 15 seconds repairs itself: walls, towers and buildings 2% of their health a second, the Center Tower 1%. A siege that pulls back loses ground slowly, not all at once.
 - Enemy squares are solid. Units go around or break through, whichever is quicker.
 - Units steer: they cut corners and move diagonally, turn smoothly, and keep a little room from each other, so a squad moves as a crowd, not a single file.
-- **Armies fan out.** When an army sets out, each unit takes one of five lanes: straight at the target, or out to the left or right of the straight line, further out on a long march, rejoining the common path halfway there (lanes narrow where water or rock is in the way). At the enemy's edge each unit goes for the nearest square that still needs hands, so an attack lands as a broad front, not a queue at one breach.
+- **Armies fan out.** When an army sets out, each unit takes one of five lanes: straight at the target, or out to the left or right of the straight line, further out on a long march, rejoining the common path halfway there. A lane is only taken if its turning point lies on the way and can be walked to in a straight line over land, so nobody heads off across a river; a unit pushed off its lane by the crowd drops it for the common path.
+- **Water is respected.** Whenever a unit goes after something directly (an enemy, an intruder, a farm, its favourite target, a hurt friend), it walks straight there only if no water or rock is in the way; otherwise it takes the shortest way round, and if that is long it carries on with its order instead of pacing the bank. At the enemy's edge each unit goes for the nearest square that still needs hands, so an attack lands as a broad front, not a queue at one breach.
 - A group never piles onto one square: each square takes only as many attackers as it needs, and spare hounds go looking for another house.
 - A destroyed square leaves rubble for 20 seconds; nothing can grow there until it clears.
 - Squares cut off from your tower go dormant: no growth, income or units until they are joined up again.

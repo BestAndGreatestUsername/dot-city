@@ -41,8 +41,8 @@
     "startGold": 20,
     "houseGoldPerSecond": 0.02,
     "towerGoldPerSecond": 0.4,
-    "farmGoldPerSecond": 0.01,
-    "farmNeighbourBonus": 0.0075,
+    "farmGoldPerSecond": 0.014,
+    "farmNeighbourBonus": 0.01,
     "researchSciencePerSecond": 0.2,
     "lumberGold": 3,
     "terrainHouseBonus": 0.5
@@ -666,8 +666,9 @@
     "lumbermill": {
       "cost": 50,
       "health": 50,
-      "gold": 0.2,
-      "per": 0.12
+      "gold": 0.3,
+      "per": 0.04,
+      "radius": 3
     },
     "granary": {
       "cost": 60,

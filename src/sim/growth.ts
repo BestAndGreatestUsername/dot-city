@@ -3,11 +3,11 @@
 import { unlockTuning } from './catalog';
 import { isActive } from './health';
 import { nextFloat, nextInt } from './rng';
-import { deltaX, deltaY, step } from './topo';
+import { deltaX, deltaY, offset, step } from './topo';
 import { colonySize, isGrowable, refreshAround } from './state';
 import { Kind, Terrain, type Colony, type GameState, type SimEvent, type Tuning } from './types';
 
-function growInto(s: GameState, cell: number, owner: number, t: Tuning, events: SimEvent[]): void {
+export function growInto(s: GameState, cell: number, owner: number, t: Tuning, events: SimEvent[]): void {
   // D20: growing onto forest clears it.
   const clearedForest = s.terrain[cell] === Terrain.Forest;
   if (clearedForest) s.terrain[cell] = Terrain.Grass;
@@ -21,8 +21,13 @@ function growInto(s: GameState, cell: number, owner: number, t: Tuning, events: 
   s.vigor[cell] = t.growth.vigorMin + (t.growth.vigorMax - t.growth.vigorMin) * nextFloat(s);
   const colony = s.colonies[owner - 1];
   colony.houses++;
-  // Clearing forest is slow, but the timber is worth something.
-  if (clearedForest) colony.gold += t.economy.lumberGold;
+  // Clearing forest is slow, but the timber is worth something: three times as much with a
+  // Lumber Mill of this colony close by to saw it.
+  let timber = 0;
+  if (clearedForest) {
+    timber = t.economy.lumberGold * (colony.counts[Kind.LumberMill] > 0 && millNear(s, cell, owner, t) ? 3 : 1);
+    colony.gold += timber;
+  }
   // A landmark: Ancient Ruins give a free discovery, Treasure a lump of gold.
   const feature = s.feature[cell];
   if (feature !== 0) {
@@ -38,7 +43,19 @@ function growInto(s: GameState, cell: number, owner: number, t: Tuning, events: 
   // A new square may join a cut-off district back to the tower.
   if (colony.dormant.cells > 0) colony.linkDirty = true;
   refreshAround(s, cell);
-  events.push({ type: 'grow', cell, owner, clearedForest });
+  events.push({ type: 'grow', cell, owner, clearedForest, timber });
+}
+
+/** Is a working Lumber Mill of this colony within its reach of the cell? */
+function millNear(s: GameState, cell: number, owner: number, t: Tuning): boolean {
+  const r = unlockTuning(t, Kind.LumberMill)?.radius ?? 3;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const n = offset(s, cell, dx, dy);
+      if (n >= 0 && s.kind[n] === Kind.LumberMill && s.owner[n] === owner && isActive(s, n)) return true;
+    }
+  }
+  return false;
 }
 
 /** A square grows onto forest more slowly than onto open ground: the trees must be cleared first. */
