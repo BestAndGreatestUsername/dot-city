@@ -143,7 +143,8 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     // Ridged noise: sharp mountain lines with valleys between them.
     for (let c = 0; c < n; c++) elev[c] = 1 - Math.abs(elev[c] - 0.5) * 2;
     waterShare = 0.03;
-    mountainShare = 0.2;
+    // Rock stops armies on foot: thin enough ridges that wars still flow through the valleys.
+    mountainShare = 0.13;
     forestShare = 0.18;
   } else if (type === 'rivers') {
     waterShare = 0.02;

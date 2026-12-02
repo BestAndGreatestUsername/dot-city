@@ -779,12 +779,17 @@ function armyStrength(s: GameState, owner: number): number {
 /** How strong an army the colony's buildings can keep alive. */
 function armyCapacity(t: Tuning, colony: Colony): number {
   let total = 0;
+  let units = 0;
   for (const kind of PRODUCERS) {
     if (colony.counts[kind] === 0) continue;
     const type = PRODUCES[kind];
-    total += colony.counts[kind] * (unitTuning(t, type).cap + colony.mods.armySize) * (UNIT_WEIGHT[type] ?? 1);
+    const n = colony.counts[kind] * (unitTuning(t, type).cap + colony.mods.armySize);
+    units += n;
+    total += n * (UNIT_WEIGHT[type] ?? 1);
   }
-  return total;
+  // No colony fields more than the army cap, however many buildings it has: a full army is a
+  // capped one.
+  return units > t.combat.armyCap ? (total * t.combat.armyCap) / units : total;
 }
 
 /** A rough measure of how hard a colony is to attack: its towers, its army, its tower's health. */

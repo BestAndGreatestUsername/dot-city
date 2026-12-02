@@ -147,7 +147,7 @@ A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 min
 
 ### Army
 
-Every army building keeps a fixed number of its units alive, for free. Towers hit harder than they used to and ordinary soldiers only do 85% of their damage to them (siege units such as rams do full damage), so a ring of towers is a real defence; army buildings cost a little more.
+Every army building keeps a fixed number of its units alive, for free, but **a colony fields at most 50 units at once** (the ARMY count shows it). Towers are tougher and hit harder than they used to, and for the first 15 minutes ordinary soldiers only do 85% of their damage to them (siege units such as rams always do full damage); after that, armies are veterans and do full damage, so long wars can end. Rivals keep their towers to a sensible number, and spend the rest on armies.
 
 Units do not all march at the Center Tower. Some go for their own targets first:
 
@@ -179,7 +179,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Helipad | Gunship | The hunter from the sky | Flies over everything and rakes enemy units with fire. | Never touches buildings; only anti-air and Center Towers can hit it. |
 
 - You give one order to the whole colony: **Hold** or **Attack** one rival. On **Hold** your units defend: they gather at their buildings, spot enemies from 8 squares, and go out after any enemy on your land or within 4 squares of it, up to 32 squares from where they stand.
-- Anything left alone for 8 seconds repairs itself: walls, towers and buildings 5% of their health a second, the Center Tower 1%.
+- Anything left alone for 15 seconds repairs itself: walls, towers and buildings 2% of their health a second, the Center Tower 1%. A siege that pulls back loses ground slowly, not all at once.
 - Enemy squares are solid. Units go around or break through, whichever is quicker.
 - Units steer: they cut corners and move diagonally, turn smoothly, and keep a little room from each other, so a squad moves as a crowd, not a single file.
 - A group never piles onto one square: each square takes only as many attackers as it needs, and spare hounds go looking for another house.

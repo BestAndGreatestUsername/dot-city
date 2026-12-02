@@ -40,6 +40,9 @@ export function stepProduction(s: GameState, t: Tuning): void {
   if (s.military.length === 0) return;
   const living = new Map<number, number>();
   for (const u of s.units) if (u.home >= 0) living.set(u.home, (living.get(u.home) ?? 0) + 1);
+  // Every colony fields at most so many units at once, however many army buildings it has.
+  const army = new Array<number>(s.colonies.length + 1).fill(0);
+  for (const u of s.units) if (u.owner > 0 && u.hp > 0) army[u.owner]++;
 
   // Finished Factories, by owner: army buildings near one raise their units faster.
   const factories = new Map<number, number[]>();
@@ -61,7 +64,7 @@ export function stepProduction(s: GameState, t: Tuning): void {
     const colony = s.colonies[s.owner[c] - 1];
     const mods = colony.mods;
     const cap = def.cap + mods.armySize;
-    if ((living.get(c) ?? 0) >= cap) {
+    if ((living.get(c) ?? 0) >= cap || army[colony.id] >= t.combat.armyCap) {
       s.timer[c] = 0;
       continue;
     }
@@ -386,7 +389,9 @@ function rallyMultiplier(s: GameState, blocks: Blocks, u: Unit, def: UnitTuning)
  * every enemy square around the one they strike.
  */
 function strikeSquare(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, c: number, damage: number, events: SimEvent[]): void {
-  if (isTower(s.kind[c]) && (def.siege ?? 1) < 2) damage *= t.combat.towerHardness;
+  // Towers shrug off part of an ordinary soldier's blow, until the late game: by then armies are
+  // veterans with siege gear, and a long war must be able to end.
+  if (isTower(s.kind[c]) && (def.siege ?? 1) < 2 && s.tick < t.ai.lateGameSeconds * t.tickRate) damage *= t.combat.towerHardness;
   const wasHouse = s.kind[c] === Kind.House;
   const victim = s.owner[c];
   // Thorn Walls cut whoever strikes them.
