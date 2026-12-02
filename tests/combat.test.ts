@@ -325,8 +325,9 @@ describe('units do not get stuck', () => {
     run(s, 150);
     // The attacker went around the lake instead of pressing against it.
     expect(Math.hypot(theirs.x - start, theirs.y - 4.5)).toBeGreaterThan(2);
-    // The defender headed home instead of pressing against it.
-    expect(mine.x).toBeLessThan(12);
+    // The defender is not pressed against the water either (it went home, or out to meet the
+    // attacker coming round).
+    expect(mine.x).toBeLessThan(13);
   });
 
   it('a unit slides around the corner of an enemy square to reach an enemy unit', () => {
@@ -762,4 +763,40 @@ describe('determinism with combat', () => {
     expect(a).toEqual(b);
     expect(a.hits).toBeGreaterThan(0); // the war actually happened
   }, 300000);
+});
+
+describe('armies spread out, healers keep up', () => {
+  /** A wide open field: our tower on the left, the enemy's far to the right. */
+  function field(): GameState {
+    const s = createEmptyState(64, 40, 21, 'local');
+    addColony(s, 19 * 64 + 4, calm);
+    addColony(s, 19 * 64 + 58, calm);
+    return s;
+  }
+
+  it('an attacking army fans out over several lanes instead of marching in single file', () => {
+    const s = field();
+    s.colonies[0].order = 2;
+    const army: Unit[] = [];
+    for (let i = 0; i < 15; i++) army.push(spawn(s, 1, UnitType.Warrior, 8.5, 19.5 + (i % 3) * 0.3));
+    for (let i = 0; i < 120; i++) step(s, calm, []);
+    const ys = army.map((u) => u.y);
+    // Marching right across the field, they spread far up and down it.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(6);
+    expect(army.every((u) => u.x > 10)).toBe(true);
+  });
+
+  it('a monk goes to the most hurt soldier and heals him', () => {
+    const s = field();
+    const hurt = spawn(s, 1, UnitType.Warrior, 16.5, 25.5);
+    hurt.hp = 5;
+    spawn(s, 1, UnitType.Warrior, 14.5, 20.5);
+    const monk = spawn(s, 1, UnitType.Monk, 10.5, 20.5);
+    monk.hp = 30;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 80; i++) step(s, calm, events);
+    expect(Math.hypot(monk.x - hurt.x, monk.y - hurt.y)).toBeLessThan(3);
+    expect(hurt.hp).toBeGreaterThan(5);
+    expect(events.some((e) => e.type === 'mend')).toBe(true);
+  });
 });

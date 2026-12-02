@@ -510,16 +510,20 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // Monk: heal the army around it. It never fights.
     if (u.type === UnitType.Monk && u.cooldown === 0) {
-      let healed = false;
+      let healed = 0;
       forEachNearby(blocks, u.x, u.y, def.range ?? 0, (o) => {
         if (o.owner !== u.owner || dist(s, u.x, u.y, o.x, o.y) > (def.range ?? 0)) return;
         const full = unitMaxHp(t, colony, o.type);
         if (o.hp < full) {
+          const before = o.hp;
           o.hp = Math.min(full, o.hp + (def.heal ?? 0));
-          healed = true;
+          healed += o.hp - before;
         }
       });
-      if (healed) events.push({ type: 'blast', x: u.x, y: u.y, radius: def.range ?? 0, style: 'heal' });
+      if (healed > 0) {
+        events.push({ type: 'blast', x: u.x, y: u.y, radius: def.range ?? 0, style: 'heal' });
+        events.push({ type: 'mend', x: u.x, y: u.y, amount: healed, owner: u.owner });
+      }
       u.cooldown = cooldownTicks;
     }
 
@@ -634,6 +638,11 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // 2. Otherwise follow the colony's order.
     const attacking = colony.order > 0;
+    if (!attacking) u.laneFor = 0;
+
+    // Healers and standard bearers keep with the army: monks go to whoever is hurt most,
+    // bearers to the thick of it. They never lead the way.
+    if ((u.type === UnitType.Monk || u.type === UnitType.Bearer) && supportMove(s, t, u, colony, blocks, speed)) continue;
 
     // Catapult: anything of the target colony within range gets a boulder, shooting towers first.
     // Artillery outranges every tower and shells nothing but towers.
@@ -721,6 +730,62 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         }
         // No way through from here: follow the usual path for a while.
         u.noChaseUntil = s.tick + CHASE_PAUSE_TICKS;
+      }
+    }
+
+    // Lanes: an attacking army does not march in single file. Each unit takes one of five
+    // approaches, out to the left or right of the straight line to the target, and only joins
+    // the common path once past its turning point (or once it is blocked there for a while).
+    if (attacking && u.type !== UnitType.Hound && u.type !== UnitType.Sapper && u.type !== UnitType.Monk && u.type !== UnitType.Bearer) {
+      if (u.laneFor !== colony.order) assignLane(s, u, s.colonies[colony.order - 1]);
+      if (u.laneX !== undefined && u.laneX >= 0) {
+        const lx = u.laneX;
+        const ly = u.laneY ?? 0;
+        if (dist(s, u.x, u.y, lx, ly) < 1.5) {
+          u.laneX = -1;
+        } else if (moveToward(s, t, u, lx, ly, speed, separation(s, blocks, u))) {
+          u.laneStuck = 0;
+          continue;
+        } else {
+          u.laneStuck = (u.laneStuck ?? 0) + 1;
+          if (u.laneStuck > 15) u.laneX = -1;
+          else continue;
+        }
+      }
+    }
+
+    // At the city's edge, spread along it: each unit takes the nearest square of the target
+    // within reach that still needs hands, instead of queueing at one breach.
+    if (attacking && !def.noFight && u.type !== UnitType.Hound && u.type !== UnitType.Sapper && u.type !== UnitType.Catapult && u.type !== UnitType.Artillery && u.type !== UnitType.Monk && u.type !== UnitType.Bearer) {
+      let edge = -1;
+      let edgeD = 3.2;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const c = cellAt(s, cx + dx, cy + dy);
+          if (c < 0 || s.owner[c] !== colony.order || !isFree(c, baseDamage)) continue;
+          const d = Math.hypot(cx + dx + 0.5 - u.x, cy + dy + 0.5 - u.y);
+          if (d < edgeD) {
+            edgeD = d;
+            edge = c;
+          }
+        }
+      }
+      if (edge >= 0) {
+        const ex = edge % w;
+        const ey = (edge / w) | 0;
+        if (Math.abs(deltaX(s, cx, ex)) + Math.abs(deltaY(s, cy, ey)) <= 1) {
+          claim(edge);
+          if (u.cooldown === 0) {
+            const mult = strikeMultiplier(t, u, def);
+            strikeSquare(s, t, u, def, colony, edge, baseDamage * siege * mult, events);
+            events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: ex + 0.5, ty: ey + 0.5, owner: u.owner, heavy: mult > 1 || u.type === UnitType.Giant });
+            u.cooldown = cooldownTicks;
+          }
+          const toward = deltaX(s, u.x, ex + 0.5);
+          if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+          continue;
+        }
+        if (moveToward(s, t, u, ex + 0.5, ey + 0.5, speed, separation(s, blocks, u))) continue;
       }
     }
 
@@ -1005,6 +1070,99 @@ function stepGunship(
   const homeX = u.home >= 0 ? (u.home % w) + 0.5 : (colony.tower % w) + 1;
   const homeY = u.home >= 0 ? ((u.home / w) | 0) + 0.5 : ((colony.tower / w) | 0) + 1;
   fly(homeX, homeY, 0.5);
+}
+
+/**
+ * Lanes: a turning point to the left or right of the straight line from this unit to the target
+ * colony's tower, about halfway there. A fifth of units take the straight path; the rest spread
+ * over four lanes, two on each side, further out the longer the march. The point must be open
+ * ground the unit may stand on, or the lane is narrowed (or dropped).
+ */
+function assignLane(s: GameState, u: Unit, victim: Colony): void {
+  u.laneFor = victim.id;
+  u.laneX = -1;
+  u.laneStuck = 0;
+  const w = s.width;
+  const tx = (victim.tower % w) + 1;
+  const ty = ((victim.tower / w) | 0) + 1;
+  const dx = deltaX(s, u.x, tx);
+  const dy = deltaY(s, u.y, ty);
+  const len = Math.hypot(dx, dy);
+  if (len < 10) return;
+  const lane = ((u.id * 7) % 5) - 2;
+  if (lane === 0) return;
+  const px = -dy / len;
+  const py = dx / len;
+  let spread = lane * Math.max(3, Math.min(10, len * 0.15));
+  for (let tries = 0; tries < 3; tries++, spread *= 0.6) {
+    const p = { x: u.x + dx * 0.5 + px * spread, y: u.y + dy * 0.5 + py * spread };
+    wrapPoint(s, p);
+    const c = cellOfPoint(s, p.x, p.y);
+    if (c < 0 || !passableFor(s, c, u.owner)) continue;
+    u.laneX = p.x;
+    u.laneY = p.y;
+    return;
+  }
+}
+
+/**
+ * Monks and standard bearers keep with their army. A monk goes to the most hurt friend close by
+ * (and heals on its own as it arrives); otherwise both stay a step behind the middle of the
+ * nearest group of fighters. Returns false when no fighter of theirs is anywhere about.
+ */
+function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number): boolean {
+  const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer;
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  let hurt: Unit | null = null;
+  let worst = 0.95;
+  forEachNearby(blocks, u.x, u.y, 12, (o) => {
+    if (o === u || o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) return;
+    const d = dist(s, u.x, u.y, o.x, o.y);
+    if (d > 12) return;
+    sx += deltaX(s, u.x, o.x);
+    sy += deltaY(s, u.y, o.y);
+    n++;
+    const share = o.hp / unitMaxHp(t, colony, o.type);
+    if (u.type === UnitType.Monk && share < worst && d < 10) {
+      worst = share;
+      hurt = o;
+    }
+  });
+  const patient = hurt as Unit | null;
+  if (patient) {
+    if (dist(s, u.x, u.y, patient.x, patient.y) > 1.2) moveToward(s, t, u, patient.x, patient.y, speed, separation(s, blocks, u));
+    return true;
+  }
+  if (n === 0) {
+    // Nobody close: catch up with the nearest fighter of ours anywhere, or let the order decide.
+    let near: Unit | null = null;
+    let best = Infinity;
+    for (const o of s.units) {
+      if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) continue;
+      const d = dist(s, u.x, u.y, o.x, o.y);
+      if (d < best) {
+        best = d;
+        near = o;
+      }
+    }
+    const lead = near as Unit | null;
+    if (!lead || colony.order === 0) return false;
+    moveToward(s, t, u, lead.x, lead.y, speed, separation(s, blocks, u));
+    return true;
+  }
+  // A step behind the middle of the group: towards home.
+  const w = s.width;
+  const mx = u.x + sx / n;
+  const my = u.y + sy / n;
+  const hx = deltaX(s, mx, (colony.tower % w) + 1);
+  const hy = deltaY(s, my, ((colony.tower / w) | 0) + 1);
+  const hl = Math.hypot(hx, hy) || 1;
+  const gx = mx + (hx / hl) * 1.2;
+  const gy = my + (hy / hl) * 1.2;
+  if (dist(s, u.x, u.y, gx, gy) > 0.8) moveToward(s, t, u, gx, gy, speed * 1.1, separation(s, blocks, u));
+  return true;
 }
 
 /** Modifiers for units that belong to no colony (the dead): none. */

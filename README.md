@@ -169,10 +169,10 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Spear Hall | Spearman | The line-breaker | On the attack, every 4 seconds (and whenever struck) hurls a spear that pierces every building in a straight line. | Poor against units: weak melee, and the spear only grazes them. |
 | Stable | Knight | The hunter | Spots enemy units from 6 squares and rides them down; a charge hits three times as hard. | Poor against buildings. |
 | Siege Workshop | Catapult | The artillery | Boulders at buildings from 6 squares, beyond crossbow range. | Never fights units. |
-| Monastery | Monk | The healer | Heals the army around it. | Never fights. |
+| Monastery | Monk | The healer | Keeps with the army, a step behind the middle of it, and goes to whoever is hurt most; heals 6 health a second to everyone around it (a green +N shows how much). | Never fights. |
 | Powder House | Sapper | The demolisher | The only unit that can blast a way through mountains; blows apart the squares it reaches. | Dies doing it. |
 | Giant's Lair | Giant | The juggernaut | Its stomp hits every enemy around it and crushes the buildings too. | One at a time; slow. |
-| Banner Hall | Standard Bearer | The inspiration | Every unit within 2.5 squares of a banner hits 25% harder and moves 15% faster. | Never fights. |
+| Banner Hall | Standard Bearer | The inspiration | Stays in the thick of the army; every unit within 2.5 squares of its banner hits 25% harder and moves 15% faster. | Never fights. |
 | Ram Works | Battering Ram | The wall-breaker | Armoured (takes half damage); smashes buildings three times as hard. | Never fights units; slow. |
 | Arcane Hall | Mage | The artillery mage | Fireballs from 3.5 squares that burst over a whole group of enemy units. | Fragile; barely scratches buildings. |
 | Thieves' Guild | Assassin | The infiltrator | Enemy towers cannot see it until it is 1.5 squares away: it slips past defences. Fast, deadly up close. | Fragile once spotted. |
@@ -182,6 +182,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 - Anything left alone for 15 seconds repairs itself: walls, towers and buildings 2% of their health a second, the Center Tower 1%. A siege that pulls back loses ground slowly, not all at once.
 - Enemy squares are solid. Units go around or break through, whichever is quicker.
 - Units steer: they cut corners and move diagonally, turn smoothly, and keep a little room from each other, so a squad moves as a crowd, not a single file.
+- **Armies fan out.** When an army sets out, each unit takes one of five lanes: straight at the target, or out to the left or right of the straight line, further out on a long march, rejoining the common path halfway there (lanes narrow where water or rock is in the way). At the enemy's edge each unit goes for the nearest square that still needs hands, so an attack lands as a broad front, not a queue at one breach.
 - A group never piles onto one square: each square takes only as many attackers as it needs, and spare hounds go looking for another house.
 - A destroyed square leaves rubble for 20 seconds; nothing can grow there until it clears.
 - Squares cut off from your tower go dormant: no growth, income or units until they are joined up again.

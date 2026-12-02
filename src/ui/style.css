@@ -878,14 +878,25 @@ kbd {
   color: var(--dim);
 }
 
+/* The end screen's choices: the replay button across the top, the rest beneath it, all inside
+   the panel however many there are. */
 #banner .row {
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 14px;
 }
 
 #banner .btn {
-  flex: none;
-  font-size: 13px;
-  padding: 6px 12px 8px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 7px 6px 9px;
+  white-space: nowrap;
+}
+
+#banner .btn:first-child {
+  grid-column: 1 / -1;
+  font-size: 14px;
 }
 
 /* ---------- top-left status panel ---------- */

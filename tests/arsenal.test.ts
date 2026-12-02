@@ -798,8 +798,9 @@ describe('every unit has its own role', () => {
       }
       return u.y; // moved towards the foe?
     };
+    // (A warrior may drift a little sideways on its lane; the knight rides straight at the foe.)
     expect(sees(UnitType.Knight)).toBeGreaterThan(6.5);
-    expect(sees(UnitType.Warrior)).toBeLessThan(6);
+    expect(sees(UnitType.Knight)).toBeGreaterThan(sees(UnitType.Warrior) + 0.3);
   });
 
   it("a giant's stomp crushes the enemy squares around it too", () => {

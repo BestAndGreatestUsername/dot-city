@@ -528,6 +528,12 @@ export interface Unit {
   target?: number;
   /** Zombies: blocked, so shambling sideways until this tick. */
   wanderUntil?: number;
+  /** Lanes: the turning point this unit marches to before joining the common path (laneX < 0: none). */
+  laneX?: number;
+  laneY?: number;
+  /** The colony the lane was chosen against (0 while holding), and ticks the unit has been blocked on it. */
+  laneFor?: number;
+  laneStuck?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
   vx?: number;
   vy?: number;
@@ -738,6 +744,8 @@ export type SimEvent =
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
   /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
+  /** A healer mended its friends: `amount` health in all, around (x, y). */
+  | { type: 'mend'; x: number; y: number; amount: number; owner: number }
   /** The ground itself changed (a sapper blasted a mountain away). */
   | { type: 'terrain'; cell: number }
   /** A unit was cut by the Thorn Wall it struck. */

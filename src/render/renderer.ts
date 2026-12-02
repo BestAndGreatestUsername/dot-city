@@ -468,6 +468,10 @@ export class Renderer {
           this.effects.push({ kind: 'blast', style: 'magic', radius: 0.8, start: now, cell: -1, x: e.x0, y: e.y0 });
           this.effects.push({ kind: 'blast', style: 'magic', radius: 0.8, start: now + 80, cell: -1, x: e.x1, y: e.y1 });
           break;
+        case 'mend':
+          this.floaters.push({ x: e.x, y: e.y - 0.7, text: `+${Math.round(e.amount)}`, color: PAL.holy, start: now, life: 800 });
+          this.burst(e.x, e.y, 6, [PAL.holy, PAL.holyLight], now, 1, -0.8);
+          break;
         case 'charm':
           this.floaters.push({ x: e.x, y: e.y - 0.7, text: 'BEWITCHED!', color: PAL.holy, start: now, life: 1100 });
           break;
