@@ -103,8 +103,7 @@
     "towerRegenPerSecond": 0.01,
     "defendRange": 32,
     "defendMargin": 4,
-    "towerHardness": 0.85,
-    "armyCap": 50
+    "towerHardness": 0.85
   },
   "defence": {
     "crossbow": {
@@ -365,7 +364,7 @@
     "maxResearch": 14,
     "baseCrossbows": 1,
     "squaresPerCrossbow": 35,
-    "maxCrossbows": 18,
+    "maxCrossbows": 45,
     "squaresPerBarracks": 60,
     "maxBarracks": 16,
     "squaresPerKennel": 100,

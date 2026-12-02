@@ -147,7 +147,7 @@ A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 min
 
 ### Army
 
-Every army building keeps a fixed number of its units alive, for free, but **a colony fields at most 50 units at once** (the ARMY count shows it). Towers are tougher and hit harder than they used to, and for the first 15 minutes ordinary soldiers only do 85% of their damage to them (siege units such as rams always do full damage); after that, armies are veterans and do full damage, so long wars can end. Rivals keep their towers to a sensible number, and spend the rest on armies.
+Every army building keeps a fixed number of its units alive, for free, with no limit on how big an army grows. Towers are tougher and hit harder than they used to, and for the first 15 minutes ordinary soldiers only do 85% of their damage to them (siege units such as rams always do full damage); after that, armies are veterans and do full damage, so long wars can end. Rivals build as many towers and armies as their gold allows.
 
 Units do not all march at the Center Tower. Some go for their own targets first:
 

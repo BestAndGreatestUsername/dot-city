@@ -385,8 +385,6 @@ export interface Tuning {
     defendMargin: number;
     /** Share of an ordinary soldier's damage that reaches a tower (siege does full damage). */
     towerHardness: number;
-    /** The most units a colony fields at once (tamed and bewitched ones count too). */
-    armyCap: number;
     /** Seconds a square must go untouched before it starts to mend. */
     regenDelaySeconds: number;
     /** Share of full health a building or house mends per second; and the Center Tower. */

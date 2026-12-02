@@ -40,9 +40,6 @@ export function stepProduction(s: GameState, t: Tuning): void {
   if (s.military.length === 0) return;
   const living = new Map<number, number>();
   for (const u of s.units) if (u.home >= 0) living.set(u.home, (living.get(u.home) ?? 0) + 1);
-  // Every colony fields at most so many units at once, however many army buildings it has.
-  const army = new Array<number>(s.colonies.length + 1).fill(0);
-  for (const u of s.units) if (u.owner > 0 && u.hp > 0) army[u.owner]++;
 
   // Finished Factories, by owner: army buildings near one raise their units faster.
   const factories = new Map<number, number[]>();
@@ -64,7 +61,7 @@ export function stepProduction(s: GameState, t: Tuning): void {
     const colony = s.colonies[s.owner[c] - 1];
     const mods = colony.mods;
     const cap = def.cap + mods.armySize;
-    if ((living.get(c) ?? 0) >= cap || army[colony.id] >= t.combat.armyCap) {
+    if ((living.get(c) ?? 0) >= cap) {
       s.timer[c] = 0;
       continue;
     }

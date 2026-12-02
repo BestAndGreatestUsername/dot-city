@@ -1210,8 +1210,7 @@ function refreshHud(): void {
     const type = PRODUCES[kind];
     room += colony.counts[kind] * (unitTuning(tuning, type).cap + colony.mods.armySize);
   }
-  // Army buildings give room for units, up to the cap every colony shares.
-  setText('st-army', `${total}/${Math.min(room, tuning.combat.armyCap)}`);
+  setText('st-army', `${total}/${room}`);
   refreshArmyList(alive);
 
   // Progress to the next discovery.
