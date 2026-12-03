@@ -175,14 +175,13 @@ export function applyChoice(s: GameState, t: Tuning, colony: Colony, index: numb
 }
 
 /**
- * Enough choices (discoveries, and growth taken instead of one) open the next age, with a
- * breakthrough: a free discovery from it.
+ * Enough choices (discoveries, and growth taken instead of one) open the next age. Nothing comes
+ * free with it: the next discovery you earn offers the new age's buildings.
  */
 function advanceAge(t: Tuning, colony: Colony, events: SimEvent[]): void {
   const age = ageFor(t, colony.picks.length + colony.boosts);
   if (age > colony.age) {
     colony.age = age;
-    colony.pendingDraws++;
     colony.ageOffer = age;
     events.push({ type: 'age', owner: colony.id, age });
   }

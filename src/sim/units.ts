@@ -649,7 +649,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // Aircraft fly straight over everything and are not part of the ground battle.
     if (def.flies) {
       if (u.cooldown > 0) u.cooldown--;
-      if (u.type === UnitType.Gunship) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
+      if (u.type === UnitType.Gunship || u.type === UnitType.Dragon) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
       else stepBomber(s, t, u, def, colony, cooldownTicks, events);
       continue;
     }
@@ -1248,8 +1248,15 @@ function stepBomber(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
   const ty = ((u.target / w) | 0) + 0.5;
   if (fly(tx, ty) > 0.05) return;
   const radius = def.splash ?? 1;
-  blastSquares(s, t, u.owner, tx, ty, radius, def.damage * colony.mods.unitDamage * colony.mods.siege, events);
-  events.push({ type: 'blast', x: tx, y: ty, radius, style: 'cannon' });
+  const damage = def.damage * colony.mods.unitDamage * colony.mods.siege;
+  if (def.kamikaze) {
+    // A drone hits only the one building it dived at.
+    damageCell(s, t, u.target, damage, events);
+    events.push({ type: 'blast', x: tx, y: ty, radius: 0.5, style: 'cannon' });
+  } else {
+    blastSquares(s, t, u.owner, tx, ty, radius, damage, events);
+    events.push({ type: 'blast', x: tx, y: ty, radius, style: 'cannon' });
+  }
   u.cooldown = cooldownTicks;
   u.target = -1;
   // A drone goes up with its target.
@@ -1332,9 +1339,21 @@ function stepGunship(
     wrapPoint(s, u);
     if (Math.abs(dx) > 0.01) u.facing = dx > 0 ? 1 : -1;
   };
+  const dragon = u.type === UnitType.Dragon;
+  /** Dragon: a gout of fire that scorches units and buildings where it lands and leaves it burning. */
+  const breathe = (tx: number, ty: number) => {
+    const damage = def.damage * colony.mods.unitDamage;
+    fireShell(
+      s,
+      { owner: u.owner, x0: u.x, y0: u.y - 0.9, x: tx, y: ty, radius: def.splash ?? 1.5, units: damage, squares: damage * colony.mods.siege, shot: 'napalm', blast: 'fire', fire: { seconds: 4, dps: 6 } },
+      events,
+    );
+    u.cooldown = cooldownTicks;
+  };
   if (target) {
     if (best <= range) {
-      if (u.cooldown === 0) {
+      if (u.cooldown === 0 && dragon) breathe(target.x, target.y);
+      else if (u.cooldown === 0) {
         target.hp -= def.damage * colony.mods.unitDamage * (unitTuning(t, target.type).armor ?? 1);
         events.push({ type: 'shot', x0: u.x, y0: u.y - 0.9, x1: target.x, y1: target.y, owner: u.owner, style: 'gun' });
         u.cooldown = cooldownTicks;
@@ -1350,7 +1369,11 @@ function stepGunship(
   }
   const victim = colony.order > 0 ? s.colonies[colony.order - 1] : null;
   if (victim && victim.alive) {
-    fly((victim.tower % w) + 1, ((victim.tower / w) | 0) + 1, 2);
+    const tx = (victim.tower % w) + 1;
+    const ty = ((victim.tower / w) | 0) + 1;
+    fly(tx, ty, 2);
+    // A dragon over the enemy city sets it ablaze, the Center Tower and all around it.
+    if (dragon && u.cooldown === 0 && dist(s, u.x, u.y, tx, ty) <= range + 0.5) breathe(tx, ty);
     return;
   }
   const homeX = u.home >= 0 ? (u.home % w) + 0.5 : (colony.tower % w) + 1;

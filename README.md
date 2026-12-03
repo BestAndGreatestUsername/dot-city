@@ -75,13 +75,13 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 
   The menu tells you which you got. Every map is checked so all colonies can reach each other on foot.
 - **Landmarks worth expanding towards:** **Ancient Ruins** give a free discovery, and **Treasure** gives 150 gold, to whichever city grows onto them first. Each colony has ruins at the same distance from its tower, and the richest finds lie in the contested ground between colonies.
-- **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains, and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
+- **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains (you see them bound from crag to crag), and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
 - You share the map with **5 rivals** by default (1 to 7 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six and 128x128 for eight, and colonies start spread as far apart as the map allows.
 - Houses spread outward from your 2x2 Center Tower on their own. Each house earns gold; the tower adds a small base income.
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
 - A new building appears at once but starts at 30% health and does nothing for 5 seconds.
-- You start with seven buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower** and **Trading Post**. Research unlocks the rest (81 to discover, only a handful per game).
+- You start with six buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp** and **Trading Post**. Research unlocks the rest (85 to discover, only a handful per game).
 
 ### The hotbar
 
@@ -106,7 +106,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | --- | --- | --- |
 | Wall | start | Cheap and very tough (750 health): it holds an army up for a long time. Your own units walk over it. |
 | Crossbow Tower | start | Shoots the nearest enemy in range. |
-| Watchtower | start | 35 gold. Range 6.5, light shots. **Spotter:** assassins within its reach are seen by every one of your towers. |
+| Beacon Tower | research (Medieval) | 45 gold. Range 7. Fires a burning flare at the nearest enemy not yet lit: for 5 seconds every tower of yours hits it 35% harder (only yours), and a lit assassin can be seen. Weak alone; makes the towers around it deadly. A small pixel flame marks a lit enemy. |
 | Volley Tower | research (Medieval) | Range 5.5. Looses three arrows at once, each at a different enemy: thins out a charging crowd. |
 | Ballista | research | Longest range; a huge bolt at the toughest enemy in sight. |
 | Flame Tower | research | Short range; scorches every enemy near it at once. |
@@ -119,9 +119,10 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Cannon Tower | research | Long-range shells that blast whole groups. |
 | Obelisk | research | A beam that locks on and burns hotter the longer it holds. |
 | Hex Tower | research (Medieval) | 320 gold. Shoots nothing: every enemy killed by a tower within 2.5 squares of it rises again, bewitched, at full health, and fights for you (aircraft excepted). |
-| Teleport Tower | research (Gunpowder) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds, always onto ground they can walk back from (never an island or behind rock). |
+| Teleport Tower | research (Modern) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds, always onto ground they can walk back from (never an island or behind rock). |
 | Marksman Tower | research (Gunpowder) | Range 8, armour-piercing; picks off the back line first (monks, bearers, sappers, mages, catapults, artillery). |
 | Radar | research (Industrial) | Every tower within 3 squares reaches 2 squares further. |
+| Ion Cannon | **premium** research (Modern) | 1500 gold. Range 13. Every 14 seconds a beam from orbit drops onto the toughest enemy in reach: 420 damage through any armour, and half that to everything within 1.8 squares. A blinking target square marks where it will land. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
 | Nuke Silo | **rare** research (Modern) | Every 150 seconds a nuclear warhead flattens everything within 4 squares of a random building of the colony you attack, armies included (the Center Tower only takes a share). 900 gold. |
 | Mortar Pit | research (Gunpowder) | Range 10 but nothing closer than 3: lobs a heavy shell (splash 2.2) onto the thickest crowd it can see. Weak against anything that gets close. |
@@ -141,9 +142,10 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 - **Wildfire:** napalm burns twice as hot within reach of a Flame Tower.
 - **Tesla Arc:** two Tesla Coils within 7 squares arc together, frying and stunning everyone on the line between them.
 - **Power Grid:** Tesla Coils, Laser Turrets, SAM Sites, EMP Towers and Shield Generators within 3 squares of a Power Plant work 30% faster (lasers burn hotter), and Data Centers compute 50% more.
-- **Spotters:** a Watchtower or Radar lets every tower see assassins near it.
+- **Spotters:** a Beacon Tower or Radar lets every tower see assassins near it.
+- **Beacon:** enemies lit by a Beacon's flare take 35% more from every tower of yours: pair it with heavy hitters.
 
-**Counters.** Swarms → Flame, Tesla, Mortar, Machine Gun. Armour (tanks, giants) → Tesla, Laser, Railgun, Marksman, Ballista, rocket troopers. Aircraft and drones → AA, SAM, Laser. Machines → EMP. Assassins → Watchtower, Radar. Bombs, missiles and artillery → Shield Generator.
+**Counters.** Swarms → Flame, Tesla, Mortar, Machine Gun. Armour (tanks, giants) → Tesla, Laser, Railgun, Marksman, Ballista, rocket troopers. Aircraft and drones → AA, SAM, Laser. Machines → EMP. Assassins → Beacon Tower, Radar. Bombs, missiles and artillery → Shield Generator.
 
 ### Economy and science
 
@@ -151,26 +153,27 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | --- | --- | --- |
 | Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.014 gold/s, +0.01 for every farm touching it: alone it earns two thirds of a house, in a full block nearly three houses. |
 | Research building | start | 0.2 science/s. |
-| Trading Post | start | 45 gold. 0.12 gold/s anywhere, +0.06 for every other Trading Post within 4 squares: build a trade network. |
-| Mine | research | 0.25 gold/s, +0.18 for every mountain around it. |
-| Fishery | research | 0.25 gold/s, +0.12 for every water square around it. |
+| Trading Post | start | 55 gold. A flat 0.08 gold/s (4.8 a minute) wherever it stands, no bonus from neighbours. Easy to place, so it earns little. |
+| Mine | research | Almost nothing on open ground (0.04 gold/s), +0.2 for every mountain around it: build it in the hills. |
+| Fishery | research | Almost nothing on dry land (0.04 gold/s), +0.14 for every water square around it: build it on the shore. |
 | Library | research | 0.3 science/s, +0.15 for every science building touching it. |
 | Market | research | +0.045 gold/s for every house of yours within 2 squares. |
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |
+| Great Library | **premium** research (Gunpowder) | 900 gold. A wonder of learning: 1.4 science/s anywhere. |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
 | Granary | research (Medieval) | +0.06 gold/s for every farm of yours within 2 squares. |
 | Alchemist | research (Medieval) | Burns 0.4 gold/s into 0.6 science/s (stops when your treasury is empty). |
 | Spy Den | research (Gunpowder) | +0.1 science/s for every rival still standing. |
 | University | research (Industrial) | +0.016 science/s for every house of yours within 3 squares. |
-| Oil Derrick | research (Industrial) | 210 gold. 0.9 gold/s anywhere, but only 45 health: every raider wants it. |
-| Stock Exchange | research (Modern) | +0.3 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
+| Oil Derrick | research (Industrial) | 210 gold. 0.6 gold/s anywhere, but only 45 health: every raider wants it. |
+| Stock Exchange | research (Industrial) | +0.3 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
 | Shopping Mall | research (Modern) | +0.03 gold/s for every house of yours within 4 squares: put it in the heart of the city. |
-| Causeway Works | research (Gunpowder) | 0.3 gold/s in tolls, and every 10 seconds fills in a square of water within 3 (from the shore out) and sells the new land for 20 gold: new ground to grow on and new ways across rivers. |
-| Terraformer | research (Industrial) | 0.35 gold/s, and every 10 seconds levels a mountain square within 3 into open land and sells the stone for 25 gold. |
+| Causeway Works | research (Gunpowder) | 0.12 gold/s in tolls, and every 10 seconds fills in a square of water within 3 (from the shore out) and sells the new land for 20 gold: new ground to grow on and new ways across rivers. |
+| Terraformer | research (Industrial) | 0.15 gold/s, and every 10 seconds levels a mountain square within 3 into open land and sells the stone for 25 gold. |
 | Data Center | research (Modern) | 1.3 science/s, half as much again on a Power Plant's grid. |
-| Harbor | research (Gunpowder) | 0.2 gold/s, +0.05 for every square of water within 3: a coastal city's fortune. |
+| Harbor | research (Gunpowder) | 0.05 gold/s, +0.06 for every square of water within 3: a coastal city's fortune. |
 | Archive | research (Gunpowder) | 0.3 science/s, +0.08 for every discovery you have already made. |
 
 A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 minutes a typical colony earns about 40% of its gold from houses, 25% from farms and a third from money buildings. Under your gold, the status panel splits your income into **HOUSES** and **ECONOMY** (farms plus every money building). Every 8 seconds each block of farms shows the gold it harvested over its middle, and hovering a farm says exactly what it earns and how much its neighbours add. When you are placing a money or science building, the tip bar shows what it would earn on the square under the cursor, and every money and science building pops its earnings over its roof every few seconds.
@@ -214,9 +217,10 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Golem Forge | Golem | The rock | 480 health, takes half of every blow, and mends 4 health a second even in battle. | One at a time; very slow. |
 | Elephant Pen | War Elephant | The trampler | Armoured, and tramples every enemy it walks through. | Big and slowish; pricey. |
 | Armory | Juggernaut | The unstoppable | Plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it. | Slow; hits modestly. |
-| Titan Vault | Titan | The colossus | Modern, 650 gold: 1500 health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to 6 squares of mountain rise; a square only turns to rock if that cuts nobody off, so no path is ever closed. | One at a time; very slow; very dear. |
+| Dragon Roost | Dragon | The scourge (premium) | Medieval, 1000 gold: 1100 health; flies over walls, water and mountains and breathes fire that scorches every enemy unit and building where it lands, leaving the ground burning. Over an enemy city it sets the Center Tower ablaze. | One at a time; very dear; AA, SAM and Center Towers can shoot it down. |
+| Titan Vault | Titan | The colossus (premium) | Modern, 1200 gold: 1500 health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to 6 squares of mountain rise; a square only turns to rock if that cuts nobody off, so no path is ever closed. | One at a time; very slow; very dear. |
 | Mech Bay | Mech | The war machine | Heavily armoured walker that burns everything round its target. | Very dear; EMP stuns it for long. |
-| Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: flies into the nearest enemy tower (two to a tower) and blows up with it. | Dies doing it; AA, SAM and lasers shoot it down. |
+| Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: dives into the nearest enemy tower (two to a tower) and blows itself up on it, 30 damage to that one building and nothing around it. | Dies doing it; AA, SAM and lasers shoot it down. |
 
 - You give one order to the whole colony: **Hold** or **Attack** one rival. On **Hold** your units defend: they gather at their buildings, spot enemies from 8 squares, and go out after any enemy on your land or within 4 squares of it, up to 32 squares from where they stand.
 - Anything left alone for 15 seconds repairs itself: walls, towers and buildings 2% of their health a second, the Center Tower 1%. A siege that pulls back loses ground slowly, not all at once.
@@ -229,6 +233,12 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 - Squares cut off from your tower go dormant: no growth, income or units until they are joined up again.
 - A colony under 40 squares grows up to 25% faster, to help it recover.
 - Destroy a rival's Center Tower and the whole colony falls. Whoever was attacking it **plunders half its gold**, shared between them.
+
+### Premium
+
+A few things are **premium**: hugely expensive, one-of-a-kind game changers you have to save up for: the **Dragon Roost** (1000 gold), the **Great Library** (900), the **Titan Vault** (1200), the **Ion Cannon** (1500) and the **Nuke Silo**. They turn up in research less often than ordinary buildings, and rivals rarely afford them.
+
+The Titan is drawn twice the size of a soldier, black rock with horns, burning eyes and a molten core; the Dragon is a winged beast in its colony's colour, breathing fire.
 
 ### Disasters
 
@@ -258,6 +268,7 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Projectiles** each have their own look: crossbow bolts streak, arrows arc with a wooden shaft and white fletching, ballista bolts leave a wake, cannonballs and boulders tumble on an arc with a smoke trail, mortar shells climb high, napalm canisters trail fire, rockets and SAM missiles streak flat with a flame, mage fireballs glow violet, hexes spiral green, a marksman's shot is a hair-thin tracer, a railgun slug is a blinding cyan beam with rings rippling along it, Tesla arcs crackle blue, lasers are a steady red line, gunships spit yellow tracers.
 - **Shells hit when they land.** Cannon and mortar shells, boulders, artillery, tank shells, rockets, SAM missiles, napalm and fireballs do their damage at the moment the explosion shows, at any game speed.
 - **Burning ground** flickers where napalm landed; **stunned** units have stars circling over their heads.
+- **Range outlines:** placing or hovering any building that reaches an area (Market, Granary, Harbor, Causeway Works, Terraformer, Power Plant and more) outlines exactly the squares it reaches.
 - **Scorch marks:** explosions, napalm, nukes and volcanic rocks leave soot on the ground, with embers glowing at first, fading over ten seconds.
 - **Pop-ups** (the menu, discoveries, the end screen) dim everything behind them and drop in with a little bounce; their headings carry a small gold marker.
 - **Damage numbers** are centred on whoever was hit and stack upwards in a big fight instead of piling on top of each other.
@@ -270,9 +281,9 @@ Everything you hear is synthesised in the browser (no audio files):
 
 ### The ages
 
-Each colony moves through the ages on its own, by how many discoveries it has made: **Medieval** (the start, with its magic: Frost and Lightning Towers, the Obelisk, the Shrine, monks and giants), **Gunpowder** at 3 discoveries, **Industrial** at 6 and **Modern** at 9. Entering an age brings a **breakthrough**: a free discovery chosen only from that age's buildings (it counts towards the next age, so in practice that is 3, 5 and 7 discoveries of your own). Medieval usually lasts about 10 minutes. Research offers only what your age (or an earlier one) knows. The colony list shows each colony's age.
+Each colony moves through the ages on its own, by how many discoveries it has made: **Medieval** (the start, with its magic: Frost and Lightning Towers, the Obelisk, the Shrine, monks and giants), **Gunpowder** at 3 discoveries, **Industrial** at 5 and **Modern** at 7. Entering an age gives nothing for free: the next discovery you earn offers that age's buildings. Medieval usually lasts about 10 minutes. Research offers only what your age (or an earlier one) knows. The colony list shows each colony's age.
 
-Anti-air only matters once there is something in the sky. Nobody gets it for free: the moment anyone builds an **Airfield** or a **Helipad**, the **AA Battery** starts turning up in research for everyone, in any age, and often (six times as likely as an ordinary option). A message says so.
+Anti-air only matters once there is something in the sky. Nobody gets it for free: the moment anyone builds an **Airfield** or a **Helipad**, the **AA Battery** starts turning up in research for everyone from the Gunpowder age on, and often (eight times as likely as an ordinary option). A message says so.
 
 | Age | Building | Its one job |
 | --- | --- | --- |
@@ -284,7 +295,7 @@ Anti-air only matters once there is something in the sky. Nobody gets it for fre
 | Industrial | Artillery Works → Artillery | Range 9, beyond every tower; shells only towers. |
 | Modern | Tank Factory → Tanks | Armoured (take 35% damage); their shells hit units and buildings in an area. |
 | Modern | Airfield → Bombers | Fly over walls and water to bomb the most valuable building of the colony you attack. Only AA Batteries and Center Towers can hit them. |
-| Any (once someone flies) | AA Battery | The only tower that shoots aircraft; it shoots nothing else. |
+| Gunpowder+ (once someone flies) | AA Battery | The only tower that shoots aircraft; it shoots nothing else. |
 | Modern | Power Plant | Money buildings within 3 squares earn 50% more. |
 | Modern | Missile Silo | 450 gold. Every 45 seconds it fires a missile at a random building (never a house or the Center Tower) of the colony your army is attacking, anywhere on the map; on Hold, at the nearest rival. It lands 2.2 seconds later. |
 
@@ -294,7 +305,7 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 
 - Science fills a bar. The first discovery costs 40 science and each one after costs 50% more, so in a game you get a handful of discoveries, not all of them: **every colony specialises** in a few towers and units. (Watching six AI rivals: the first discovery comes around 5 minutes with one research building, and by 15 minutes each has 5 to 8, with an army of two to four unit types.)
 - A discovery pauses the game and offers **two choices**, each showing its price and what it earns (gold or science a minute). Or take neither: **+8% city growth**, for good, and the size at which your city starts to slow down moves 15% further out each time, so it keeps growing well for longer (it still counts towards the next age, like a discovery). The game resumes once you choose.
-- Almost every choice is a **new building** (81 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
+- Almost every choice is a **new building** (85 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
 - There are 44 modifiers. New: **Keystones** (all walls twice as tough), **Shadow Drills** (enemy towers see your units only from 1.5 squares closer in), **Ley Lines** (units heal 2 a second, 5% slower), **Frontier Spirit** (+25% growth, buildings 10% dearer), **Taxation** (houses +40% gold, growth −10%), **Veterans** (+15% health, +5% damage), **Long Barrels** (towers +1.5 range, reload 10% slower), **Demolition** (+40% against buildings, −10% damage), **Iron Rations** (+1 unit per army building, 5% slower), **Warehouses** (buildings 10% cheaper, growth −10%) and **Overclocking** (towers reload 30% faster, buildings 10% weaker). The rest, the classics: Forced March, Whetstones, Masonry, Trade Routes, Scribes, Architects, Chainmail, Drill Sergeants, Engineering, Clockwork, Roads, Battering Rams, Conscription, Artillery, Citadel and Golden Age. Plus: **Guild Charters** (buildings 15% cheaper), **Rich Soil** (houses earn 25% more), **Masons' Lodge** (repairs twice as fast), **Field Medicine** (units heal 1 health a second), **Boom Town** (city grows 15% faster), **Ballistics**, **Reinforced Concrete**, **Assembly Lines**, **Satellites** (towers +2 range), **Automation** (buildings 25% cheaper and built in half the time), and trade-offs that cut both ways: **Blood Oath** (+25% damage, −10% health), **Phalanx** (+30% health, −10% speed), **Rapid Fire** (reload 25% faster, −10% damage), **Standing Army** (+1 unit per building, raised 10% slower), **Enlightenment** (+30% science, −10% gold), **Mercantilism** (+25% gold, −10% science) and **Total War** (+20% damage, and +20% more to buildings).
 - **It is not a tree.** Any building of your age can turn up; what you take shapes your playstyle. (Tiers still exist in the tuning, `tier2Picks`/`tier3Picks`, but are switched off.)
 - Money and science buildings, and the gold and science modifiers, are rarer than the rest: about a third as likely as any other option.

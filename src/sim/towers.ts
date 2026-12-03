@@ -182,6 +182,8 @@ function stepShells(s: GameState, t: Tuning, blocks: Blocks | null, events: SimE
     if (sh.squares > 0) blastSquares(s, t, sh.owner, sh.x, sh.y, sh.radius, sh.squares, events);
     if (sh.units > 0 && blocks) {
       if (sh.tower) setHex(s, t, events, sh.hex);
+      firer.owner = sh.owner;
+      firer.tick = s.tick;
       forEachNearby(blocks, sh.x, sh.y, sh.radius + (sh.air ? 0.6 : 0), (u) => {
         if (u.owner === sh.owner || u.hp <= 0) return;
         const def = unitTuning(t, u.type);
@@ -224,8 +226,9 @@ function reshapeLand(s: GameState, kind: number, c: number, radius: number): num
     for (let dx = -r; dx <= r; dx++) {
       const n = cellAt(s, cx + dx, cy + dy);
       if (n < 0) continue;
+      // The square area its outline shows; nearest squares first.
       const d = Math.hypot(dx, dy);
-      if (d > radius || d >= bestD) continue;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > radius || d >= bestD) continue;
       const ground = s.terrain[n];
       let fits = false;
       if (kind === Kind.Terraformer) fits = ground === Terrain.Mountain;
@@ -288,6 +291,7 @@ function stepFires(s: GameState, t: Tuning, blocks: Blocks | null): void {
  */
 function spotted(s: GameState, t: Tuning, owner: number, u: Unit): boolean {
   const colony = s.colonies[owner - 1];
+  if (u.markedBy === owner && (u.markedUntil ?? 0) > s.tick) return true;
   if (!colony || (colony.counts[Kind.Watchtower] === 0 && colony.counts[Kind.Radar] === 0)) return false;
   const w = s.width;
   for (const c of s.military) {
@@ -382,6 +386,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const range = (towerRange(t, colony, kind) + radarBonus(s, t, owner, x, y)) * fogFactor(s, t, x, y);
     // Inside a Hex Tower's aura, whatever this tower kills rises again on its side.
     setHex(s, t, events, hexAura(s, t, owner, x, y) ? owner : 0);
+    firer.owner = owner;
+    firer.tick = s.tick;
 
     if (kind === Kind.Obelisk) {
       fireObelisk(s, t, c, owner, x, y, range, enemiesIn, toughest);
@@ -544,9 +550,31 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         reload = spec.cooldownSeconds ?? 1;
         break;
       }
-      case Kind.Watchtower:
+      case Kind.Watchtower: {
+        // Beacon: a flare at the nearest enemy not already lit, so a group gets marked one by
+        // one. A lit enemy takes extra damage from every tower of this colony for a while.
+        if (!spec) break;
+        let target: Unit | null = null;
+        let best = Infinity;
+        enemiesIn(x, y, owner, range, (u, d) => {
+          const lit = u.markedBy === owner && (u.markedUntil ?? 0) > s.tick + t.tickRate;
+          const score = d + (lit ? 1000 : 0);
+          if (score < best) {
+            best = score;
+            target = u;
+          }
+        });
+        if (!target) break;
+        const lit: Unit = target;
+        hurt(t, lit, (spec.damage ?? 0) * m.towerDamage);
+        lit.markedBy = owner;
+        lit.markedUntil = s.tick + Math.round((spec.markSeconds ?? 5) * t.tickRate);
+        events.push({ type: 'shot', x0: x, y0: y - 0.5, x1: lit.x, y1: lit.y, owner, style: 'flare' });
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
       case Kind.Bunker: {
-        // Light, steady fire: a lookout's crossbow, a bunker's machine gun.
+        // Light, steady fire: a bunker's machine gun.
         const target = nearest(x, y, owner, range);
         if (!target || !spec) break;
         hurt(t, target, (spec.damage ?? 0) * m.towerDamage);
@@ -575,6 +603,20 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         fireShell(
           s,
           { owner, x0: x, y0: y, x: shell.x, y: shell.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, tower: true, hex: hex.owner, shot: 'mortar', blast: 'cannon', shatter: true },
+          events,
+        );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.IonCannon: {
+        // Premium: a beam from orbit on the toughest enemy in a huge reach, hurting all around it.
+        if (!spec) break;
+        const prey = toughest(x, y, owner, range);
+        if (!prey) break;
+        const splash = spec.splash ?? 1;
+        fireShell(
+          s,
+          { owner, x0: prey.x, y0: prey.y - 14, x: prey.x, y: prey.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, target: prey.id, falloff: 0.5, pierce: true, tower: true, hex: hex.owner, shot: 'ion', blast: 'emp' },
           events,
         );
         reload = spec.cooldownSeconds ?? 1;
@@ -849,6 +891,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const target = nearest(x, y, colony.id, (def.range + colony.mods.towerRange) * fogFactor(s, t, x, y), 'both');
     if (!target) continue;
     setHex(s, t, events, hexAura(s, t, colony.id, x, y) ? colony.id : 0);
+    firer.owner = colony.id;
+    firer.tick = s.tick;
     hurt(t, target, def.damage * colony.mods.towerDamage);
     setHex(s, t, events, 0);
     events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner: colony.id, style: 'bolt' });
@@ -896,11 +940,20 @@ function hypnotize(u: Unit): void {
   hex.events?.push({ type: 'charm', owner: hex.owner, from, x: u.x, y: u.y });
 }
 
+/** The colony whose tower is firing right now, and the tick: Beacon marks count only for their own colony. */
+const firer = { owner: 0, tick: 0 };
+
+/** Beacon Tower: a unit lit by this colony's flare takes extra damage from its towers. */
+export function markFactor(t: Tuning, u: Unit, owner: number, tick: number): number {
+  if (owner === 0 || u.markedBy !== owner || (u.markedUntil ?? 0) <= tick) return 1;
+  return 1 + (unlockTuning(t, Kind.Watchtower)?.markBonus ?? 0);
+}
+
 /** Tower damage to a unit. Shields take only part of it; so do armoured units, unless the shot pierces armour. */
 function hurt(t: Tuning, u: Unit, damage: number, pierce = false): void {
   const def = unitTuning(t, u.type);
   const was = u.hp;
-  u.hp -= damage * (def.towerArmor ?? 1) * (pierce ? 1 : (def.armor ?? 1));
+  u.hp -= damage * (def.towerArmor ?? 1) * (pierce ? 1 : (def.armor ?? 1)) * markFactor(t, u, firer.owner, firer.tick);
   if (hex.owner > 0 && was > 0 && u.hp <= 0 && u.owner !== hex.owner && !def.flies) hypnotize(u);
 }
 

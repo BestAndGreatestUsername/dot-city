@@ -93,6 +93,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.SpyDen, name: 'SPIES', label: 'Spy Den' },
       { kind: Kind.DataCenter, name: 'DATA', label: 'Data Center' },
       { kind: Kind.Archive, name: 'ARCHIVE', label: 'Archive' },
+      { kind: Kind.GreatLibrary, name: 'GREAT LIB', label: 'Great Library' },
     ],
   },
   {
@@ -104,7 +105,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Bastion, name: 'BASTION', label: 'Bastion' },
       { kind: Kind.Thorns, name: 'THORNS', label: 'Thorn Wall' },
       { kind: Kind.Crossbow, name: 'CROSSBOW', label: 'Crossbow Tower' },
-      { kind: Kind.Watchtower, name: 'LOOKOUT', label: 'Watchtower' },
+      { kind: Kind.Watchtower, name: 'BEACON', label: 'Beacon Tower' },
       { kind: Kind.Volley, name: 'VOLLEY', label: 'Volley Tower' },
       { kind: Kind.Ballista, name: 'BALLISTA', label: 'Ballista' },
       { kind: Kind.Flame, name: 'FLAME', label: 'Flame Tower' },
@@ -133,6 +134,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Decoy, name: 'DECOY', label: 'Decoy' },
       { kind: Kind.DreadTotem, name: 'TOTEM', label: 'Dread Totem' },
       { kind: Kind.NukeSilo, name: 'NUKE', label: 'Nuke Silo' },
+      { kind: Kind.IonCannon, name: 'ION', label: 'Ion Cannon' },
     ],
   },
   {
@@ -170,6 +172,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Armory, name: 'JUGGERNAUT', label: 'Armory' },
       { kind: Kind.MechBay, name: 'MECHS', label: 'Mech Bay' },
       { kind: Kind.TitanVault, name: 'TITAN', label: 'Titan Vault' },
+      { kind: Kind.DragonRoost, name: 'DRAGON', label: 'Dragon Roost' },
     ],
   },
 ];
@@ -183,9 +186,9 @@ const cap = (kind: number) => unitTuning(tuning, PRODUCES[kind]).cap;
 const KIND_NOTES: Record<number, string> = {
   [Kind.Wall]: `A tough barrier (${tuning.health.wall} health): enemies must break it to get through. Your own units walk straight over it.`,
   [Kind.Bastion]: `A wall with ${U.bastion.health} health, about twice an ordinary wall.`,
-  [Kind.Farm]: 'Free, but very fragile. Alone it earns less than a house; every farm of yours touching it adds more, so grow them in big blocks.',
-  [Kind.Mine]: 'Earns gold, and much more for every mountain around it.',
-  [Kind.Fishery]: 'Earns gold, and more for every square of water around it.',
+  [Kind.Farm]: `Free, but fragile (${tuning.health.farm} health). On its own it earns ${(tuning.economy.farmGoldPerSecond * 60).toFixed(1)} gold a minute (a house earns ${(tuning.economy.houseGoldPerSecond * 60).toFixed(1)}); each farm of yours touching its sides adds ${(tuning.economy.farmNeighbourBonus * 60).toFixed(1)} more, so a farm in the middle of a block earns ${((tuning.economy.farmGoldPerSecond + 4 * tuning.economy.farmNeighbourBonus) * 60).toFixed(1)}. Grow them in big blocks.`,
+  [Kind.Mine]: 'Earns almost nothing on open ground, but a lot for every mountain around it: build it in the hills.',
+  [Kind.Fishery]: 'Earns almost nothing on dry land, but a good deal for every square of water around it: build it on the shore.',
   [Kind.Market]: `Earns gold for every house of yours within ${U.market.radius} squares.`,
   [Kind.Bank]: `Pays ${(U.bank.rate! * 100).toFixed(1)}% interest a second on your saved gold, up to ${U.bank.cap} a second.`,
   [Kind.Research]: 'Produces science.',
@@ -238,8 +241,8 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Helipad]: `Keeps ${cap(Kind.Helipad)} gunships alive. They fly over everything and rake enemy units with fire; they never touch buildings. Only anti-air and Center Towers can hit them.`,
   [Kind.BannerHall]: `Keeps ${cap(Kind.BannerHall)} standard bearers alive. They never fight, but every unit near a banner hits ${Math.round((unitTuning(tuning, UnitType.Bearer).auraDamage ?? 0) * 100)}% harder and moves ${Math.round((unitTuning(tuning, UnitType.Bearer).auraSpeed ?? 0) * 100)}% faster.`,
   [Kind.GiantLair]: 'Keeps one giant alive. The juggernaut: its stomp hits every enemy around it and crushes the buildings too.',
-  [Kind.Watchtower]: `Cheap and quick. Range ${U.watchtower.range}, light shots. SPOTTER: assassins within its reach are seen by all your towers.`,
-  [Kind.TradingPost]: `Earns ${U.tradingpost.gold} gold a second anywhere, +${U.tradingpost.per} for every other Trading Post of yours within ${U.tradingpost.radius} squares: a trade network.`,
+  [Kind.Watchtower]: `Range ${U.watchtower.range}. Fires a burning flare at the nearest enemy not yet lit: for ${U.watchtower.markSeconds} seconds every tower of yours hits it ${Math.round((U.watchtower.markBonus ?? 0) * 100)}% harder, and a lit assassin can be seen. Weak on its own; makes the towers around it deadly.`,
+  [Kind.TradingPost]: `A small, steady ${((U.tradingpost.gold ?? 0) * 60).toFixed(1)} gold a minute wherever it stands. Easy to place, so it earns little: terrain buildings pay far more in the right spot.`,
   [Kind.Mortar]: `Range ${U.mortar.range}, but nothing closer than ${U.mortar.minRange}. Lobs heavy shells onto the thickest crowd it can see. SHATTER: frozen enemies take +50%.`,
   [Kind.Tesla]: `Zaps every enemy within ${U.tesla.range} squares through any armour, stunning them. TESLA ARC: coils within ${U.tesla.arcRange} squares of each other fry everything between them.`,
   [Kind.Napalm]: `Range ${U.napalm.range}. Sets the ground ablaze for ${U.napalm.burnSeconds} seconds where attackers walk. WILDFIRE: twice as hot near a Flame Tower.`,
@@ -248,7 +251,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.EMP]: `Every ${U.emp.cooldownSeconds} seconds a pulse stuns every attacker within ${U.emp.range} squares for ${U.emp.stunSeconds} seconds, aircraft too. Machines (tanks, aircraft, drones, rams, artillery) stay down ${U.emp.mechStunSeconds} seconds.`,
   [Kind.Laser]: `Range ${U.laser.range}. A beam that never misses: ${U.laser.damage} damage a second through any armour, at aircraft too.`,
   [Kind.ShieldGen]: `Shoots nothing. Everything of yours within ${U.shieldgen.radius} squares takes ${Math.round((1 - (U.shieldgen.shield ?? 1)) * 100)}% less damage, the Center Tower included.`,
-  [Kind.DroneBay]: `Keeps ${cap(Kind.DroneBay)} drones alive. Cheap and fast, they fly into the enemy's towers and blow up with them, two to a tower.`,
+  [Kind.DroneBay]: `Keeps ${cap(Kind.DroneBay)} drones alive. Cheap and fast, each flies into one enemy tower and blows itself up on it: ${unitTuning(tuning, UnitType.Drone).damage} damage to that one building, nothing around it.`,
   [Kind.RocketRange]: `Keeps ${cap(Kind.RocketRange)} rocket troopers alive. Rockets from ${unitTuning(tuning, UnitType.Rocketeer).range} squares wreck tanks, giants and buildings. Swarms overrun them.`,
   [Kind.OilDerrick]: `Pumps ${U.oil.gold} gold a second anywhere, but has only ${U.oil.health} health: guard it well.`,
   [Kind.Mall]: `Earns gold for every house of yours within ${U.mall.radius} squares: put it in the heart of the city.`,
@@ -257,7 +260,10 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.ElephantPen]: `Keeps ${cap(Kind.ElephantPen)} war elephants alive: armoured, and they trample every enemy they walk through.`,
   [Kind.Armory]: `Keeps ${cap(Kind.Armory)} juggernauts alive: plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it.`,
   [Kind.MechBay]: `Keeps ${cap(Kind.MechBay)} mechs alive: walking war machines, heavily armoured, that burn everything round their target.`,
-  [Kind.TitanVault]: `Keeps one titan alive: ${unitTuning(tuning, UnitType.Titan).hp} health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to ${unitTuning(tuning, UnitType.Titan).mountains} squares of mountain rise (never closing off any path).`,
+  [Kind.DragonRoost]: `PREMIUM. Keeps one dragon alive: ${unitTuning(tuning, UnitType.Dragon).hp} health, flies over walls, water and mountains, and breathes fire that scorches every enemy and building where it lands, leaving the ground burning.`,
+  [Kind.IonCannon]: `PREMIUM. Range ${U.ion.range}. Every ${U.ion.cooldownSeconds} seconds a beam from orbit strikes the toughest enemy in reach for ${U.ion.damage}, and everything within ${U.ion.splash} squares of it.`,
+  [Kind.GreatLibrary]: `PREMIUM. A wonder of learning: makes ${U.greatlibrary.science} science a second, wherever it stands.`,
+  [Kind.TitanVault]: `PREMIUM. Keeps one titan alive: ${unitTuning(tuning, UnitType.Titan).hp} health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to ${unitTuning(tuning, UnitType.Titan).mountains} squares of mountain rise (never closing off any path).`,
   [Kind.Decoy]: `A tough dummy fort (${U.decoy.health} health). Enemy troops attacking you go for any decoy within ${U.decoy.lure} squares of them first, away from your real buildings.`,
   [Kind.DreadTotem]: `Every ${U.totem.cooldownSeconds} seconds every attacker within ${U.totem.range} squares turns and runs for ${U.totem.fearSeconds} seconds.`,
   [Kind.Causeway]: `Earns ${U.causeway.gold} gold a second in tolls, and every ${U.causeway.cooldownSeconds} seconds fills in a square of water within ${U.causeway.radius} (from the shore out) and sells the land for ${U.causeway.yield} gold: new ground to grow on and new ways across.`,
@@ -301,7 +307,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Gunship]: 'Flies, and hunts units from the air.',
   [UnitType.Zombie]: 'Bites the living and chews through anything.',
   [UnitType.Brute]: 'A hulking zombie: slow, tough, and smashes buildings.',
-  [UnitType.Drone]: 'Flies into an enemy tower and blows up with it.',
+  [UnitType.Drone]: 'Dives into one enemy tower and damages just that building.',
   [UnitType.Rocketeer]: 'Rockets that wreck tanks, giants and buildings; weak against swarms.',
   [UnitType.Flamer]: 'Burns whole crowds at close range.',
   [UnitType.Sniper]: 'Picks off healers, banners and siege crews from far away.',
@@ -311,6 +317,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Juggernaut]: 'Plate armour; draws tower fire; nothing slows or stuns it.',
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
   [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
+  [UnitType.Dragon]: 'Flies over everything and breathes fire on crowds and buildings.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -362,6 +369,7 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Juggernaut]: ['juggernaut', 'juggernauts'],
   [UnitType.Mech]: ['mech', 'mechs'],
   [UnitType.Titan]: ['titan', 'titans'],
+  [UnitType.Dragon]: ['dragon', 'dragons'],
 };
 void UNIT_KEY;
 
@@ -431,6 +439,8 @@ function playEvents(): void {
           tesla: 'zap',
           laser: 'rail',
           flame: 'fire',
+          flare: 'whoosh',
+          ion: 'rail',
         };
         // (A coil zaps many at once: one sound is enough.)
         if (e.style === 'tesla' && events.indexOf(e) !== events.findIndex((o) => o.type === 'shot' && o.style === 'tesla' && o.x0 === e.x0 && o.y0 === e.y0)) break;
@@ -816,9 +826,8 @@ function noteEvents(): void {
     if (e.type === 'age') {
       const ageName = tuning.ages[e.age - 1].name.toUpperCase();
       if (e.owner === PLAYER) {
-        showToast(`YOU ENTER THE ${ageName} AGE! A BREAKTHROUGH AWAITS`);
-        // The breakthrough is a free discovery: open it at once, like any other.
-        announcedDraws = Math.min(announcedDraws, me().drawsEarned - 1);
+        // Nothing comes free with a new age: the next discovery offers its buildings.
+        showToast(`YOU ENTER THE ${ageName} AGE! YOUR NEXT DISCOVERY OFFERS ITS NEW BUILDINGS`);
       } else {
         showToast(`${colonyName(e.owner).toUpperCase()} ENTERS THE ${ageName} AGE`);
       }
@@ -1219,6 +1228,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Observatory:
       return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${sc(spec?.per ?? 0)}/MIN PER MOUNTAIN AROUND`];
     case Kind.Academy:
+    case Kind.GreatLibrary:
       return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`];
     case Kind.PrintingPress:
       return [`DISCOVERIES ${Math.round((spec?.discount ?? 0) * 100)}% CHEAPER EACH`];
@@ -1239,7 +1249,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Radar:
       return [`TOWERS +${spec?.boost} RANGE WITHIN ${spec?.radius}`];
     case Kind.TradingPost:
-      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER TRADING POST WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.OilDerrick:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.Mall:
@@ -1298,7 +1308,7 @@ function statsFor(kind: number): string[] {
   if (kind === Kind.SAM && spec) out.push(`x${spec.vsAir} VS AIRCRAFT`);
   if (kind === Kind.EMP && spec) out.push(`STUN ${spec.stunSeconds}S (MACHINES ${spec.mechStunSeconds}S)`);
   if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, `REACH ${spec.radius}`);
-  if (kind === Kind.Watchtower) out.push('SPOTS ASSASSINS');
+  if (kind === Kind.Watchtower && spec) out.push(`LIT FOES TAKE +${Math.round((spec.markBonus ?? 0) * 100)}%`);
   if (kind === Kind.Volley && spec) out.push(`${spec.jumps} TARGETS AT ONCE`);
   return out;
 }

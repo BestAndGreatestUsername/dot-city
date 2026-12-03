@@ -191,7 +191,7 @@ describe('what a draw offers', () => {
     expect(seen.has('aa')).toBe(true);
   });
 
-  it('enough discoveries open the next age, with a breakthrough from that age; each colony at its own pace', () => {
+  it('enough discoveries open the next age (nothing free); the next discovery offers that age; each colony at its own pace', () => {
     const s = createGame({ seed: 8, model: 'local', colonies: 4, tuning, bots: [2, 3, 4] });
     const player = s.colonies[0];
     const events: SimEvent[] = [];
@@ -205,6 +205,11 @@ describe('what a draw offers', () => {
     expect(player.age).toBe(2);
     expect(s.colonies[1].age).toBe(1); // the others have not got there yet
     step(s, tuning, events);
+    // No free discovery with the new age.
+    expect(player.offer).toBeNull();
+    expect(player.pendingDraws).toBe(0);
+    player.pendingDraws = 1;
+    step(s, tuning, events);
     expect(player.offer).not.toBeNull();
     for (const id of player.offer!) expect(researchOption(id).age).toBe(2);
   });
@@ -212,6 +217,7 @@ describe('what a draw offers', () => {
   it('anti-air turns up in research only once someone has aircraft, and then often; nobody gets it for free', () => {
     const s = createGame({ seed: 8, model: 'local', colonies: 4, tuning, bots: [2, 3, 4] });
     const colony = s.colonies[0];
+    colony.age = 2; // flak needs gunpowder
     const offered = () => {
       let n = 0;
       for (let i = 0; i < 400; i++) if (rollOffer(s, calm, colony).includes('aa')) n++;

@@ -11,7 +11,7 @@ import { COLONY, PAL } from './palette';
 import { buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
 import { buildingYield, earningAt } from '../sim/economy';
 import { ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
-import { deltaX, deltaY, step as neighbour } from '../sim/topo';
+import { cellAt, deltaX, deltaY, step as neighbour } from '../sim/topo';
 
 export interface ViewOptions {
   hover: number;
@@ -110,6 +110,8 @@ const SHOT_MS: Record<ShotStyle, number> = {
   tesla: 160,
   laser: 120,
   flame: 240,
+  flare: 320,
+  ion: 600,
 };
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
@@ -131,8 +133,10 @@ const AREA_KINDS: number[] = [
   Kind.Market,
   Kind.Exchange,
   Kind.ShieldGen,
-  Kind.TradingPost,
   Kind.Mall,
+  Kind.Harbor,
+  Kind.Causeway,
+  Kind.Terraformer,
 ];
 
 export class Renderer {
@@ -1147,9 +1151,17 @@ export class Renderer {
       const flying = unitTuning(this.tuning, u.type).flies === true;
       // Assassins: barely visible, to their enemies most of all.
       const sneaky = u.type === UnitType.Assassin ? (u.owner === this.player ? 0.7 : 0.45) : 1;
-      const unitSize = sprite.width * z * (giant ? 1.5 : u.type === UnitType.Tank ? 1.2 : 1);
+      const unitSize = sprite.width * z * (u.type === UnitType.Titan ? 2 : u.type === UnitType.Dragon ? 1.8 : giant ? 1.5 : u.type === UnitType.Tank ? 1.2 : 1);
       // Aircraft fly high above their shadow.
-      const lift = flying ? Math.round(size * 0.9 + Math.sin(now / 240 + u.id) * z) : 0;
+      let lift = flying ? Math.round(size * 0.9 + Math.sin(now / 240 + u.id) * z) : 0;
+      // Crossing a mountain (with Roads, or a mountain-walker): it bounds from crag to crag,
+      // in whole art pixels, its shadow left on the rock below.
+      const under = flying ? -1 : cellAt(s, Math.floor(u.x), Math.floor(u.y));
+      const climbing = under >= 0 && s.terrain[under] === Terrain.Mountain;
+      if (climbing) {
+        const arc = Math.abs(Math.sin(now / 160 + u.id * 1.7));
+        lift = (2 + Math.round((arc * size * 0.6) / z)) * z;
+      }
       // Lunge: a quick lean toward whatever it just struck.
       let lx = 0;
       let ly = 0;
@@ -1165,7 +1177,7 @@ export class Renderer {
       const x = Math.round(cx - unitSize / 2);
       const y = Math.round(feet - unitSize);
       if (!onScreen(x, y)) continue;
-      const bob = walking && step ? z : 0;
+      const bob = walking && step && !climbing ? z : 0;
 
       // A standard bearer's banner reaches the friends around it: show how far.
       if (u.type === UnitType.Bearer) {
@@ -1196,7 +1208,7 @@ export class Renderer {
       }
       if (now < seen.flashUntil) {
         g.globalAlpha = 0.85;
-        g.drawImage(team.unitsFlash[u.type][facing], x, y - bob, unitSize, unitSize);
+        g.drawImage(team.unitsFlash[u.type][facing], x, y - bob - lift, unitSize, unitSize);
         g.globalAlpha = 1;
       }
       if ((u.slowUntil ?? 0) > s.tick) {
@@ -1512,6 +1524,44 @@ export class Renderer {
         g.globalAlpha = 1;
         g.fillStyle = '#ffffff';
         g.fillRect(Math.round(hx - z / 2), Math.round(hy - z / 2), z, z);
+        break;
+      }
+      case 'ion': {
+        // An orbital beam: a targeting square on the ground, then a column of light dropping onto it.
+        const [hx, hy] = along(p);
+        const blink = Math.floor(now / 80) % 2 === 0;
+        const r = Math.round(size * 0.45);
+        g.fillStyle = blink ? PAL.science : '#ffffff';
+        for (const [cx2, cy2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          g.fillRect(Math.round(ex + cx2 * r - (cx2 < 0 ? 0 : 2 * z)), Math.round(ey + cy2 * r * 0.6 - (cy2 < 0 ? 0 : z)), 2 * z, z);
+        }
+        const wide = Math.max(2, 2 * z);
+        g.fillStyle = PAL.ink;
+        g.fillRect(Math.round(sx - wide / 2 - half), Math.round(sy), wide + 2 * half, Math.round(hy - sy));
+        g.fillStyle = PAL.science;
+        g.fillRect(Math.round(sx - wide / 2), Math.round(sy), wide, Math.round(hy - sy));
+        g.fillStyle = '#ffffff';
+        g.fillRect(Math.round(sx - half / 2), Math.round(sy), Math.max(1, half), Math.round(hy - sy));
+        g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
+        break;
+      }
+      case 'flare': {
+        // A Beacon's flare: a burning ball on a high arc, dropping a trail of pixel sparks.
+        const lift = (q: number) => Math.sin(q * Math.PI) * size * 0.9;
+        for (let i = 3; i >= 1; i--) {
+          const q = Math.max(0, p - i * 0.08);
+          const [tx, ty] = along(q);
+          g.fillStyle = i === 1 ? PAL.fire : i === 2 ? PAL.bad : PAL.fireLight;
+          g.fillRect(Math.round(tx - half / 2), Math.round(ty - lift(q) - half / 2), half, half);
+        }
+        const [hx, hy0] = along(p);
+        const hy = hy0 - lift(p);
+        g.fillStyle = PAL.ink;
+        g.fillRect(Math.round(hx - z - half), Math.round(hy - z - half), 2 * (z + half), 2 * (z + half));
+        g.fillStyle = PAL.fire;
+        g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
+        g.fillStyle = PAL.fireLight;
+        g.fillRect(Math.round(hx - half), Math.round(hy - half), half, half);
         break;
       }
       case 'arrow': {
@@ -2334,6 +2384,19 @@ export class Renderer {
     const g = this.ctx;
     const z = this.zoom;
     for (const u of s.units) {
+      if ((u.markedUntil ?? 0) > s.tick && u.hp > 0) {
+        // Lit by a Beacon: a small pixel flame over its head, flickering.
+        const mx = Math.round(this.wx(u.x) * size - ox);
+        const my = Math.round(this.wy(u.y) * size - oy - size * 0.95);
+        const tall = Math.floor(now / 120) % 2;
+        g.fillStyle = PAL.ink;
+        g.fillRect(mx - 2 * z, my - (3 + tall) * z, 4 * z, (5 + tall) * z);
+        g.fillStyle = PAL.fire;
+        g.fillRect(mx - z, my - (2 + tall) * z, 2 * z, (3 + tall) * z);
+        g.fillStyle = PAL.fireLight;
+        g.fillRect(mx - z, my, z, z);
+        g.fillRect(mx, my - z, z, z);
+      }
       if ((u.stunUntil ?? 0) <= s.tick || u.hp <= 0) continue;
       const cx = this.wx(u.x) * size - ox;
       const cy = this.wy(u.y) * size - oy - size * 0.7;

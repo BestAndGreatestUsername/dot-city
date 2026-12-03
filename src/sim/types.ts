@@ -109,8 +109,12 @@ export const Kind = {
   Causeway: 91,
   Terraformer: 92,
   TitanVault: 93,
+  // Premium: hugely expensive, game-changing.
+  DragonRoost: 94,
+  IonCannon: 95,
+  GreatLibrary: 96,
 } as const;
-export const KIND_COUNT = 94;
+export const KIND_COUNT = 97;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -151,6 +155,7 @@ export const UnitType = {
   Juggernaut: 28,
   Mech: 29,
   Titan: 30,
+  Dragon: 31,
 } as const;
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -235,6 +240,9 @@ export interface UnlockTuning {
   shield?: number;
   /** Dread Totem: how long the enemies it frightens run away. */
   fearSeconds?: number;
+  /** Beacon Tower: how long a flare keeps an enemy lit, and the extra damage your towers then deal. */
+  markSeconds?: number;
+  markBonus?: number;
   /** Decoy: enemy units on the attack this close go for it first. */
   lure?: number;
   /** Causeway, Terraformer: gold paid for every square of land reshaped. */
@@ -613,6 +621,10 @@ export interface Unit {
   slowFactor?: number;
   /** Tesla Coil, EMP Tower: stunned (does nothing at all) until this tick. */
   stunUntil?: number;
+  /** Beacon Tower: lit up by a flare until this tick; every tower of the marker's colony hits it harder. */
+  markedUntil?: number;
+  /** The colony whose Beacon marked it. */
+  markedBy?: number;
   /** Dread Totem: running away from (fleeX, fleeY) until this tick. */
   fleeUntil?: number;
   fleeX?: number;
@@ -909,7 +921,9 @@ export type ShotStyle =
   | 'sam'
   | 'tesla'
   | 'laser'
-  | 'flame';
+  | 'flame'
+  | 'flare'
+  | 'ion';
 export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
 
 export type SimEvent =

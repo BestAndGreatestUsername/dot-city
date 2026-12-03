@@ -173,6 +173,7 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.Observatory:
       return { gold: 0, science: (spec.science ?? 0) + per * terrainAround(s, cell, Terrain.Mountain) };
     case Kind.Academy:
+    case Kind.GreatLibrary:
       return { gold: 0, science: spec.science ?? 0 };
     case Kind.Granary:
       return { gold: per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.Farm), science: 0 };
@@ -194,8 +195,6 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.University:
       return { gold: 0, science: per * housesAround(s, cell, owner, spec.radius ?? 1) };
     case Kind.TradingPost:
-      // A trade network: every other Trading Post of yours within reach adds to this one.
-      return { gold: (spec.gold ?? 0) + per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.TradingPost), science: 0 };
     case Kind.OilDerrick:
       return { gold: spec.gold ?? 0, science: 0 };
     case Kind.Mall:

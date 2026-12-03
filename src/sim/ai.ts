@@ -51,6 +51,7 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.Teleport]: 0.4,
   [Kind.Marksman]: 0.6,
   [Kind.Railgun]: 0.6,
+  [Kind.IonCannon]: 0.2,
   [Kind.Watchtower]: 0.7,
   [Kind.Mortar]: 0.6,
   [Kind.Tesla]: 0.6,
@@ -94,6 +95,7 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.Armory]: 0.5,
   [Kind.MechBay]: 0.5,
   [Kind.TitanVault]: 0.25,
+  [Kind.DragonRoost]: 0.25,
 };
 
 const ECONOMY_MIX: Record<number, number> = {
@@ -112,6 +114,7 @@ const SCIENCE_MIX: Record<number, number> = {
   [Kind.Library]: 1,
   [Kind.Observatory]: 0.6,
   [Kind.Academy]: 0.3,
+  [Kind.GreatLibrary]: 0.15,
   [Kind.PrintingPress]: 0.6,
   [Kind.Alchemist]: 0.4,
   [Kind.University]: 0.7,
@@ -430,6 +433,7 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Juggernaut]: 6,
   [UnitType.Mech]: 9,
   [UnitType.Titan]: 20,
+  [UnitType.Dragon]: 18,
 };
 
 interface View {
@@ -931,7 +935,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
 
   const defenceKinds = Object.keys(DEFENCE_MIX).map(Number);
   // Does any rival have aircraft (or the means to make them)?
-  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0 || o.counts[Kind.DroneBay] > 0));
+  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0 || o.counts[Kind.DroneBay] > 0 || o.counts[Kind.DragonRoost] > 0));
   const defences = sumCounts(colony, defenceKinds);
   const unlockedEconomy = ECONOMY.filter((k) => !isLocked(colony, k));
   const unlockedScience = SCIENCE.filter((k) => !isLocked(colony, k));

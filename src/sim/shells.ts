@@ -4,7 +4,7 @@
 import type { BlastStyle, GameState, Shell, ShotStyle, SimEvent } from './types';
 
 /** How many ticks each kind of shot is in the air. */
-export const FLIGHT_TICKS: Partial<Record<ShotStyle, number>> = { cannon: 4, rock: 5, magic: 3, mortar: 9, napalm: 7, rocket: 5, sam: 4 };
+export const FLIGHT_TICKS: Partial<Record<ShotStyle, number>> = { cannon: 4, rock: 5, magic: 3, mortar: 9, napalm: 7, rocket: 5, sam: 4, ion: 6 };
 
 export interface ShellSpec {
   owner: number;

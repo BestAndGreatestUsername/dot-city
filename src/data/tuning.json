@@ -363,11 +363,10 @@
     "drone": {
       "hp": 22,
       "speed": 3.6,
-      "damage": 55,
+      "damage": 30,
       "cooldownSeconds": 1,
       "cap": 3,
       "spawnSeconds": 12,
-      "splash": 1,
       "flies": true,
       "kamikaze": true,
       "mech": true
@@ -476,12 +475,25 @@
       "damage": 70,
       "cooldownSeconds": 2.4,
       "cap": 1,
-      "spawnSeconds": 60,
+      "spawnSeconds": 90,
       "armor": 0.5,
       "siege": 2,
       "splash": 1.6,
       "crush": true,
       "mountains": 6
+    },
+    "dragon": {
+      "hp": 1100,
+      "speed": 0.9,
+      "damage": 55,
+      "cooldownSeconds": 2.2,
+      "cap": 1,
+      "spawnSeconds": 80,
+      "range": 2.5,
+      "hunt": 9,
+      "splash": 1.5,
+      "flies": true,
+      "armor": 0.7
     }
   },
   "ai": {
@@ -597,14 +609,14 @@
     "mine": {
       "cost": 70,
       "health": 60,
-      "gold": 0.25,
-      "per": 0.18
+      "gold": 0.04,
+      "per": 0.2
     },
     "fishery": {
       "cost": 50,
       "health": 50,
-      "gold": 0.25,
-      "per": 0.12
+      "gold": 0.04,
+      "per": 0.14
     },
     "market": {
       "cost": 80,
@@ -831,18 +843,18 @@
       "jumpMax": 22
     },
     "watchtower": {
-      "cost": 35,
+      "cost": 45,
       "health": 70,
-      "range": 6.5,
-      "damage": 5,
-      "cooldownSeconds": 1.1
+      "range": 7,
+      "damage": 3,
+      "cooldownSeconds": 1.2,
+      "markSeconds": 5,
+      "markBonus": 0.35
     },
     "tradingpost": {
-      "cost": 45,
+      "cost": 55,
       "health": 50,
-      "gold": 0.12,
-      "per": 0.06,
-      "radius": 4
+      "gold": 0.08
     },
     "mortar": {
       "cost": 150,
@@ -919,7 +931,7 @@
     "oil": {
       "cost": 210,
       "health": 45,
-      "gold": 0.9
+      "gold": 0.6
     },
     "mall": {
       "cost": 230,
@@ -944,8 +956,8 @@
     "harbor": {
       "cost": 120,
       "health": 70,
-      "gold": 0.2,
-      "per": 0.05,
+      "gold": 0.05,
+      "per": 0.06,
       "radius": 3
     },
     "archive": {
@@ -999,7 +1011,7 @@
       "health": 80,
       "radius": 3,
       "cooldownSeconds": 10,
-      "gold": 0.3,
+      "gold": 0.12,
       "yield": 20
     },
     "terraformer": {
@@ -1007,12 +1019,29 @@
       "health": 100,
       "radius": 3,
       "cooldownSeconds": 10,
-      "gold": 0.35,
+      "gold": 0.15,
       "yield": 25
     },
     "titans": {
-      "cost": 650,
+      "cost": 1200,
       "health": 220
+    },
+    "dragons": {
+      "cost": 1000,
+      "health": 200
+    },
+    "ion": {
+      "cost": 1500,
+      "health": 260,
+      "range": 13,
+      "damage": 420,
+      "splash": 1.8,
+      "cooldownSeconds": 14
+    },
+    "greatlibrary": {
+      "cost": 900,
+      "health": 220,
+      "science": 1.4
     }
   },
   "ages": [
@@ -1026,11 +1055,11 @@
     },
     {
       "name": "Industrial",
-      "discoveries": 6
+      "discoveries": 5
     },
     {
       "name": "Modern",
-      "discoveries": 9
+      "discoveries": 7
     }
   ],
   "modes": {

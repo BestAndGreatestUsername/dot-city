@@ -140,7 +140,7 @@ const BRUTE_UNIT = ['..GGGG..', '..GpGp..', '..GGGG..', 'GRRRRRRG', 'GRRrRRRG', 
 const TELEPORT = ['.A.V.A..', '..AVA...', '.VAeAV..', '..AVA...', '.A.V.A..', '.SRRRSs.', '.SsVVsS.', 'DDDDDDDD'];
 const LAIR = ['..KKKK..', '.KKKKKK.', 'KKKRrKKK', 'KKppppKK', 'KppppppK', 'KppppppK', 'KkpppkKK', 'KKKKKKKK'];
 // The third wave: starters, modern weapons and the buildings that pay for them.
-const WATCHTOWER = ['..RRRR..', '.RRRRRr.', '..kWWk..', '..kpnk..', '...kk...', '..k..k..', '.k....k.', 'kkkkkkkk'];
+const WATCHTOWER = ['...oO...', '..OoOO..', '.pMMMMp.', '..pRRp..', '..k..k..', '..kRrk..', '.k.kk.k.', 'kkkkkkkk'];
 const TRADINGPOST = ['RWRWRWR.', 'rWrWrWr.', '.k....k.', '.kgg..k.', '.kkkkkk.', '.kYykkk.', '.kyYkkk.', '........'];
 const MORTAR = ['......M.', '.....MM.', '....MM..', '...MM...', '.SSMMSS.', 'SsRRRRsS', 'SsssssSs', 'DDDDDDDD'];
 const TESLA = ['.Z..Z...', '..AAA.Z.', '.AaaaA..', '..AAA...', '...MM...', '..MZZM..', '.SSRRSs.', 'DDDDDDDD'];
@@ -153,9 +153,9 @@ const SHIELDGEN = ['..AAAA..', '.A....A.', 'A..MM..A', 'A.MeeM.A', 'A.MRRM.A', '
 const DRONEBAY = ['M.M..M.M', '.M....M.', 'M.M..M.M', 'DDDDDDDD', 'DSSSSSSD', 'DSRRRRSD', 'DSSddSSD', 'DDDDDDDD'];
 const ROCKETS = ['.W......', '.WW.....', '.RW.....', '.R..HRr.', '.RHRRRRr', '..WWWWw.', '..WnWdw.', '..WWWdw.'];
 const OIL = ['...M....', '...M....', '..MpM...', '..M.M...', '.M.p.M..', '.MpppM..', 'MRRRRRM.', 'pppppppp'];
-const MALL = ['RRRRRRRR', 'rgRRRRgr', 'SSSSSSSS', 'SnnSSnnS', 'SnnSSnnS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
+const MALL = ['RWRWRWRW', 'rRrRrRrR', 'SSSSSSSS', 'SnnnnnnS', 'SngnngnS', 'SSSddSSS', 'SnSddSnS', 'DDDDDDDD'];
 const DATACENTER = ['MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'MpApZpAM', 'MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'DDDDDDDD'];
-const VOLLEY = ['k.k..k.k', '.k.kk.k.', '..kRRk..', '.SSSSSs.', '.SnSnSs.', '.SSSSSs.', '.SsddsS.', 'DDDDDDDD'];
+const VOLLEY = ['W..W..W.', '.k.k.k..', '..kkk...', '.SRRRSs.', '.SSkSSs.', '.SSkSSs.', '.SsddsS.', 'DDDDDDDD'];
 const HARBOR = ['...k....', '..RRRk..', '.RRRRRk.', '...k...k', 'kkkkkkkk', 'k.kk.k.k', 'QQkQQkQQ', 'QqQQqQQq'];
 const ARCHIVE = ['.SSSSSS.', 'SSSSSSSS', 'SAkAkAkS', 'SkAkAkAS', 'SAkAkAkS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
 const FLAMECORPS = ['....oO..', '...oOo..', '.HRRRRr.', 'HRRRRRRr', '.SSSSSs.', '.SOnSOs.', '.SSddSs.', 'DDDDDDDD'];
@@ -170,14 +170,18 @@ const ARMORY = ['.SSSSSS.', 'SMMMMMMS', 'SMRRRRMS', 'SMRMMRMS', 'SMRRRRMS', 'SSS
 const MECHBAY = ['M..MM..M', 'MMMMMMMM', 'M.MRRM.M', 'SSSSSSSS', 'SMpMpMpS', 'SSSSSSSS', 'SSSddSSS', 'DDDDDDDD'];
 const DECOY = ['..R.....', '..RR....', '..R.....', 'SSRSSSs.', 'SkSkSkS.', 'SSSSSSs.', 'SkSkSkS.', 'kkkkkkkk'];
 const TOTEM = ['..pVVp..', '..VeeV..', '..pVVp..', '..vRRv..', '..VVVV..', '..vRRv..', '..VVVV..', '.DDDDDD.'];
-const CAUSEWAY = ['QqQQqQQq', 'QQSSSSQQ', 'qSSSSSSq', 'SSkkkkSS', 'SSSSSSSS', 'qSSSSSSq', 'QQSSSSQQ', 'QqQQqQQq'];
-const TERRAFORMER = ['...MM...', '..MMMM..', '.M.MM.M.', 'K..MM..K', 'KK.MM.KK', 'SSSSSSSS', 'SMRRRRMS', 'DDDDDDDD'];
-const GOLEM_UNIT = ['..KKKK..', '.KKoOKK.', '..KKKK..', 'KKKRRKKK', 'K.KKKK.K', 'K.KKKK.K', '..KK.KK.', '.KKK.KKK'];
-const ELEPHANT_UNIT = ['........', '..RR....', 'bbbbbbb.', 'bpbbbbbb', 'Wbbbbbbb', 'Wbbbbbb.', '.bb..bb.', '.bb..bb.'];
+const CAUSEWAY = ['..kkkkk.', '..k...p.', '..k...S.', '.Rk...s.', 'RRRk....', 'SSSSSSqQ', 'sSsSsSQq', 'DDDDDDQQ'];
+const TERRAFORMER = ['..pMMp..', '..MRRM..', '..MRRM..', '...MM...', 'K..MM..K', 'KK.ZZ.KK', 'KKKZZKKK', 'DDDDDDDD'];
+const GOLEM_UNIT = ['..SSSD..', '..SSoD..', 'SSSRRsDD', 'SKsRRsKD', 'S.GssKKD', 'SK.ss.KD', '..sD.sD.', '.SSD.SDD'];
+const ELEPHANT_UNIT = ['..RRR...', '.RrRRR..', 'SSSSSSS.', 'KKKDDpKK', 'KKKDDKKK', 'KKKKKKWK', '.DK.DK.K', '.DD.DD..'];
 const JUGGERNAUT_UNIT = ['..MM..', '.MppM.', 'MRRRMM', 'MRRRMM', '.MMMM.', '.M..M.'];
 const MECH_UNIT = ['..MMMM..', '..MpZM..', '.MMMMMMo', 'MMRRRRMO', '.MRRRRM.', '..MMMM..', '.MM..MM.', '.MM..MM.'];
-const TITANVAULT = ['KK.KK.KK', 'KKKKKKKK', 'KoKKKKoK', 'KKKppKKK', 'KKppppKK', 'KKppppKK', 'KKKddKKK', 'DDDDDDDD'];
-const TITAN_UNIT = ['..KKKK..', '.KoKKoK.', '..KKKK..', 'KKRRRRKK', 'KKRRRRKK', 'K.KKKK.K', '..KK.KK.', '.KKK.KKK'];
+const TITANVAULT = ['K.KKKK.K', 'KKSSSSKK', 'KSoSSoSK', 'KSSSSSSK', 'KRRRRRRK', 'KRppppRK', 'KRppppRK', 'DDDDDDDD'];
+const DRAGONROOST = ['O.....O.', 'pp...pp.', 'SpSSSpS.', 'SSpppSS.', 'SSpOopSS', 'SSpoOpSS', 'SRRRRRRS', 'DDDDDDDD'];
+const IONCANNON = ['...ZZ...', '..AeeA..', '..AeeA..', '.MMAAMM.', '..MRRM..', '.SSMMSs.', 'SsRRRRsS', 'DDDDDDDD'];
+const GREATLIBRARY = ['...gg...', '..EEEE..', '.EEEEEE.', 'SSSSSSSS', 'SpSpSpSp', 'SpSpSpSp', 'SSSSSSSS', 'DDDDDDDD'];
+const DRAGON_UNIT = ['..p.....', '.pRp..pp', '.pRRp.Rp', '..pRRRRO', '.RRRRRro', 'Rr.RrRR.', 'r..p..p.', '........'];
+const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 'pDpOppDp', '.pp..pp.', 'Dpp..ppD'];
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
@@ -301,6 +305,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Juggernaut]: JUGGERNAUT_UNIT,
     [UnitType.Mech]: MECH_UNIT,
     [UnitType.Titan]: TITAN_UNIT,
+    [UnitType.Dragon]: DRAGON_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -402,6 +407,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.Causeway]: paint(CAUSEWAY, colors),
       [Kind.Terraformer]: paint(TERRAFORMER, colors),
       [Kind.TitanVault]: paint(TITANVAULT, colors),
+      [Kind.DragonRoost]: paint(DRAGONROOST, colors),
+      [Kind.IonCannon]: paint(IONCANNON, colors),
+      [Kind.GreatLibrary]: paint(GREATLIBRARY, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),
@@ -435,6 +443,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Juggernaut]: both(JUGGERNAUT_UNIT),
       [UnitType.Mech]: both(MECH_UNIT),
       [UnitType.Titan]: both(TITAN_UNIT),
+      [UnitType.Dragon]: both(DRAGON_UNIT),
     },
     unitsWalk,
     unitsFlash,

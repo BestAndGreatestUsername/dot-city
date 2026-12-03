@@ -1,127 +1,1550 @@
 [
-  {"tier":1,"effects":[],"id":"titans","age":4,"kind":"building","name":"Titans","text":"Unlocks the Titan Vault: one colossal titan, slow and hugely expensive, whose stomp crushes everything around it. Where it falls, mountains rise.","unlock":"titans"},
-  {"tier":1,"effects":[],"id":"golems","age":1,"kind":"building","name":"Stone Golems","text":"Unlocks the Golem Forge: a stone golem, slow and enormous, that takes half of every blow and mends itself as it fights.","unlock":"golems"},
-  {"tier":1,"effects":[],"id":"totem","age":1,"kind":"building","name":"Dread Totems","text":"Unlocks the Dread Totem: every 8 seconds it terrifies the attackers near it, and they run away for a moment.","unlock":"totem"},
-  {"tier":1,"effects":[],"id":"elephants","age":2,"kind":"building","name":"War Elephants","text":"Unlocks the Elephant Pen: armoured war elephants that trample every enemy they walk through.","unlock":"elephants"},
-  {"tier":1,"effects":[],"id":"decoy","age":2,"kind":"building","name":"Decoys","text":"Unlocks the Decoy: a tough dummy fort. Enemy troops attacking you go for any decoy near them first.","unlock":"decoy"},
-  {"tier":1,"effects":[],"id":"causeway","age":2,"kind":"building","name":"Causeways","text":"Unlocks the Causeway Works: earns tolls, and fills in the water around it square by square, selling every square of new land.","unlock":"causeway"},
-  {"tier":1,"effects":[],"id":"armory","age":3,"kind":"building","name":"Heavy Armour","text":"Unlocks the Armory: juggernauts in plate that draw tower fire and that nothing can slow, stun or frighten.","unlock":"armory"},
-  {"tier":1,"effects":[],"id":"terraformer","age":3,"kind":"building","name":"Terraforming","text":"Unlocks the Terraformer: earns gold, and levels the mountains around it square by square, selling the stone.","unlock":"terraformer"},
-  {"tier":1,"effects":[],"id":"mechs","age":4,"kind":"building","name":"Mechs","text":"Unlocks the Mech Bay: walking war machines, heavily armoured, that burn everything round their target.","unlock":"mechs"},
-  {"id":"ballista","tier":1,"kind":"building","name":"Ballista","text":"Unlocks the Ballista: the longest reach of any tower. It hurls huge bolts at the toughest enemy in sight.","effects":[],"unlock":"ballista","age":1},
-  {"id":"flame","tier":1,"kind":"building","name":"Flame Tower","text":"Unlocks the Flame Tower: short range, but it scorches every enemy near it at once. Death to hound packs.","effects":[],"unlock":"flame","age":1},
-  {"id":"bell","tier":1,"kind":"building","name":"Bell Tower","text":"Unlocks the Bell Tower: it rings, and every tower near it reloads 40% faster.","effects":[],"unlock":"bell","age":1},
-  {"id":"mine","tier":1,"kind":"building","name":"Mining","text":"Unlocks the Mine: earns gold, and much more for every mountain around it.","effects":[],"unlock":"mine","age":1},
-  {"id":"fishery","tier":1,"kind":"building","name":"Fishing","text":"Unlocks the Fishery: earns gold, and more for every square of water around it.","effects":[],"unlock":"fishery","age":1},
-  {"id":"library","tier":1,"kind":"building","name":"Writing","text":"Unlocks the Library: makes science, and more for every science building touching it.","effects":[],"unlock":"library","age":1},
-  {"id":"barracks","tier":1,"kind":"building","name":"Shield Wall","text":"Unlocks the Shield Barracks: shields draw the fire of every enemy tower and take only half its damage. They hit weakly.","effects":[],"unlock":"barracks","age":1},
-  {"id":"kennel","tier":1,"kind":"building","name":"Hound Masters","text":"Unlocks the Hound Yard: fast hounds dodge fights, raid houses and loot gold from every house they destroy.","effects":[],"unlock":"kennel","age":1},
-  {"id":"archery","tier":1,"kind":"building","name":"Archery","text":"Unlocks the Archery Range: archers shoot enemy units hard from 4 squares away, but barely scratch buildings.","effects":[],"unlock":"archery","age":1},
-  {"id":"plaza","tier":1,"kind":"building","name":"Town Planning","text":"Unlocks the Plaza: your city grows 2.5 times as fast around it, so you can steer where it spreads.","effects":[],"unlock":"plaza","age":1},
-  {"id":"thorns","tier":2,"kind":"building","name":"Thornwork","text":"Unlocks the Thorn Wall: a tough wall that cuts every enemy who strikes it.","effects":[],"unlock":"thorns","age":1},
-  {"id":"bannerhall","tier":2,"kind":"building","name":"War Banners","text":"Unlocks the Banner Hall: Standard Bearers march with your army, and every unit near a banner hits 25% harder and moves 15% faster.","effects":[],"unlock":"bannerhall","age":1},
-  {"tier":1,"effects":[],"id":"musket","age":2,"kind":"building","name":"Muskets","text":"Unlocks the Musket Range: musketeers fire slow, huge shots that pierce armour. They hunt knights, shields and giants.","unlock":"musket"},
-  {"tier":1,"effects":[],"id":"press","age":2,"kind":"building","name":"Printing Press","text":"Unlocks the Printing Press: every press makes each future discovery 8% cheaper (up to 40%).","unlock":"press"},
-  {"tier":1,"effects":[],"id":"factory","age":3,"kind":"building","name":"Factories","text":"Unlocks the Factory: army buildings within 3 squares raise their units 50% faster.","unlock":"factory"},
-  {"tier":1,"effects":[],"id":"mgnest","age":3,"kind":"building","name":"Machine Guns","text":"Unlocks the Machine Gun Nest: a hail of bullets that shreds unarmoured swarms at long range. Armour shrugs it off.","unlock":"mgnest"},
-  {"tier":1,"effects":[],"id":"artworks","age":3,"kind":"building","name":"Artillery","text":"Unlocks the Artillery Works: guns that outrange every tower and shell only towers.","unlock":"artworks"},
-  {"tier":1,"effects":[],"id":"tankworks","age":4,"kind":"building","name":"Tanks","text":"Unlocks the Tank Factory: armoured tanks shell units and buildings alike, and shrug off small arms.","unlock":"tankworks"},
-  {"tier":1,"effects":[],"id":"airfield","age":4,"kind":"building","name":"Air Power","text":"Unlocks the Airfield: bombers fly over walls and water and bomb the buildings deep inside a city. Only anti-air can stop them.","unlock":"airfield"},
-  {"tier":1,"effects":[],"id":"aa","age":1,"kind":"building","name":"Anti-Air","text":"Unlocks the AA Battery: the only tower that can shoot down aircraft. It only turns up once someone has aircraft, and then often.","unlock":"aa","needsAir":true,"weight":6},
-  {"tier":1,"effects":[],"id":"power","age":4,"kind":"building","name":"Electricity","text":"Unlocks the Power Plant: money buildings within 3 squares earn 50% more.","unlock":"power"},
-  {"tier":1,"effects":[],"id":"silo","age":4,"kind":"building","name":"Missiles","text":"Unlocks the Missile Silo: every 45 seconds a missile flies at a random building of the colony you are attacking, anywhere on the map.","unlock":"silo"},
-  {"tier":1,"effects":[],"id":"hex","age":1,"kind":"building","name":"Hexcraft","text":"Unlocks the Hex Tower: very dear, with a short reach. Enemies killed by your towers near it rise again, bewitched, and fight for you.","unlock":"hex"},
-  {"tier":1,"effects":[],"id":"teleport","age":2,"kind":"building","name":"Warp Stones","text":"Unlocks the Teleport Tower: every 9 seconds it flings a whole group of attackers far away from your city, dazed.","unlock":"teleport"},
-  {"tier":1,"effects":[],"id":"marksman","age":2,"kind":"building","name":"Marksmen","text":"Unlocks the Marksman Tower: long range, armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages and siege engines.","unlock":"marksman"},
-  {"tier":1,"effects":[],"id":"railgun","age":4,"kind":"building","name":"Railguns","text":"Unlocks the Railgun: a slug that tears through every enemy unit in a straight line, ten squares long.","unlock":"railgun"},
-  {"tier":1,"effects":[],"id":"radar","age":3,"kind":"building","name":"Radar","text":"Unlocks the Radar: every tower within 3 squares of it reaches 2 squares further.","unlock":"radar"},
-  {"tier":1,"effects":[],"id":"nuke","age":4,"kind":"building","name":"Nuclear Fission","text":"RARE. Unlocks the Nuke Silo: every 150 seconds a nuclear warhead flattens a whole district of the colony you are attacking.","unlock":"nuke","weight":0.2},
-  {"tier":1,"effects":[],"id":"ramworks","age":1,"kind":"building","name":"Battering Rams","text":"Unlocks the Ram Works: armoured rams that smash walls and buildings three times as hard. They never fight units.","unlock":"ramworks"},
-  {"tier":1,"effects":[],"id":"arcanum","age":1,"kind":"building","name":"Arcane Arts","text":"Unlocks the Arcane Hall: mages hurl fireballs that burst over a whole group of enemy units. Fragile.","unlock":"arcanum"},
-  {"tier":1,"effects":[],"id":"guild","age":2,"kind":"building","name":"Thieves' Guild","text":"Unlocks the Thieves' Guild: assassins that enemy towers cannot see until they are right beside them.","unlock":"guild"},
-  {"tier":1,"effects":[],"id":"helipad","age":4,"kind":"building","name":"Gunships","text":"Unlocks the Helipad: gunships fly over everything and rake enemy units with fire. Only anti-air and Center Towers can hit them.","unlock":"helipad"},
-  {"tier":1,"effects":[],"id":"mortar","age":2,"kind":"building","name":"Mortars","text":"Unlocks the Mortar Pit: lobs heavy shells 10 squares onto massed armies, but cannot hit anything closer than 3. Frozen enemies shatter: +50% damage.","unlock":"mortar"},
-  {"tier":1,"effects":[],"id":"tesla","age":3,"kind":"building","name":"Tesla Coils","text":"Unlocks the Tesla Coil: zaps every enemy close by through any armour and stuns them. Two coils within 7 squares arc together, frying everything between.","unlock":"tesla"},
-  {"tier":1,"effects":[],"id":"napalm","age":3,"kind":"building","name":"Napalm","text":"Unlocks the Napalm Launcher: sets the ground ablaze where attackers walk, for 6 seconds. Near a Flame Tower the fire burns twice as hot.","unlock":"napalm"},
-  {"tier":1,"effects":[],"id":"bunker","age":3,"kind":"building","name":"Bunkers","text":"Unlocks the Bunker: as tough as a bastion, with a machine gun inside. A wall that shoots back.","unlock":"bunker"},
-  {"tier":1,"effects":[],"id":"rockets","age":3,"kind":"building","name":"Rocketry","text":"Unlocks the Rocket Range: rocket troopers that wreck tanks, giants and buildings from 5 squares away. Swarms overrun them.","unlock":"rockets"},
-  {"tier":1,"effects":[],"id":"oil","age":3,"kind":"building","name":"Oil","text":"Unlocks the Oil Derrick: pumps out a fortune in gold anywhere you put it, but it is fragile and every raider wants it.","unlock":"oil"},
-  {"tier":1,"effects":[],"id":"sam","age":4,"kind":"building","name":"Guided Missiles","text":"Unlocks the SAM Site: homing missiles at long range that hit aircraft hard and ground units too.","unlock":"sam"},
-  {"tier":1,"effects":[],"id":"emp","age":4,"kind":"building","name":"EMP","text":"Unlocks the EMP Tower: every 10 seconds a pulse stuns every attacker near it. Machines (tanks, aircraft, drones, rams, artillery) stay dead for twice as long.","unlock":"emp"},
-  {"tier":1,"effects":[],"id":"laser","age":4,"kind":"building","name":"Lasers","text":"Unlocks the Laser Turret: a beam that never misses, burns through armour and shoots down aircraft too.","unlock":"laser"},
-  {"tier":1,"effects":[],"id":"shieldgen","age":4,"kind":"building","name":"Force Fields","text":"Unlocks the Shield Generator: everything of yours within 3 squares takes half damage, from shells, bombs, missiles and blows alike.","unlock":"shieldgen"},
-  {"tier":1,"effects":[],"id":"dronebay","age":4,"kind":"building","name":"Drones","text":"Unlocks the Drone Bay: swarms of cheap drones that fly into enemy towers and blow up with them.","unlock":"dronebay"},
-  {"tier":1,"effects":[],"id":"mall","age":4,"kind":"building","name":"Shopping Malls","text":"Unlocks the Mall: earns gold for every house of yours within 4 squares. Build it in the heart of the city.","unlock":"mall"},
-  {"tier":1,"effects":[],"id":"datacenter","age":4,"kind":"building","name":"Computing","text":"Unlocks the Data Center: a flood of science, and half as much again on a Power Plant's grid.","unlock":"datacenter"},
-  {"tier":1,"effects":[],"id":"granary","age":1,"kind":"building","name":"Granaries","text":"Unlocks the Granary: earns gold for every farm of yours within 2 squares.","unlock":"granary"},
-  {"tier":1,"effects":[],"id":"exchange","age":4,"kind":"building","name":"Stock Market","text":"Unlocks the Stock Exchange: earns gold for every money building you own, anywhere.","unlock":"exchange"},
-  {"tier":1,"effects":[],"id":"alchemist","age":1,"kind":"building","name":"Alchemy","text":"Unlocks the Alchemist: turns gold into science, burning 0.4 gold a second for 0.6 science.","unlock":"alchemist"},
-  {"tier":1,"effects":[],"id":"university","age":3,"kind":"building","name":"Universities","text":"Unlocks the University: science for every house of yours within 3 squares.","unlock":"university"},
-  {"tier":1,"effects":[],"id":"spyden","age":2,"kind":"building","name":"Espionage","text":"Unlocks the Spy Den: steals science from every rival still standing.","unlock":"spyden"},
-  {"tier":1,"effects":[],"id":"volley","age":1,"kind":"building","name":"Volley Fire","text":"Unlocks the Volley Tower: looses three arrows at once, each at a different enemy. Thins out a charging crowd.","unlock":"volley"},
-  {"tier":1,"effects":[],"id":"engineers","age":1,"kind":"building","name":"Engineering Corps","text":"Unlocks the Engineer Corps: engineers who mend your buildings and walls under fire, and repair tanks, rams and guns in the field.","unlock":"engineers"},
-  {"tier":1,"effects":[],"id":"snipers","age":2,"kind":"building","name":"Sharpshooters","text":"Unlocks the Sniper School: snipers who pick off the enemy's healers, banners and siege crews from 7 squares away.","unlock":"snipers"},
-  {"tier":1,"effects":[],"id":"harbor","age":2,"kind":"building","name":"Harbors","text":"Unlocks the Harbor: earns gold for every square of water within 3 of it. A coastal city's fortune.","unlock":"harbor"},
-  {"tier":1,"effects":[],"id":"archive","age":2,"kind":"building","name":"Archives","text":"Unlocks the Archive: makes science, and more for every discovery you have already made.","unlock":"archive"},
-  {"tier":1,"effects":[],"id":"flamecorps","age":3,"kind":"building","name":"Flamethrowers","text":"Unlocks the Flame Corps: flamethrower troops who burn whole crowds at close range. Little use against walls.","unlock":"flamecorps"},
-  {"id":"keystone","tier":1,"kind":"modifier","name":"Keystones","text":"All walls have twice the health, the ones standing included.","effects":[{"mod":"wallHealth","mul":2}],"age":1},
-  {"id":"shadows","tier":1,"kind":"modifier","name":"Shadow Drills","text":"All your units are seen by enemy towers only from 1.5 squares closer in.","effects":[{"mod":"stealth","add":1.5}],"age":1},
-  {"id":"ley","tier":1,"kind":"modifier","name":"Ley Lines","text":"All units heal 2 health a second, but move 5% slower.","effects":[{"mod":"unitRegen","add":2},{"mod":"unitSpeed","mul":0.95}],"age":1},
-  {"id":"frontier","tier":1,"kind":"modifier","name":"Frontier Spirit","text":"Your city grows 25% faster, but all buildings cost 10% more.","effects":[{"mod":"growth","add":0.25},{"mod":"cost","mul":1.1}],"age":1},
-  {"id":"taxation","tier":1,"kind":"modifier","name":"Taxation","text":"All houses earn 40% more gold, but your city grows 10% slower.","effects":[{"mod":"houseGold","mul":1.4},{"mod":"growth","add":-0.1}],"age":1},
-  {"id":"veterans","tier":1,"kind":"modifier","name":"Veterans","text":"All units have 15% more health and deal 5% more damage.","effects":[{"mod":"unitHealth","mul":1.15},{"mod":"unitDamage","mul":1.05}],"age":2},
-  {"id":"longbarrels","tier":1,"kind":"modifier","name":"Long Barrels","text":"All towers reach 1.5 squares further, but reload 10% slower.","effects":[{"mod":"towerRange","add":1.5},{"mod":"towerReload","mul":1.1}],"age":2},
-  {"id":"demolition","tier":1,"kind":"modifier","name":"Demolition","text":"All units deal 40% more damage to buildings, but 10% less to everything.","effects":[{"mod":"siege","mul":1.4},{"mod":"unitDamage","mul":0.9}],"age":2},
-  {"id":"rations","tier":1,"kind":"modifier","name":"Iron Rations","text":"Every army building supports one more unit, but all units move 5% slower.","effects":[{"mod":"armySize","add":1},{"mod":"unitSpeed","mul":0.95}],"age":2},
-  {"id":"warehouses","tier":1,"kind":"modifier","name":"Warehouses","text":"All buildings cost 10% less, but your city grows 10% slower.","effects":[{"mod":"cost","mul":0.9},{"mod":"growth","add":-0.1}],"age":1},
-  {"id":"overclock","tier":1,"kind":"modifier","name":"Overclocking","text":"All towers reload 30% faster, but all buildings have 10% less health.","effects":[{"mod":"towerReload","mul":0.7},{"mod":"structureHealth","mul":0.9}],"age":4},
-  {"id":"bloodoath","tier":1,"kind":"modifier","name":"Blood Oath","text":"All units deal 25% more damage, but have 10% less health.","effects":[{"mod":"unitDamage","mul":1.25},{"mod":"unitHealth","mul":0.9}],"age":1},
-  {"id":"phalanx","tier":1,"kind":"modifier","name":"Phalanx","text":"All units have 30% more health, but move 10% slower.","effects":[{"mod":"unitHealth","mul":1.3},{"mod":"unitSpeed","mul":0.9}],"age":1},
-  {"id":"charters","tier":1,"kind":"modifier","name":"Guild Charters","text":"All buildings cost 15% less.","effects":[{"mod":"cost","mul":0.85}],"age":1},
-  {"id":"soil","tier":1,"kind":"modifier","name":"Rich Soil","text":"All houses earn 25% more gold.","effects":[{"mod":"houseGold","mul":1.25}],"age":1},
-  {"id":"lodge","tier":1,"kind":"modifier","name":"Masons' Lodge","text":"All buildings, walls and towers repair themselves twice as fast.","effects":[{"mod":"regen","mul":2}],"age":1},
-  {"id":"medicine","tier":1,"kind":"modifier","name":"Field Medicine","text":"All units heal 1 health every second, even in battle.","effects":[{"mod":"unitRegen","add":1}],"age":1},
-  {"id":"boomtown","tier":1,"kind":"modifier","name":"Boom Town","text":"Your city grows 15% faster.","effects":[{"mod":"growth","add":0.15}],"age":1},
-  {"id":"ballistics","tier":1,"kind":"modifier","name":"Ballistics","text":"All towers reach 1 square further and deal 10% more damage.","effects":[{"mod":"towerRange","add":1},{"mod":"towerDamage","mul":1.1}],"age":2},
-  {"id":"rapidfire","tier":1,"kind":"modifier","name":"Rapid Fire","text":"All towers reload 25% faster, but deal 10% less damage.","effects":[{"mod":"towerReload","mul":0.75},{"mod":"towerDamage","mul":0.9}],"age":2},
-  {"id":"standing","tier":1,"kind":"modifier","name":"Standing Army","text":"Every army building supports one more unit, but raises them 10% slower.","effects":[{"mod":"armySize","add":1},{"mod":"spawnTime","mul":1.1}],"age":2},
-  {"id":"enlightenment","tier":1,"kind":"modifier","name":"Enlightenment","text":"All science rises by 30%, but all gold falls by 10%.","effects":[{"mod":"science","mul":1.3},{"mod":"gold","mul":0.9}],"age":2},
-  {"id":"mercantilism","tier":1,"kind":"modifier","name":"Mercantilism","text":"All gold rises by 25%, but all science falls by 10%.","effects":[{"mod":"gold","mul":1.25},{"mod":"science","mul":0.9}],"age":2},
-  {"id":"concrete","tier":1,"kind":"modifier","name":"Reinforced Concrete","text":"All buildings and walls have 40% more health, the ones standing included.","effects":[{"mod":"structureHealth","mul":1.4}],"age":3},
-  {"id":"assembly","tier":1,"kind":"modifier","name":"Assembly Lines","text":"All army buildings raise units 35% faster.","effects":[{"mod":"spawnTime","mul":0.65}],"age":3},
-  {"id":"totalwar","tier":1,"kind":"modifier","name":"Total War","text":"All units deal 20% more damage, and 20% more again to buildings.","effects":[{"mod":"unitDamage","mul":1.2},{"mod":"siege","mul":1.2}],"age":4},
-  {"id":"satellites","tier":1,"kind":"modifier","name":"Satellites","text":"All towers reach 2 squares further, the Center Tower included.","effects":[{"mod":"towerRange","add":2}],"age":4},
-  {"id":"automation","tier":1,"kind":"modifier","name":"Automation","text":"All buildings cost 25% less and are finished in half the time.","effects":[{"mod":"cost","mul":0.75},{"mod":"buildTime","mul":0.5}],"age":4},
-  {"id":"march","tier":1,"kind":"modifier","name":"Forced March","text":"All units move 10% faster.","effects":[{"mod":"unitSpeed","mul":1.1}],"age":1},
-  {"id":"whetstones","tier":1,"kind":"modifier","name":"Whetstones","text":"All units deal 10% more damage.","effects":[{"mod":"unitDamage","mul":1.1}],"age":1},
-  {"id":"masonry","tier":1,"kind":"modifier","name":"Masonry","text":"All buildings and walls have 25% more health, the ones standing included.","effects":[{"mod":"structureHealth","mul":1.25}],"age":1},
-  {"id":"trade","tier":1,"kind":"modifier","name":"Trade Routes","text":"All gold income rises by 10%.","effects":[{"mod":"gold","mul":1.1}],"age":1},
-  {"id":"scribes","tier":1,"kind":"modifier","name":"Scribes","text":"All science rises by 15%.","effects":[{"mod":"science","mul":1.15}],"age":1},
-  {"id":"architects","tier":1,"kind":"modifier","name":"Architects","text":"New buildings are finished in half the time.","effects":[{"mod":"buildTime","mul":0.5}],"age":1},
-  {"id":"frost","tier":2,"kind":"building","name":"Frost Tower","text":"Unlocks the Frost Tower: every enemy in range is chilled to half speed, and strikes at half speed too.","effects":[],"unlock":"frost","age":1},
-  {"id":"lightning","tier":2,"kind":"building","name":"Lightning Tower","text":"Unlocks the Lightning Tower: a bolt that leaps from enemy to enemy, hitting up to five.","effects":[],"unlock":"lightning","age":1},
-  {"id":"shrine","tier":2,"kind":"building","name":"Shrine","text":"Unlocks the Shrine: it heals your buildings, houses, tower and units nearby.","effects":[],"unlock":"shrine","age":1},
-  {"id":"market","tier":2,"kind":"building","name":"Trade","text":"Unlocks the Market: earns gold for every house of yours around it. Build it in a busy district.","effects":[],"unlock":"market","age":1},
-  {"id":"observatory","tier":2,"kind":"building","name":"Astronomy","text":"Unlocks the Observatory: plenty of science, and more for every mountain around it.","effects":[],"unlock":"observatory","age":1},
-  {"id":"bastion","tier":2,"kind":"building","name":"Fortification","text":"Unlocks the Bastion: a wall more than three times as tough as an ordinary one.","effects":[],"unlock":"bastion","age":1},
-  {"id":"spearhall","tier":2,"kind":"building","name":"Spear Throwers","text":"Unlocks the Spear Hall: spearmen who, when struck, hurl a spear that pierces everything in a line.","effects":[],"unlock":"spearhall","age":1},
-  {"id":"stable","tier":2,"kind":"building","name":"Horsemanship","text":"Unlocks the Stable: knights whose first strike after a gallop hits three times as hard.","effects":[],"unlock":"stable","age":1},
-  {"id":"workshop","tier":2,"kind":"building","name":"Siege Engines","text":"Unlocks the Siege Workshop: catapults that lob boulders at buildings from beyond crossbow range.","effects":[],"unlock":"workshop","age":1},
-  {"id":"monastery","tier":2,"kind":"building","name":"Monasticism","text":"Unlocks the Monastery: monks who walk with your army and heal it.","effects":[],"unlock":"monastery","age":1},
-  {"id":"chainmail","tier":2,"kind":"modifier","name":"Chainmail","text":"All units have 20% more health.","effects":[{"mod":"unitHealth","mul":1.2}],"age":1},
-  {"id":"drill","tier":2,"kind":"modifier","name":"Drill Sergeants","text":"All army buildings raise units 25% faster.","effects":[{"mod":"spawnTime","mul":0.8}],"age":1},
-  {"id":"engineering","tier":2,"kind":"modifier","name":"Engineering","text":"All towers reach 1 square further, the Center Tower included.","effects":[{"mod":"towerRange","add":1}],"age":1},
-  {"id":"clockwork","tier":2,"kind":"modifier","name":"Clockwork","text":"All towers reload 15% faster.","effects":[{"mod":"towerReload","mul":0.85}],"age":1},
-  {"id":"roads","tier":2,"kind":"modifier","name":"Roads","text":"All your units march over mountains on new-cut passes, and cross forest and stone at full speed.","effects":[{"mod":"roads","add":1}],"age":1},
-  {"id":"rams","tier":2,"kind":"modifier","name":"Battering Rams","text":"All units deal 50% more damage to buildings.","effects":[{"mod":"siege","mul":1.5}],"age":2},
-  {"id":"cannon","tier":3,"kind":"building","name":"Gunpowder","text":"Unlocks the Cannon Tower: long-range shells that blast every enemy near where they land.","effects":[],"unlock":"cannon","age":2},
-  {"id":"obelisk","tier":3,"kind":"building","name":"Obelisk","text":"Unlocks the Obelisk: a beam that locks onto one enemy and burns hotter the longer it holds.","effects":[],"unlock":"obelisk","age":1},
-  {"id":"bank","tier":3,"kind":"building","name":"Banking","text":"Unlocks the Bank: pays interest on the gold you have saved.","effects":[],"unlock":"bank","age":2},
-  {"id":"academy","tier":3,"kind":"building","name":"Academy","text":"Unlocks the Academy: a great deal of science, wherever it stands.","effects":[],"unlock":"academy","age":2},
-  {"id":"powder","tier":3,"kind":"building","name":"Black Powder","text":"Unlocks the Powder House: sappers who run at walls and blow them apart.","effects":[],"unlock":"powder","age":2},
-  {"id":"lair","tier":3,"kind":"building","name":"Giants","text":"Unlocks the Giant's Lair: one giant at a time, enormous and slow. Its stomp hits everyone around it.","effects":[],"unlock":"lair","age":1},
-  {"id":"conscription","tier":3,"kind":"modifier","name":"Conscription","text":"Every army building supports one more unit.","effects":[{"mod":"armySize","add":1}],"age":3},
-  {"id":"artillery","tier":3,"kind":"modifier","name":"Artillery","text":"All towers deal 25% more damage.","effects":[{"mod":"towerDamage","mul":1.25}],"age":2},
-  {"id":"citadel","tier":3,"kind":"modifier","name":"Citadel","text":"Your Center Tower has 50% more health.","effects":[{"mod":"towerHealth","mul":1.5}],"age":1},
-  {"id":"golden","tier":3,"kind":"modifier","name":"Golden Age","text":"All gold and all science rise by 15%.","effects":[{"mod":"gold","mul":1.15},{"mod":"science","mul":1.15}],"age":3}
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "titans",
+    "age": 4,
+    "kind": "building",
+    "name": "Titans",
+    "text": "Unlocks the Titan Vault: one colossal titan, slow and hugely expensive, whose stomp crushes everything around it. Where it falls, mountains rise.",
+    "unlock": "titans"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "golems",
+    "age": 1,
+    "kind": "building",
+    "name": "Stone Golems",
+    "text": "Unlocks the Golem Forge: a stone golem, slow and enormous, that takes half of every blow and mends itself as it fights.",
+    "unlock": "golems"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "totem",
+    "age": 1,
+    "kind": "building",
+    "name": "Dread Totems",
+    "text": "Unlocks the Dread Totem: every 8 seconds it terrifies the attackers near it, and they run away for a moment.",
+    "unlock": "totem"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "elephants",
+    "age": 1,
+    "kind": "building",
+    "name": "War Elephants",
+    "text": "Unlocks the Elephant Pen: armoured war elephants that trample every enemy they walk through.",
+    "unlock": "elephants"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "decoy",
+    "age": 2,
+    "kind": "building",
+    "name": "Decoys",
+    "text": "Unlocks the Decoy: a tough dummy fort. Enemy troops attacking you go for any decoy near them first.",
+    "unlock": "decoy"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "causeway",
+    "age": 2,
+    "kind": "building",
+    "name": "Causeways",
+    "text": "Unlocks the Causeway Works: earns tolls, and fills in the water around it square by square, selling every square of new land.",
+    "unlock": "causeway"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "armory",
+    "age": 3,
+    "kind": "building",
+    "name": "Heavy Armour",
+    "text": "Unlocks the Armory: juggernauts in plate that draw tower fire and that nothing can slow, stun or frighten.",
+    "unlock": "armory"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "terraformer",
+    "age": 3,
+    "kind": "building",
+    "name": "Terraforming",
+    "text": "Unlocks the Terraformer: earns gold, and levels the mountains around it square by square, selling the stone.",
+    "unlock": "terraformer"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "mechs",
+    "age": 4,
+    "kind": "building",
+    "name": "Mechs",
+    "text": "Unlocks the Mech Bay: walking war machines, heavily armoured, that burn everything round their target.",
+    "unlock": "mechs"
+  },
+  {
+    "id": "ballista",
+    "tier": 1,
+    "kind": "building",
+    "name": "Ballista",
+    "text": "Unlocks the Ballista: the longest reach of any tower. It hurls huge bolts at the toughest enemy in sight.",
+    "effects": [],
+    "unlock": "ballista",
+    "age": 1
+  },
+  {
+    "id": "flame",
+    "tier": 1,
+    "kind": "building",
+    "name": "Flame Tower",
+    "text": "Unlocks the Flame Tower: short range, but it scorches every enemy near it at once. Death to hound packs.",
+    "effects": [],
+    "unlock": "flame",
+    "age": 1
+  },
+  {
+    "id": "bell",
+    "tier": 1,
+    "kind": "building",
+    "name": "Bell Tower",
+    "text": "Unlocks the Bell Tower: it rings, and every tower near it reloads 40% faster.",
+    "effects": [],
+    "unlock": "bell",
+    "age": 1
+  },
+  {
+    "id": "mine",
+    "tier": 1,
+    "kind": "building",
+    "name": "Mining",
+    "text": "Unlocks the Mine: earns gold, and much more for every mountain around it.",
+    "effects": [],
+    "unlock": "mine",
+    "age": 1
+  },
+  {
+    "id": "fishery",
+    "tier": 1,
+    "kind": "building",
+    "name": "Fishing",
+    "text": "Unlocks the Fishery: earns gold, and more for every square of water around it.",
+    "effects": [],
+    "unlock": "fishery",
+    "age": 1
+  },
+  {
+    "id": "library",
+    "tier": 1,
+    "kind": "building",
+    "name": "Writing",
+    "text": "Unlocks the Library: makes science, and more for every science building touching it.",
+    "effects": [],
+    "unlock": "library",
+    "age": 1
+  },
+  {
+    "id": "barracks",
+    "tier": 1,
+    "kind": "building",
+    "name": "Shield Wall",
+    "text": "Unlocks the Shield Barracks: shields draw the fire of every enemy tower and take only half its damage. They hit weakly.",
+    "effects": [],
+    "unlock": "barracks",
+    "age": 1
+  },
+  {
+    "id": "kennel",
+    "tier": 1,
+    "kind": "building",
+    "name": "Hound Masters",
+    "text": "Unlocks the Hound Yard: fast hounds dodge fights, raid houses and loot gold from every house they destroy.",
+    "effects": [],
+    "unlock": "kennel",
+    "age": 1
+  },
+  {
+    "id": "archery",
+    "tier": 1,
+    "kind": "building",
+    "name": "Archery",
+    "text": "Unlocks the Archery Range: archers shoot enemy units hard from 4 squares away, but barely scratch buildings.",
+    "effects": [],
+    "unlock": "archery",
+    "age": 1
+  },
+  {
+    "id": "plaza",
+    "tier": 1,
+    "kind": "building",
+    "name": "Town Planning",
+    "text": "Unlocks the Plaza: your city grows 2.5 times as fast around it, so you can steer where it spreads.",
+    "effects": [],
+    "unlock": "plaza",
+    "age": 1
+  },
+  {
+    "id": "thorns",
+    "tier": 2,
+    "kind": "building",
+    "name": "Thornwork",
+    "text": "Unlocks the Thorn Wall: a tough wall that cuts every enemy who strikes it.",
+    "effects": [],
+    "unlock": "thorns",
+    "age": 1
+  },
+  {
+    "id": "bannerhall",
+    "tier": 2,
+    "kind": "building",
+    "name": "War Banners",
+    "text": "Unlocks the Banner Hall: Standard Bearers march with your army, and every unit near a banner hits 25% harder and moves 15% faster.",
+    "effects": [],
+    "unlock": "bannerhall",
+    "age": 1
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "musket",
+    "age": 2,
+    "kind": "building",
+    "name": "Muskets",
+    "text": "Unlocks the Musket Range: musketeers fire slow, huge shots that pierce armour. They hunt knights, shields and giants.",
+    "unlock": "musket"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "press",
+    "age": 2,
+    "kind": "building",
+    "name": "Printing Press",
+    "text": "Unlocks the Printing Press: every press makes each future discovery 8% cheaper (up to 40%).",
+    "unlock": "press"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "factory",
+    "age": 3,
+    "kind": "building",
+    "name": "Factories",
+    "text": "Unlocks the Factory: army buildings within 3 squares raise their units 50% faster.",
+    "unlock": "factory"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "mgnest",
+    "age": 3,
+    "kind": "building",
+    "name": "Machine Guns",
+    "text": "Unlocks the Machine Gun Nest: a hail of bullets that shreds unarmoured swarms at long range. Armour shrugs it off.",
+    "unlock": "mgnest"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "artworks",
+    "age": 3,
+    "kind": "building",
+    "name": "Artillery",
+    "text": "Unlocks the Artillery Works: guns that outrange every tower and shell only towers.",
+    "unlock": "artworks"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "tankworks",
+    "age": 4,
+    "kind": "building",
+    "name": "Tanks",
+    "text": "Unlocks the Tank Factory: armoured tanks shell units and buildings alike, and shrug off small arms.",
+    "unlock": "tankworks"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "airfield",
+    "age": 4,
+    "kind": "building",
+    "name": "Air Power",
+    "text": "Unlocks the Airfield: bombers fly over walls and water and bomb the buildings deep inside a city. Only anti-air can stop them.",
+    "unlock": "airfield"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "aa",
+    "age": 2,
+    "kind": "building",
+    "name": "Anti-Air",
+    "text": "Unlocks the AA Battery: the only tower that can shoot down aircraft. It only turns up once someone has aircraft, and then often.",
+    "unlock": "aa",
+    "needsAir": true,
+    "weight": 8
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "power",
+    "age": 4,
+    "kind": "building",
+    "name": "Electricity",
+    "text": "Unlocks the Power Plant: money buildings within 3 squares earn 50% more.",
+    "unlock": "power"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "silo",
+    "age": 4,
+    "kind": "building",
+    "name": "Missiles",
+    "text": "Unlocks the Missile Silo: every 45 seconds a missile flies at a random building of the colony you are attacking, anywhere on the map.",
+    "unlock": "silo"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "hex",
+    "age": 1,
+    "kind": "building",
+    "name": "Hexcraft",
+    "text": "Unlocks the Hex Tower: very dear, with a short reach. Enemies killed by your towers near it rise again, bewitched, and fight for you.",
+    "unlock": "hex"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "teleport",
+    "age": 4,
+    "kind": "building",
+    "name": "Warp Stones",
+    "text": "Unlocks the Teleport Tower: every 9 seconds it flings a whole group of attackers far away from your city, dazed.",
+    "unlock": "teleport"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "marksman",
+    "age": 2,
+    "kind": "building",
+    "name": "Marksmen",
+    "text": "Unlocks the Marksman Tower: long range, armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages and siege engines.",
+    "unlock": "marksman"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "railgun",
+    "age": 4,
+    "kind": "building",
+    "name": "Railguns",
+    "text": "Unlocks the Railgun: a slug that tears through every enemy unit in a straight line, ten squares long.",
+    "unlock": "railgun"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "radar",
+    "age": 3,
+    "kind": "building",
+    "name": "Radar",
+    "text": "Unlocks the Radar: every tower within 3 squares of it reaches 2 squares further.",
+    "unlock": "radar"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "nuke",
+    "age": 4,
+    "kind": "building",
+    "name": "Nuclear Fission",
+    "text": "RARE. Unlocks the Nuke Silo: every 150 seconds a nuclear warhead flattens a whole district of the colony you are attacking.",
+    "unlock": "nuke",
+    "weight": 0.2
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "ramworks",
+    "age": 1,
+    "kind": "building",
+    "name": "Battering Rams",
+    "text": "Unlocks the Ram Works: armoured rams that smash walls and buildings three times as hard. They never fight units.",
+    "unlock": "ramworks"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "arcanum",
+    "age": 1,
+    "kind": "building",
+    "name": "Arcane Arts",
+    "text": "Unlocks the Arcane Hall: mages hurl fireballs that burst over a whole group of enemy units. Fragile.",
+    "unlock": "arcanum"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "guild",
+    "age": 2,
+    "kind": "building",
+    "name": "Thieves' Guild",
+    "text": "Unlocks the Thieves' Guild: assassins that enemy towers cannot see until they are right beside them.",
+    "unlock": "guild"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "helipad",
+    "age": 4,
+    "kind": "building",
+    "name": "Gunships",
+    "text": "Unlocks the Helipad: gunships fly over everything and rake enemy units with fire. Only anti-air and Center Towers can hit them.",
+    "unlock": "helipad"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "mortar",
+    "age": 2,
+    "kind": "building",
+    "name": "Mortars",
+    "text": "Unlocks the Mortar Pit: lobs heavy shells 10 squares onto massed armies, but cannot hit anything closer than 3. Frozen enemies shatter: +50% damage.",
+    "unlock": "mortar"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "tesla",
+    "age": 3,
+    "kind": "building",
+    "name": "Tesla Coils",
+    "text": "Unlocks the Tesla Coil: zaps every enemy close by through any armour and stuns them. Two coils within 7 squares arc together, frying everything between.",
+    "unlock": "tesla"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "napalm",
+    "age": 3,
+    "kind": "building",
+    "name": "Napalm",
+    "text": "Unlocks the Napalm Launcher: sets the ground ablaze where attackers walk, for 6 seconds. Near a Flame Tower the fire burns twice as hot.",
+    "unlock": "napalm"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "bunker",
+    "age": 3,
+    "kind": "building",
+    "name": "Bunkers",
+    "text": "Unlocks the Bunker: as tough as a bastion, with a machine gun inside. A wall that shoots back.",
+    "unlock": "bunker"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "rockets",
+    "age": 3,
+    "kind": "building",
+    "name": "Rocketry",
+    "text": "Unlocks the Rocket Range: rocket troopers that wreck tanks, giants and buildings from 5 squares away. Swarms overrun them.",
+    "unlock": "rockets"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "oil",
+    "age": 3,
+    "kind": "building",
+    "name": "Oil",
+    "text": "Unlocks the Oil Derrick: pumps out a fortune in gold anywhere you put it, but it is fragile and every raider wants it.",
+    "unlock": "oil"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "sam",
+    "age": 4,
+    "kind": "building",
+    "name": "Guided Missiles",
+    "text": "Unlocks the SAM Site: homing missiles at long range that hit aircraft hard and ground units too.",
+    "unlock": "sam"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "emp",
+    "age": 4,
+    "kind": "building",
+    "name": "EMP",
+    "text": "Unlocks the EMP Tower: every 10 seconds a pulse stuns every attacker near it. Machines (tanks, aircraft, drones, rams, artillery) stay dead for twice as long.",
+    "unlock": "emp"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "laser",
+    "age": 4,
+    "kind": "building",
+    "name": "Lasers",
+    "text": "Unlocks the Laser Turret: a beam that never misses, burns through armour and shoots down aircraft too.",
+    "unlock": "laser"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "shieldgen",
+    "age": 4,
+    "kind": "building",
+    "name": "Force Fields",
+    "text": "Unlocks the Shield Generator: everything of yours within 3 squares takes half damage, from shells, bombs, missiles and blows alike.",
+    "unlock": "shieldgen"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "dronebay",
+    "age": 4,
+    "kind": "building",
+    "name": "Drones",
+    "text": "Unlocks the Drone Bay: swarms of cheap drones that fly into enemy towers and blow up with them.",
+    "unlock": "dronebay"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "mall",
+    "age": 4,
+    "kind": "building",
+    "name": "Shopping Malls",
+    "text": "Unlocks the Mall: earns gold for every house of yours within 4 squares. Build it in the heart of the city.",
+    "unlock": "mall"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "datacenter",
+    "age": 4,
+    "kind": "building",
+    "name": "Computing",
+    "text": "Unlocks the Data Center: a flood of science, and half as much again on a Power Plant's grid.",
+    "unlock": "datacenter"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "granary",
+    "age": 1,
+    "kind": "building",
+    "name": "Granaries",
+    "text": "Unlocks the Granary: earns gold for every farm of yours within 2 squares.",
+    "unlock": "granary"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "exchange",
+    "age": 3,
+    "kind": "building",
+    "name": "Stock Market",
+    "text": "Unlocks the Stock Exchange: earns gold for every money building you own, anywhere.",
+    "unlock": "exchange"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "alchemist",
+    "age": 1,
+    "kind": "building",
+    "name": "Alchemy",
+    "text": "Unlocks the Alchemist: turns gold into science, burning 0.4 gold a second for 0.6 science.",
+    "unlock": "alchemist"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "university",
+    "age": 3,
+    "kind": "building",
+    "name": "Universities",
+    "text": "Unlocks the University: science for every house of yours within 3 squares.",
+    "unlock": "university"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "spyden",
+    "age": 2,
+    "kind": "building",
+    "name": "Espionage",
+    "text": "Unlocks the Spy Den: steals science from every rival still standing.",
+    "unlock": "spyden"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "volley",
+    "age": 1,
+    "kind": "building",
+    "name": "Volley Fire",
+    "text": "Unlocks the Volley Tower: looses three arrows at once, each at a different enemy. Thins out a charging crowd.",
+    "unlock": "volley"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "watchtower",
+    "age": 1,
+    "kind": "building",
+    "name": "Beacon Tower",
+    "text": "Unlocks the Beacon Tower: fires flares that light enemies up. Every tower of yours hits a lit enemy harder for a few seconds, and lit assassins can be seen.",
+    "unlock": "watchtower"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "engineers",
+    "age": 2,
+    "kind": "building",
+    "name": "Engineering Corps",
+    "text": "Unlocks the Engineer Corps: engineers who mend your buildings and walls under fire, and repair tanks, rams and guns in the field.",
+    "unlock": "engineers"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "snipers",
+    "age": 2,
+    "kind": "building",
+    "name": "Sharpshooters",
+    "text": "Unlocks the Sniper School: snipers who pick off the enemy's healers, banners and siege crews from 7 squares away.",
+    "unlock": "snipers"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "harbor",
+    "age": 2,
+    "kind": "building",
+    "name": "Harbors",
+    "text": "Unlocks the Harbor: earns gold for every square of water within 3 of it. A coastal city's fortune.",
+    "unlock": "harbor"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "archive",
+    "age": 2,
+    "kind": "building",
+    "name": "Archives",
+    "text": "Unlocks the Archive: makes science, and more for every discovery you have already made.",
+    "unlock": "archive"
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "flamecorps",
+    "age": 3,
+    "kind": "building",
+    "name": "Flamethrowers",
+    "text": "Unlocks the Flame Corps: flamethrower troops who burn whole crowds at close range. Little use against walls.",
+    "unlock": "flamecorps"
+  },
+  {
+    "id": "keystone",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Keystones",
+    "text": "All walls have twice the health, the ones standing included.",
+    "effects": [
+      {
+        "mod": "wallHealth",
+        "mul": 2
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "shadows",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Shadow Drills",
+    "text": "All your units are seen by enemy towers only from 1.5 squares closer in.",
+    "effects": [
+      {
+        "mod": "stealth",
+        "add": 1.5
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "ley",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Ley Lines",
+    "text": "All units heal 2 health a second, but move 5% slower.",
+    "effects": [
+      {
+        "mod": "unitRegen",
+        "add": 2
+      },
+      {
+        "mod": "unitSpeed",
+        "mul": 0.95
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "frontier",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Frontier Spirit",
+    "text": "Your city grows 25% faster, but all buildings cost 10% more.",
+    "effects": [
+      {
+        "mod": "growth",
+        "add": 0.25
+      },
+      {
+        "mod": "cost",
+        "mul": 1.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "taxation",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Taxation",
+    "text": "All houses earn 40% more gold, but your city grows 10% slower.",
+    "effects": [
+      {
+        "mod": "houseGold",
+        "mul": 1.4
+      },
+      {
+        "mod": "growth",
+        "add": -0.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "veterans",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Veterans",
+    "text": "All units have 15% more health and deal 5% more damage.",
+    "effects": [
+      {
+        "mod": "unitHealth",
+        "mul": 1.15
+      },
+      {
+        "mod": "unitDamage",
+        "mul": 1.05
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "longbarrels",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Long Barrels",
+    "text": "All towers reach 1.5 squares further, but reload 10% slower.",
+    "effects": [
+      {
+        "mod": "towerRange",
+        "add": 1.5
+      },
+      {
+        "mod": "towerReload",
+        "mul": 1.1
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "demolition",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Demolition",
+    "text": "All units deal 40% more damage to buildings, but 10% less to everything.",
+    "effects": [
+      {
+        "mod": "siege",
+        "mul": 1.4
+      },
+      {
+        "mod": "unitDamage",
+        "mul": 0.9
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "rations",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Iron Rations",
+    "text": "Every army building supports one more unit, but all units move 5% slower.",
+    "effects": [
+      {
+        "mod": "armySize",
+        "add": 1
+      },
+      {
+        "mod": "unitSpeed",
+        "mul": 0.95
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "warehouses",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Warehouses",
+    "text": "All buildings cost 10% less, but your city grows 10% slower.",
+    "effects": [
+      {
+        "mod": "cost",
+        "mul": 0.9
+      },
+      {
+        "mod": "growth",
+        "add": -0.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "overclock",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Overclocking",
+    "text": "All towers reload 30% faster, but all buildings have 10% less health.",
+    "effects": [
+      {
+        "mod": "towerReload",
+        "mul": 0.7
+      },
+      {
+        "mod": "structureHealth",
+        "mul": 0.9
+      }
+    ],
+    "age": 4
+  },
+  {
+    "id": "bloodoath",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Blood Oath",
+    "text": "All units deal 25% more damage, but have 10% less health.",
+    "effects": [
+      {
+        "mod": "unitDamage",
+        "mul": 1.25
+      },
+      {
+        "mod": "unitHealth",
+        "mul": 0.9
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "phalanx",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Phalanx",
+    "text": "All units have 30% more health, but move 10% slower.",
+    "effects": [
+      {
+        "mod": "unitHealth",
+        "mul": 1.3
+      },
+      {
+        "mod": "unitSpeed",
+        "mul": 0.9
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "charters",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Guild Charters",
+    "text": "All buildings cost 15% less.",
+    "effects": [
+      {
+        "mod": "cost",
+        "mul": 0.85
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "soil",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Rich Soil",
+    "text": "All houses earn 25% more gold.",
+    "effects": [
+      {
+        "mod": "houseGold",
+        "mul": 1.25
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "lodge",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Masons' Lodge",
+    "text": "All buildings, walls and towers repair themselves twice as fast.",
+    "effects": [
+      {
+        "mod": "regen",
+        "mul": 2
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "medicine",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Field Medicine",
+    "text": "All units heal 1 health every second, even in battle.",
+    "effects": [
+      {
+        "mod": "unitRegen",
+        "add": 1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "boomtown",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Boom Town",
+    "text": "Your city grows 15% faster.",
+    "effects": [
+      {
+        "mod": "growth",
+        "add": 0.15
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "ballistics",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Ballistics",
+    "text": "All towers reach 1 square further and deal 10% more damage.",
+    "effects": [
+      {
+        "mod": "towerRange",
+        "add": 1
+      },
+      {
+        "mod": "towerDamage",
+        "mul": 1.1
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "rapidfire",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Rapid Fire",
+    "text": "All towers reload 25% faster, but deal 10% less damage.",
+    "effects": [
+      {
+        "mod": "towerReload",
+        "mul": 0.75
+      },
+      {
+        "mod": "towerDamage",
+        "mul": 0.9
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "standing",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Standing Army",
+    "text": "Every army building supports one more unit, but raises them 10% slower.",
+    "effects": [
+      {
+        "mod": "armySize",
+        "add": 1
+      },
+      {
+        "mod": "spawnTime",
+        "mul": 1.1
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "enlightenment",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Enlightenment",
+    "text": "All science rises by 30%, but all gold falls by 10%.",
+    "effects": [
+      {
+        "mod": "science",
+        "mul": 1.3
+      },
+      {
+        "mod": "gold",
+        "mul": 0.9
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "mercantilism",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Mercantilism",
+    "text": "All gold rises by 25%, but all science falls by 10%.",
+    "effects": [
+      {
+        "mod": "gold",
+        "mul": 1.25
+      },
+      {
+        "mod": "science",
+        "mul": 0.9
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "concrete",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Reinforced Concrete",
+    "text": "All buildings and walls have 40% more health, the ones standing included.",
+    "effects": [
+      {
+        "mod": "structureHealth",
+        "mul": 1.4
+      }
+    ],
+    "age": 3
+  },
+  {
+    "id": "assembly",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Assembly Lines",
+    "text": "All army buildings raise units 35% faster.",
+    "effects": [
+      {
+        "mod": "spawnTime",
+        "mul": 0.65
+      }
+    ],
+    "age": 3
+  },
+  {
+    "id": "totalwar",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Total War",
+    "text": "All units deal 20% more damage, and 20% more again to buildings.",
+    "effects": [
+      {
+        "mod": "unitDamage",
+        "mul": 1.2
+      },
+      {
+        "mod": "siege",
+        "mul": 1.2
+      }
+    ],
+    "age": 4
+  },
+  {
+    "id": "satellites",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Satellites",
+    "text": "All towers reach 2 squares further, the Center Tower included.",
+    "effects": [
+      {
+        "mod": "towerRange",
+        "add": 2
+      }
+    ],
+    "age": 4
+  },
+  {
+    "id": "automation",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Automation",
+    "text": "All buildings cost 25% less and are finished in half the time.",
+    "effects": [
+      {
+        "mod": "cost",
+        "mul": 0.75
+      },
+      {
+        "mod": "buildTime",
+        "mul": 0.5
+      }
+    ],
+    "age": 4
+  },
+  {
+    "id": "march",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Forced March",
+    "text": "All units move 10% faster.",
+    "effects": [
+      {
+        "mod": "unitSpeed",
+        "mul": 1.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "whetstones",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Whetstones",
+    "text": "All units deal 10% more damage.",
+    "effects": [
+      {
+        "mod": "unitDamage",
+        "mul": 1.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "masonry",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Masonry",
+    "text": "All buildings and walls have 25% more health, the ones standing included.",
+    "effects": [
+      {
+        "mod": "structureHealth",
+        "mul": 1.25
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "trade",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Trade Routes",
+    "text": "All gold income rises by 10%.",
+    "effects": [
+      {
+        "mod": "gold",
+        "mul": 1.1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "scribes",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Scribes",
+    "text": "All science rises by 15%.",
+    "effects": [
+      {
+        "mod": "science",
+        "mul": 1.15
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "architects",
+    "tier": 1,
+    "kind": "modifier",
+    "name": "Architects",
+    "text": "New buildings are finished in half the time.",
+    "effects": [
+      {
+        "mod": "buildTime",
+        "mul": 0.5
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "frost",
+    "tier": 2,
+    "kind": "building",
+    "name": "Frost Tower",
+    "text": "Unlocks the Frost Tower: every enemy in range is chilled to half speed, and strikes at half speed too.",
+    "effects": [],
+    "unlock": "frost",
+    "age": 1
+  },
+  {
+    "id": "lightning",
+    "tier": 2,
+    "kind": "building",
+    "name": "Lightning Tower",
+    "text": "Unlocks the Lightning Tower: a bolt that leaps from enemy to enemy, hitting up to five.",
+    "effects": [],
+    "unlock": "lightning",
+    "age": 1
+  },
+  {
+    "id": "shrine",
+    "tier": 2,
+    "kind": "building",
+    "name": "Shrine",
+    "text": "Unlocks the Shrine: it heals your buildings, houses, tower and units nearby.",
+    "effects": [],
+    "unlock": "shrine",
+    "age": 1
+  },
+  {
+    "id": "market",
+    "tier": 2,
+    "kind": "building",
+    "name": "Trade",
+    "text": "Unlocks the Market: earns gold for every house of yours around it. Build it in a busy district.",
+    "effects": [],
+    "unlock": "market",
+    "age": 1
+  },
+  {
+    "id": "observatory",
+    "tier": 2,
+    "kind": "building",
+    "name": "Astronomy",
+    "text": "Unlocks the Observatory: plenty of science, and more for every mountain around it.",
+    "effects": [],
+    "unlock": "observatory",
+    "age": 1
+  },
+  {
+    "id": "bastion",
+    "tier": 2,
+    "kind": "building",
+    "name": "Fortification",
+    "text": "Unlocks the Bastion: a wall more than three times as tough as an ordinary one.",
+    "effects": [],
+    "unlock": "bastion",
+    "age": 1
+  },
+  {
+    "id": "spearhall",
+    "tier": 2,
+    "kind": "building",
+    "name": "Spear Throwers",
+    "text": "Unlocks the Spear Hall: spearmen who, when struck, hurl a spear that pierces everything in a line.",
+    "effects": [],
+    "unlock": "spearhall",
+    "age": 1
+  },
+  {
+    "id": "stable",
+    "tier": 2,
+    "kind": "building",
+    "name": "Horsemanship",
+    "text": "Unlocks the Stable: knights whose first strike after a gallop hits three times as hard.",
+    "effects": [],
+    "unlock": "stable",
+    "age": 1
+  },
+  {
+    "id": "workshop",
+    "tier": 2,
+    "kind": "building",
+    "name": "Siege Engines",
+    "text": "Unlocks the Siege Workshop: catapults that lob boulders at buildings from beyond crossbow range.",
+    "effects": [],
+    "unlock": "workshop",
+    "age": 1
+  },
+  {
+    "id": "monastery",
+    "tier": 2,
+    "kind": "building",
+    "name": "Monasticism",
+    "text": "Unlocks the Monastery: monks who walk with your army and heal it.",
+    "effects": [],
+    "unlock": "monastery",
+    "age": 1
+  },
+  {
+    "id": "chainmail",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Chainmail",
+    "text": "All units have 20% more health.",
+    "effects": [
+      {
+        "mod": "unitHealth",
+        "mul": 1.2
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "drill",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Drill Sergeants",
+    "text": "All army buildings raise units 25% faster.",
+    "effects": [
+      {
+        "mod": "spawnTime",
+        "mul": 0.8
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "engineering",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Engineering",
+    "text": "All towers reach 1 square further, the Center Tower included.",
+    "effects": [
+      {
+        "mod": "towerRange",
+        "add": 1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "clockwork",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Clockwork",
+    "text": "All towers reload 15% faster.",
+    "effects": [
+      {
+        "mod": "towerReload",
+        "mul": 0.85
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "roads",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Roads",
+    "text": "All your units march over mountains on new-cut passes, and cross forest and stone at full speed.",
+    "effects": [
+      {
+        "mod": "roads",
+        "add": 1
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "rams",
+    "tier": 2,
+    "kind": "modifier",
+    "name": "Battering Rams",
+    "text": "All units deal 50% more damage to buildings.",
+    "effects": [
+      {
+        "mod": "siege",
+        "mul": 1.5
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "cannon",
+    "tier": 3,
+    "kind": "building",
+    "name": "Gunpowder",
+    "text": "Unlocks the Cannon Tower: long-range shells that blast every enemy near where they land.",
+    "effects": [],
+    "unlock": "cannon",
+    "age": 2
+  },
+  {
+    "id": "obelisk",
+    "tier": 3,
+    "kind": "building",
+    "name": "Obelisk",
+    "text": "Unlocks the Obelisk: a beam that locks onto one enemy and burns hotter the longer it holds.",
+    "effects": [],
+    "unlock": "obelisk",
+    "age": 1
+  },
+  {
+    "id": "bank",
+    "tier": 3,
+    "kind": "building",
+    "name": "Banking",
+    "text": "Unlocks the Bank: pays interest on the gold you have saved.",
+    "effects": [],
+    "unlock": "bank",
+    "age": 2
+  },
+  {
+    "id": "academy",
+    "tier": 3,
+    "kind": "building",
+    "name": "Academy",
+    "text": "Unlocks the Academy: a great deal of science, wherever it stands.",
+    "effects": [],
+    "unlock": "academy",
+    "age": 2
+  },
+  {
+    "id": "powder",
+    "tier": 3,
+    "kind": "building",
+    "name": "Black Powder",
+    "text": "Unlocks the Powder House: sappers who run at walls and blow them apart.",
+    "effects": [],
+    "unlock": "powder",
+    "age": 2
+  },
+  {
+    "id": "lair",
+    "tier": 3,
+    "kind": "building",
+    "name": "Giants",
+    "text": "Unlocks the Giant's Lair: one giant at a time, enormous and slow. Its stomp hits everyone around it.",
+    "effects": [],
+    "unlock": "lair",
+    "age": 1
+  },
+  {
+    "id": "conscription",
+    "tier": 3,
+    "kind": "modifier",
+    "name": "Conscription",
+    "text": "Every army building supports one more unit.",
+    "effects": [
+      {
+        "mod": "armySize",
+        "add": 1
+      }
+    ],
+    "age": 3
+  },
+  {
+    "id": "artillery",
+    "tier": 3,
+    "kind": "modifier",
+    "name": "Artillery",
+    "text": "All towers deal 25% more damage.",
+    "effects": [
+      {
+        "mod": "towerDamage",
+        "mul": 1.25
+      }
+    ],
+    "age": 2
+  },
+  {
+    "id": "citadel",
+    "tier": 3,
+    "kind": "modifier",
+    "name": "Citadel",
+    "text": "Your Center Tower has 50% more health.",
+    "effects": [
+      {
+        "mod": "towerHealth",
+        "mul": 1.5
+      }
+    ],
+    "age": 1
+  },
+  {
+    "id": "golden",
+    "tier": 3,
+    "kind": "modifier",
+    "name": "Golden Age",
+    "text": "All gold and all science rise by 15%.",
+    "effects": [
+      {
+        "mod": "gold",
+        "mul": 1.15
+      },
+      {
+        "mod": "science",
+        "mul": 1.15
+      }
+    ],
+    "age": 3
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "dragons",
+    "age": 1,
+    "kind": "building",
+    "name": "Dragons",
+    "text": "Unlocks the Dragon Roost (PREMIUM, very dear): one dragon that flies over everything and breathes fire on crowds and buildings alike.",
+    "unlock": "dragons",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "ion",
+    "age": 4,
+    "kind": "building",
+    "name": "Ion Cannon",
+    "text": "Unlocks the Ion Cannon (PREMIUM, very dear): every few seconds a beam from orbit strikes the toughest enemy in a huge reach, and everything around it.",
+    "unlock": "ion",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "greatlibrary",
+    "age": 2,
+    "kind": "building",
+    "name": "Great Library",
+    "text": "Unlocks the Great Library (PREMIUM, very dear): a wonder of learning that pours out science.",
+    "unlock": "greatlibrary",
+    "weight": 0.6
+  }
 ]

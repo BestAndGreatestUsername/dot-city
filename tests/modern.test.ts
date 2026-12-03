@@ -8,7 +8,7 @@ import { buildingYield, earningAt } from '../src/sim/economy';
 import { damageCell, maxHealthAt } from '../src/sim/health';
 import { step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
-import { stepDefences } from '../src/sim/towers';
+import { markFactor, stepDefences } from '../src/sim/towers';
 import { Kind, UnitType, type GameState, type SimEvent, type Tuning, type Unit } from '../src/sim/types';
 
 const tuning = tuningJson as Tuning;
@@ -64,13 +64,14 @@ function defend(s: GameState, ticks: number): SimEvent[] {
 const U = calm.unlockables;
 
 describe('starter buildings', () => {
-  it('everyone starts with the Watchtower and Trading Post', () => {
+  it('everyone starts with the Trading Post; the Beacon Tower must be discovered', () => {
     const s = board();
     for (const k of STARTERS) expect(isLocked(s.colonies[0], k)).toBe(false);
+    expect(isLocked(s.colonies[0], Kind.Watchtower)).toBe(true);
     expect(isLocked(s.colonies[0], Kind.Mortar)).toBe(true);
   });
 
-  it('Trading Posts form a network: each earns more for every other one nearby', () => {
+  it('a Trading Post earns the same small sum wherever it stands, with no bonus from neighbours', () => {
     const s = board();
     const a = place(s, 10, 5, 1, Kind.TradingPost);
     const alone = buildingYield(s, calm, a, 1, Kind.TradingPost).gold;
@@ -78,10 +79,10 @@ describe('starter buildings', () => {
     place(s, 10, 8, 1, Kind.TradingPost);
     const linked = buildingYield(s, calm, a, 1, Kind.TradingPost).gold;
     expect(alone).toBeCloseTo(U.tradingpost.gold!, 5);
-    expect(linked).toBeCloseTo(U.tradingpost.gold! + 2 * U.tradingpost.per!, 5);
+    expect(linked).toBeCloseTo(U.tradingpost.gold!, 5);
   });
 
-  it('a Watchtower spots assassins for every tower around it', () => {
+  it('a Beacon Tower spots assassins for every tower around it', () => {
     const blind = board();
     place(blind, 14, 5, 1, Kind.Crossbow);
     const sneak = unit(blind, 2, UnitType.Assassin, 17.5, 5.5, 500);
@@ -95,8 +96,17 @@ describe('starter buildings', () => {
     defend(watched, 20);
     expect(seen.hp).toBeLessThan(500 - 2 * calm.defence.crossbow.damage);
   });
+  it('a Beacon Tower lights enemies up: only towers of its own colony hit them harder', () => {
+    const s = board();
+    place(s, 15, 7, 1, Kind.Watchtower);
+    const foe = unit(s, 2, UnitType.Warrior, 17.5, 6.5, 1000);
+    defend(s, 3);
+    expect(foe.markedBy).toBe(1);
+    expect(markFactor(calm, foe, 1, s.tick)).toBeCloseTo(1 + U.watchtower.markBonus!, 5);
+    expect(markFactor(calm, foe, 3, s.tick)).toBe(1);
+    expect(markFactor(calm, foe, 1, s.tick + 1000)).toBe(1);
+  });
 });
-
 describe('modern towers', () => {
   it('the Mortar shells the thickest crowd in reach, but nothing too close', () => {
     const s = board();
@@ -238,16 +248,20 @@ describe('modern towers', () => {
 });
 
 describe('modern armies and economy', () => {
-  it('drones fly into enemy towers and blow up with them', () => {
+  it('drones fly into one enemy tower and damage only that building', () => {
     const s = board();
     const tower = place(s, 30, 5, 2, Kind.Crossbow);
+    const beside = place(s, 31, 5, 2, Kind.Wall);
     s.colonies[0].order = 2;
     const drone = unit(s, 1, UnitType.Drone, 20.5, 5.5);
     const before = s.hp[tower];
+    const wallBefore = s.hp[beside];
     const events: SimEvent[] = [];
     for (let i = 0; i < 60 && drone.hp > 0; i++) step(s, calm, events);
     expect(drone.hp).toBeLessThanOrEqual(0);
-    expect(s.hp[tower] < before || s.kind[tower] !== Kind.Crossbow).toBe(true);
+    expect(s.hp[tower]).toBeLessThan(before);
+    expect(s.kind[tower]).toBe(Kind.Crossbow); // damaged, not destroyed
+    expect(s.hp[beside]).toBe(wallBefore);
   });
 
   it('rocket troopers wreck heavy units', () => {
