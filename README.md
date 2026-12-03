@@ -281,7 +281,7 @@ Everything you hear is synthesised in the browser (no audio files):
 
 ### The ages
 
-Each colony moves through the ages on its own, by how many discoveries it has made: **Medieval** (the start, with its magic: Frost and Lightning Towers, the Obelisk, the Shrine, monks and giants), **Gunpowder** at 3 discoveries, **Industrial** at 5 and **Modern** at 7. Entering an age gives nothing for free: the next discovery you earn offers that age's buildings. Medieval usually lasts about 10 minutes. Research offers only what your age (or an earlier one) knows. The colony list shows each colony's age.
+Each colony moves through the ages on its own, by how many discoveries it has made: **Medieval** (the start, with its magic: Frost and Lightning Towers, the Obelisk, the Shrine, monks and giants), **Gunpowder** at 3 discoveries, **Industrial** at 6 and **Modern** at 9. Entering an age gives nothing for free: the next discovery you earn offers that age's buildings. Medieval usually lasts about 10 minutes. Research offers only what your age (or an earlier one) knows. The colony list shows each colony's age.
 
 Anti-air only matters once there is something in the sky. Nobody gets it for free: the moment anyone builds an **Airfield** or a **Helipad**, the **AA Battery** starts turning up in research for everyone from the Gunpowder age on, and often (eight times as likely as an ordinary option). A message says so.
 

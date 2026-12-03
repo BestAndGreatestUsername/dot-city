@@ -1055,11 +1055,11 @@
     },
     {
       "name": "Industrial",
-      "discoveries": 5
+      "discoveries": 6
     },
     {
       "name": "Modern",
-      "discoveries": 7
+      "discoveries": 9
     }
   ],
   "modes": {
