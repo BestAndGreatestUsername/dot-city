@@ -66,10 +66,16 @@ function terrainMultiplier(s: GameState, cell: number, t: Tuning): number {
 /**
  * Sprawl: the bigger a colony already is, the slower it grows. At `sprawlSize` squares it grows
  * at half speed, and it keeps slowing from there, so a huge city cannot snowball into unlimited
- * gold and science.
+ * gold and science. Every time the colony takes faster growth instead of a discovery, that
+ * point moves further out too, so the city keeps growing well for longer before it settles.
  */
 export function sprawlFactor(colony: Colony, t: Tuning): number {
-  return 1 / (1 + Math.pow(colonySize(colony) / t.growth.sprawlSize, t.growth.sprawlPower));
+  return 1 / (1 + Math.pow(colonySize(colony) / sprawlSizeOf(colony, t), t.growth.sprawlPower));
+}
+
+/** The size at which this colony grows at half speed: further out for every growth choice. */
+export function sprawlSizeOf(colony: Colony, t: Tuning): number {
+  return t.growth.sprawlSize * (1 + colony.boosts * (t.research.growthSprawl ?? 0));
 }
 
 /**

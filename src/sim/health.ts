@@ -1,6 +1,6 @@
 // Health, damage, destruction, rubble, build-up time and defeat (D4, D9, D16).
 
-import { acts, isWall, unitMaxHp, unlockTuning } from './catalog';
+import { acts, isWall, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { addPending, ownFarmNeighbours, refreshAround, removeEdge } from './state';
 import { deltaX, deltaY } from './topo';
 import { Kind, type Colony, type GameState, type SimEvent, type Tuning } from './types';
@@ -124,13 +124,15 @@ export function stepRegen(s: GameState, t: Tuning): void {
     const full = towerMaxHealth(t, colony);
     if (colony.towerHp < full) colony.towerHp = Math.min(full, colony.towerHp + full * t.combat.towerRegenPerSecond * colony.mods.regen);
   }
-  // Field Medicine: units heal a little every second.
+  // Field Medicine: units heal a little every second. Golems mend themselves on top.
   for (const u of s.units) {
     if (u.hp <= 0) continue;
     const colony = s.colonies[u.owner - 1];
-    if (!colony || colony.mods.unitRegen <= 0) continue;
+    if (!colony) continue;
+    const heal = colony.mods.unitRegen + (unitTuning(t, u.type).regen ?? 0);
+    if (heal <= 0) continue;
     const full = unitMaxHp(t, colony, u.type);
-    if (u.hp < full) u.hp = Math.min(full, u.hp + colony.mods.unitRegen);
+    if (u.hp < full) u.hp = Math.min(full, u.hp + heal);
   }
 }
 

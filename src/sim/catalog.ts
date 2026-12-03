@@ -85,6 +85,15 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.FlameCorps]: 'flamecorps',
   [Kind.SniperSchool]: 'snipers',
   [Kind.EngineerCorps]: 'engineers',
+  [Kind.GolemForge]: 'golems',
+  [Kind.ElephantPen]: 'elephants',
+  [Kind.Armory]: 'armory',
+  [Kind.MechBay]: 'mechs',
+  [Kind.Decoy]: 'decoy',
+  [Kind.DreadTotem]: 'totem',
+  [Kind.Forester]: 'forester',
+  [Kind.Causeway]: 'causeway',
+  [Kind.Terraformer]: 'terraformer',
 };
 
 /** Buildings everyone has from the start, beside Wall, Farm, Research and Crossbow Tower. */
@@ -127,6 +136,10 @@ export const PRODUCES: Record<number, number> = {
   [Kind.FlameCorps]: UnitType.Flamer,
   [Kind.SniperSchool]: UnitType.Sniper,
   [Kind.EngineerCorps]: UnitType.Engineer,
+  [Kind.GolemForge]: UnitType.Golem,
+  [Kind.ElephantPen]: UnitType.Elephant,
+  [Kind.Armory]: UnitType.Juggernaut,
+  [Kind.MechBay]: UnitType.Mech,
 };
 export const PRODUCERS: number[] = Object.keys(PRODUCES).map(Number);
 
@@ -158,6 +171,10 @@ export const UNIT_KEY: Record<number, string> = {
   [UnitType.Flamer]: 'flamer',
   [UnitType.Sniper]: 'sniper',
   [UnitType.Engineer]: 'engineer',
+  [UnitType.Golem]: 'golem',
+  [UnitType.Elephant]: 'elephant',
+  [UnitType.Juggernaut]: 'juggernaut',
+  [UnitType.Mech]: 'mech',
 };
 
 export function unitTuning(t: Tuning, type: number): UnitTuning {
@@ -195,13 +212,16 @@ export const ATTACKING: number[] = [
   Kind.EMP,
   Kind.Laser,
   Kind.Volley,
+  Kind.DreadTotem,
 ];
 /** Buildings that help their own side instead: towers that boost or heal, and the production and power boosters. */
-export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex, Kind.ShieldGen];
+export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex, Kind.ShieldGen, Kind.Decoy];
 export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.LumberMill, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor];
 export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen, Kind.DataCenter, Kind.Archive];
 /** Modern towers that run faster on a Power Plant's grid (the Power Grid combo). */
 export const GRID_TOWERS: number[] = [Kind.Tesla, Kind.Laser, Kind.SAM, Kind.EMP, Kind.ShieldGen];
+/** Buildings that reshape the land around them: plant forest, fill in water, level mountains. */
+export const TERRAIN: number[] = [Kind.Forester, Kind.Causeway, Kind.Terraformer];
 /** Buildings that speed up the growth of the city around them. */
 export const GROWTH: number[] = [Kind.Plaza];
 
@@ -224,7 +244,7 @@ export function unlockTuning(t: Tuning, kind: number): UnlockTuning | null {
 }
 
 export function categoryOf(kind: number): Category {
-  if (kind === Kind.Farm || ECONOMY.includes(kind) || GROWTH.includes(kind) || kind === Kind.PowerPlant) return 'economy';
+  if (kind === Kind.Farm || ECONOMY.includes(kind) || GROWTH.includes(kind) || TERRAIN.includes(kind) || kind === Kind.PowerPlant) return 'economy';
   if (kind === Kind.Factory) return 'army';
   if (kind === Kind.Research || SCIENCE.includes(kind)) return 'science';
   if (isProducer(kind)) return 'army';
@@ -249,7 +269,7 @@ export function isProducer(kind: number): boolean {
 
 /** Buildings kept in the per-tick list: everything that shoots, raises units, or yields. */
 export function acts(kind: number): boolean {
-  return isTower(kind) || isProducer(kind) || ECONOMY.includes(kind) || SCIENCE.includes(kind) || GROWTH.includes(kind);
+  return isTower(kind) || isProducer(kind) || ECONOMY.includes(kind) || SCIENCE.includes(kind) || GROWTH.includes(kind) || TERRAIN.includes(kind);
 }
 
 /** Reach of a tower of this kind for this colony, research included. 0 for anything else. */

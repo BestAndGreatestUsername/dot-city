@@ -74,6 +74,9 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
       { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
       { kind: Kind.Harbor, name: 'HARBOR', label: 'Harbor' },
+      { kind: Kind.Forester, name: 'FORESTER', label: 'Forester' },
+      { kind: Kind.Causeway, name: 'CAUSEWAY', label: 'Causeway Works' },
+      { kind: Kind.Terraformer, name: 'TERRAFORM', label: 'Terraformer' },
     ],
   },
   {
@@ -128,6 +131,8 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.EMP, name: 'EMP', label: 'EMP Tower' },
       { kind: Kind.Laser, name: 'LASER', label: 'Laser Turret' },
       { kind: Kind.ShieldGen, name: 'SHIELD', label: 'Shield Generator' },
+      { kind: Kind.Decoy, name: 'DECOY', label: 'Decoy' },
+      { kind: Kind.DreadTotem, name: 'TOTEM', label: 'Dread Totem' },
       { kind: Kind.NukeSilo, name: 'NUKE', label: 'Nuke Silo' },
     ],
   },
@@ -161,6 +166,10 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.FlameCorps, name: 'FLAMERS', label: 'Flame Corps' },
       { kind: Kind.SniperSchool, name: 'SNIPERS', label: 'Sniper School' },
       { kind: Kind.EngineerCorps, name: 'ENGINEERS', label: 'Engineer Corps' },
+      { kind: Kind.GolemForge, name: 'GOLEMS', label: 'Golem Forge' },
+      { kind: Kind.ElephantPen, name: 'ELEPHANTS', label: 'Elephant Pen' },
+      { kind: Kind.Armory, name: 'JUGGERNAUT', label: 'Armory' },
+      { kind: Kind.MechBay, name: 'MECHS', label: 'Mech Bay' },
     ],
   },
 ];
@@ -245,6 +254,15 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.OilDerrick]: `Pumps ${U.oil.gold} gold a second anywhere, but has only ${U.oil.health} health: guard it well.`,
   [Kind.Mall]: `Earns gold for every house of yours within ${U.mall.radius} squares: put it in the heart of the city.`,
   [Kind.DataCenter]: `Makes ${U.datacenter.science} science a second, half as much again on a Power Plant's grid.`,
+  [Kind.GolemForge]: `Keeps ${cap(Kind.GolemForge)} stone golem alive: ${unitTuning(tuning, UnitType.Golem).hp} health, takes half of every blow, and mends ${unitTuning(tuning, UnitType.Golem).regen} health a second even in battle. Very slow.`,
+  [Kind.ElephantPen]: `Keeps ${cap(Kind.ElephantPen)} war elephants alive: armoured, and they trample every enemy they walk through.`,
+  [Kind.Armory]: `Keeps ${cap(Kind.Armory)} juggernauts alive: plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it.`,
+  [Kind.MechBay]: `Keeps ${cap(Kind.MechBay)} mechs alive: walking war machines, heavily armoured, that burn everything round their target.`,
+  [Kind.Decoy]: `A tough dummy fort (${U.decoy.health} health). Enemy troops attacking you go for any decoy within ${U.decoy.lure} squares of them first, away from your real buildings.`,
+  [Kind.DreadTotem]: `Every ${U.totem.cooldownSeconds} seconds every attacker within ${U.totem.range} squares turns and runs for ${U.totem.fearSeconds} seconds.`,
+  [Kind.Forester]: `Every ${U.forester.cooldownSeconds} seconds plants forest on a square of open ground within ${U.forester.radius}: woods slow attackers and feed Lumber Mills.`,
+  [Kind.Causeway]: `Every ${U.causeway.cooldownSeconds} seconds fills in a square of water within ${U.causeway.radius}, from the shore out: new land to grow on and new ways across.`,
+  [Kind.Terraformer]: `Every ${U.terraformer.cooldownSeconds} seconds levels a mountain square within ${U.terraformer.radius} into open land.`,
   [Kind.Volley]: `Range ${U.volley.range}. Looses ${U.volley.jumps} arrows at once, each at a different enemy: thins out a charging crowd.`,
   [Kind.Harbor]: `Earns ${U.harbor.gold} gold a second, +${U.harbor.per} for every square of water within ${U.harbor.radius} of it.`,
   [Kind.Archive]: `Makes ${U.archive.science} science a second, +${U.archive.per} for every discovery you have made.`,
@@ -289,6 +307,10 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Flamer]: 'Burns whole crowds at close range.',
   [UnitType.Sniper]: 'Picks off healers, banners and siege crews from far away.',
   [UnitType.Engineer]: 'Mends buildings at home and machines in the field. Never fights.',
+  [UnitType.Golem]: 'Stone: takes half of every blow and mends itself as it fights.',
+  [UnitType.Elephant]: 'Tramples every enemy it walks through.',
+  [UnitType.Juggernaut]: 'Plate armour; draws tower fire; nothing slows or stuns it.',
+  [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -335,6 +357,10 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Flamer]: ['flamethrower', 'flamethrowers'],
   [UnitType.Sniper]: ['sniper', 'snipers'],
   [UnitType.Engineer]: ['engineer', 'engineers'],
+  [UnitType.Golem]: ['golem', 'golems'],
+  [UnitType.Elephant]: ['elephant', 'elephants'],
+  [UnitType.Juggernaut]: ['juggernaut', 'juggernauts'],
+  [UnitType.Mech]: ['mech', 'mechs'],
 };
 void UNIT_KEY;
 
@@ -411,7 +437,7 @@ function playEvents(): void {
         break;
       }
       case 'blast': {
-        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire' };
+        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build' };
         sound.play(names[e.style], 1, { x: e.x, y: e.y }, ear);
         break;
       }
@@ -1728,7 +1754,7 @@ function refreshResearch(): void {
     growName.textContent = `OR: +${Math.round(tuning.research.growthChoice * 100)}% CITY GROWTH`;
     const growText = document.createElement('span');
     growText.className = 'card-text';
-    growText.textContent = `Skip the discovery: your city grows ${Math.round(tuning.research.growthChoice * 100)}% faster from now on (now ${Math.round((colony.mods.growth - 1) * 100)}% faster). It still counts towards the next age.`;
+    growText.textContent = `Skip the discovery: your city grows ${Math.round(tuning.research.growthChoice * 100)}% faster from now on (now ${Math.round((colony.mods.growth - 1) * 100)}% faster), and keeps growing well for longer: it starts to slow down ${Math.round((tuning.research.growthSprawl ?? 0) * 100)}% later. It still counts towards the next age.`;
     grow.append(growName, growText);
     grow.addEventListener('click', () => {
       applyCommand(state, tuning, { type: 'research', owner: PLAYER, choice: offerCount }, events);

@@ -219,6 +219,25 @@ function separation(s: GameState, blocks: Blocks, u: Unit): [number, number] {
   return [px * 0.9, py * 0.9];
 }
 
+/** The nearest finished Decoy of the colony being attacked within its lure range, or -1. */
+function decoyNear(s: GameState, t: Tuning, u: Unit, victim: number): number {
+  const target = s.colonies[victim - 1];
+  if (!target || target.counts[Kind.Decoy] === 0) return -1;
+  const reach = unlockTuning(t, Kind.Decoy)?.lure ?? 0;
+  const w = s.width;
+  let best = -1;
+  let bestD = reach;
+  for (const c of s.military) {
+    if (s.kind[c] !== Kind.Decoy || s.owner[c] !== victim) continue;
+    const d = dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5);
+    if (d <= bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
 /** The back line snipers pick off first. */
 const BACK_LINE: number[] = [UnitType.Monk, UnitType.Bearer, UnitType.Sapper, UnitType.Catapult, UnitType.Artillery, UnitType.Mage, UnitType.Engineer, UnitType.Sniper];
 
@@ -593,8 +612,31 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
   for (const u of s.units) {
     if (u.hp <= 0) continue;
     const def = unitTuning(t, u.type);
+    // A juggernaut shrugs off every stun, chill, daze and fright.
+    if (def.unstoppable) {
+      u.stunUntil = 0;
+      u.slowUntil = 0;
+      u.fleeUntil = 0;
+    }
     // Stunned by a Tesla Coil or an EMP: it does nothing at all (an aircraft hangs in the air).
     if ((u.stunUntil ?? 0) > s.tick) continue;
+    // A war elephant tramples every enemy it walks through.
+    if (def.trample) {
+      const hurtNow = def.trample / t.tickRate;
+      forEachNearby(blocks, u.x, u.y, 0.9, (o) => {
+        if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, u.x, u.y, o.x, o.y) > 0.9) return;
+        o.hp -= hurtNow * (unitTuning(t, o.type).armor ?? 1);
+      });
+    }
+    // Terrified by a Dread Totem: it runs straight away from it until the fear passes.
+    if ((u.fleeUntil ?? 0) > s.tick && u.owner !== 0 && !def.flies) {
+      const ax = deltaX(s, u.fleeX ?? u.x, u.x);
+      const ay = deltaY(s, u.fleeY ?? u.y, u.y);
+      const len = Math.hypot(ax, ay) || 1;
+      moveToward(s, t, u, u.x + (ax / len) * 3, u.y + (ay / len) * 3, def.speed, separation(s, blocks, u));
+      if (u.cooldown > 0) u.cooldown--;
+      continue;
+    }
     // The dead belong to nobody, and go their own way.
     if (u.owner === 0) {
       stepZombie(s, t, u, def, blocks, events);
@@ -770,7 +812,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
                 { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: damage / armor, target: enemy.id, falloff: 0.7, shot: 'magic', blast: 'magic' },
                 events,
               );
-            } else if (u.type === UnitType.Flamer) {
+            } else if (u.type === UnitType.Flamer || def.flamer) {
               // A gout of flame over the target and everyone huddled round it.
               const splash = def.splash ?? 1;
               forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
@@ -887,8 +929,10 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // Some units go for one kind of building before anything else: sappers for walls, rams for
     // towers, assassins for money and science, knights for the army buildings that raise defenders.
-    if (attacking && def.goal && s.tick >= (u.noChaseUntil ?? 0)) {
-      const goal = goalSquare(s, u, colony.order, def.goal);
+    // A Decoy of the enemy close by draws every fighter (but not the siege engines) to it first.
+    const lure = attacking && !def.noFight && u.type !== UnitType.Catapult && u.type !== UnitType.Artillery ? decoyNear(s, t, u, colony.order) : -1;
+    if (attacking && (def.goal || lure >= 0) && s.tick >= (u.noChaseUntil ?? 0)) {
+      const goal = lure >= 0 ? lure : goalSquare(s, u, colony.order, def.goal!);
       if (goal >= 0) {
         const gx = goal % w;
         const gy = (goal / w) | 0;

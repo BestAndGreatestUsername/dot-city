@@ -60,6 +60,7 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.EMP]: 0.3,
   [Kind.Laser]: 0.6,
   [Kind.Volley]: 0.7,
+  [Kind.DreadTotem]: 0.3,
 };
 
 /** How the AI spreads its army over the buildings it has unlocked. */
@@ -88,6 +89,10 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.FlameCorps]: 0.5,
   [Kind.SniperSchool]: 0.5,
   [Kind.EngineerCorps]: 0.35,
+  [Kind.GolemForge]: 0.4,
+  [Kind.ElephantPen]: 0.5,
+  [Kind.Armory]: 0.5,
+  [Kind.MechBay]: 0.5,
 };
 
 const ECONOMY_MIX: Record<number, number> = {
@@ -420,6 +425,10 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Flamer]: 3,
   [UnitType.Sniper]: 2,
   [UnitType.Engineer]: 1,
+  [UnitType.Golem]: 10,
+  [UnitType.Elephant]: 7,
+  [UnitType.Juggernaut]: 6,
+  [UnitType.Mech]: 9,
 };
 
 interface View {
@@ -686,6 +695,57 @@ function bestYieldCell(v: View, kind: number): number {
   return best;
 }
 
+/**
+ * A land shaper: the house with the most of what it works on within reach (water for a
+ * Causeway, mountains for a Terraformer, open grass for a Forester). -1 if none has enough.
+ */
+function bestTerrainCell(v: View, kind: number): number {
+  const { s } = v;
+  const w = s.width;
+  const target = kind === Kind.Causeway ? Terrain.Water : kind === Kind.Terraformer ? Terrain.Mountain : Terrain.Grass;
+  let best = -1;
+  let bestScore = 5;
+  for (const c of sample(v, 150)) {
+    let n = 0;
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const m = cellAt(s, (c % w) + dx, ((c / w) | 0) + dy);
+        if (m < 0 || s.terrain[m] !== target) continue;
+        if (kind === Kind.Forester && (s.kind[m] !== Kind.Empty || s.owner[m] !== 0)) continue;
+        if (s.kind[m] === kind) n -= 20;
+        n++;
+      }
+    }
+    if (n > bestScore) {
+      bestScore = n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** A Decoy: an edge house on the side facing the enemy, as far out as possible, not beside another decoy. */
+function bestDecoyCell(v: View): number {
+  const { s, colony } = v;
+  let best = -1;
+  let bestScore = -Infinity;
+  for (const c of v.houses) {
+    if (s.edgePos[c] < 0) continue;
+    let crowded = false;
+    for (let d = 0; d < 4; d++) {
+      const n = step(s, c, d);
+      if (n >= 0 && s.kind[n] === Kind.Decoy && s.owner[n] === colony.id) crowded = true;
+    }
+    if (crowded) continue;
+    const score = -distance(s, c, v.ex, v.ey);
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
+}
+
 /** Plaza: the house with the most open land within its reach, away from other plazas. */
 function bestPlazaCell(v: View): number {
   const { s, t, colony } = v;
@@ -937,6 +997,23 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       have: colony.counts[Kind.AABattery] + colony.counts[Kind.SAM],
       kinds: [Kind.SAM, Kind.AABattery].filter((k) => !isLocked(colony, k)),
       place: (k) => bestDefenceCell(v, towerRange(t, colony, k)),
+    },
+    {
+      // Land shapers: a Forester beside its Lumber Mills, a Causeway by the water, a Terraformer
+      // among the mountains. One or two of each, wherever there is work for them.
+      weight: 0.45,
+      want: [Kind.Forester, Kind.Causeway, Kind.Terraformer].filter((k) => !isLocked(colony, k)).length * Math.min(2, 1 + Math.floor(size / 250)),
+      have: colony.counts[Kind.Forester] + colony.counts[Kind.Causeway] + colony.counts[Kind.Terraformer],
+      kinds: byShortage(t, colony, { [Kind.Forester]: colony.counts[Kind.LumberMill] > 0 ? 1 : 0.3, [Kind.Causeway]: 1, [Kind.Terraformer]: 1 }),
+      place: (k) => bestTerrainCell(v, k),
+    },
+    {
+      // A Decoy or two out in front, once its enemies are coming.
+      weight: 0.5,
+      want: isLocked(colony, Kind.Decoy) ? 0 : Math.min(3, 1 + Math.floor(size / 200)),
+      have: colony.counts[Kind.Decoy],
+      kinds: [Kind.Decoy],
+      place: () => bestDecoyCell(v),
     },
     {
       // A Shield Generator over the densest cluster of buildings, once there is something to guard.

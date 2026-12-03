@@ -1,4 +1,13 @@
 [
+  {"tier":1,"effects":[],"id":"golems","age":1,"kind":"building","name":"Stone Golems","text":"Unlocks the Golem Forge: a stone golem, slow and enormous, that takes half of every blow and mends itself as it fights.","unlock":"golems"},
+  {"tier":1,"effects":[],"id":"totem","age":1,"kind":"building","name":"Dread Totems","text":"Unlocks the Dread Totem: every 8 seconds it terrifies the attackers near it, and they run away for a moment.","unlock":"totem"},
+  {"tier":1,"effects":[],"id":"forester","age":1,"kind":"building","name":"Forestry","text":"Unlocks the Forester: plants forest on open ground around it. Woods slow attackers and feed Lumber Mills.","unlock":"forester"},
+  {"tier":1,"effects":[],"id":"elephants","age":2,"kind":"building","name":"War Elephants","text":"Unlocks the Elephant Pen: armoured war elephants that trample every enemy they walk through.","unlock":"elephants"},
+  {"tier":1,"effects":[],"id":"decoy","age":2,"kind":"building","name":"Decoys","text":"Unlocks the Decoy: a tough dummy fort. Enemy troops attacking you go for any decoy near them first.","unlock":"decoy"},
+  {"tier":1,"effects":[],"id":"causeway","age":2,"kind":"building","name":"Causeways","text":"Unlocks the Causeway Works: fills in the water around it, square by square, opening new land and new crossings.","unlock":"causeway"},
+  {"tier":1,"effects":[],"id":"armory","age":3,"kind":"building","name":"Heavy Armour","text":"Unlocks the Armory: juggernauts in plate that draw tower fire and that nothing can slow, stun or frighten.","unlock":"armory"},
+  {"tier":1,"effects":[],"id":"terraformer","age":3,"kind":"building","name":"Terraforming","text":"Unlocks the Terraformer: levels the mountains around it, square by square, into open land.","unlock":"terraformer"},
+  {"tier":1,"effects":[],"id":"mechs","age":4,"kind":"building","name":"Mechs","text":"Unlocks the Mech Bay: walking war machines, heavily armoured, that burn everything round their target.","unlock":"mechs"},
   {"id":"ballista","tier":1,"kind":"building","name":"Ballista","text":"Unlocks the Ballista: the longest reach of any tower. It hurls huge bolts at the toughest enemy in sight.","effects":[],"unlock":"ballista","age":1},
   {"id":"flame","tier":1,"kind":"building","name":"Flame Tower","text":"Unlocks the Flame Tower: short range, but it scorches every enemy near it at once. Death to hound packs.","effects":[],"unlock":"flame","age":1},
   {"id":"bell","tier":1,"kind":"building","name":"Bell Tower","text":"Unlocks the Bell Tower: it rings, and every tower near it reloads 40% faster.","effects":[],"unlock":"bell","age":1},

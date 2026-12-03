@@ -165,7 +165,20 @@ const ENGINEERS = ['...M....', '..MMM...', '...M.kk.', '.HRRRrk.', 'HRRRRRRr', '
 const FLAMER_UNIT = ['..MM..', '..ff..', '.RRRMo', '.RRRMO', '..rr..', '.p.p..'];
 const SNIPER_UNIT = ['..rr..', '..ffMM', '.RRRk.', '.RRR..', '..rr..', '.p.p..'];
 const ENGINEER_UNIT = ['..yy..', '..ff..', '.RRRkM', '.RRRk.', '..rr..', '.p.p..'];
-const DRONE_UNIT =['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
+const GOLEMFORGE = ['..KKKK..', '.KKRRKK.', 'KKKppKKK', 'KK.oO.KK', 'KK.Oo.KK', 'KKKKKKKK', 'KKKddKKK', 'DDDDDDDD'];
+const ELEPHANTPEN = ['........', 'k.k..k.k', 'kkkkkkkk', '.HRRRr..', 'HRRRRRr.', '.WWWWw.K', '.WdWWwKK', 'kkkkkkkk'];
+const ARMORY = ['.SSSSSS.', 'SMMMMMMS', 'SMRRRRMS', 'SMRMMRMS', 'SMRRRRMS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
+const MECHBAY = ['M..MM..M', 'MMMMMMMM', 'M.MRRM.M', 'SSSSSSSS', 'SMpMpMpS', 'SSSSSSSS', 'SSSddSSS', 'DDDDDDDD'];
+const DECOY = ['..R.....', '..RR....', '..R.....', 'SSRSSSs.', 'SkSkSkS.', 'SSSSSSs.', 'SkSkSkS.', 'kkkkkkkk'];
+const TOTEM = ['..pVVp..', '..VeeV..', '..pVVp..', '..vRRv..', '..VVVV..', '..vRRv..', '..VVVV..', '.DDDDDD.'];
+const FORESTER = ['.LG..GL.', 'GGGLGGGG', '.Gt..tG.', '..HRr...', '.HRRRr..', '.WWWWw..', '.WdWWw..', 'kkkkkkkk'];
+const CAUSEWAY = ['QqQQqQQq', 'QQSSSSQQ', 'qSSSSSSq', 'SSkkkkSS', 'SSSSSSSS', 'qSSSSSSq', 'QQSSSSQQ', 'QqQQqQQq'];
+const TERRAFORMER = ['...MM...', '..MMMM..', '.M.MM.M.', 'K..MM..K', 'KK.MM.KK', 'SSSSSSSS', 'SMRRRRMS', 'DDDDDDDD'];
+const GOLEM_UNIT = ['..KKKK..', '.KKoOKK.', '..KKKK..', 'KKKRRKKK', 'K.KKKK.K', 'K.KKKK.K', '..KK.KK.', '.KKK.KKK'];
+const ELEPHANT_UNIT = ['........', '..RR....', 'bbbbbbb.', 'bpbbbbbb', 'Wbbbbbbb', 'Wbbbbbb.', '.bb..bb.', '.bb..bb.'];
+const JUGGERNAUT_UNIT = ['..MM..', '.MppM.', 'MRRRMM', 'MRRRMM', '.MMMM.', '.M..M.'];
+const MECH_UNIT = ['..MMMM..', '..MpZM..', '.MMMMMMo', 'MMRRRRMO', '.MRRRRM.', '..MMMM..', '.MM..MM.', '.MM..MM.'];
+const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
@@ -283,6 +296,10 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Flamer]: FLAMER_UNIT,
     [UnitType.Sniper]: SNIPER_UNIT,
     [UnitType.Engineer]: ENGINEER_UNIT,
+    [UnitType.Golem]: GOLEM_UNIT,
+    [UnitType.Elephant]: ELEPHANT_UNIT,
+    [UnitType.Juggernaut]: JUGGERNAUT_UNIT,
+    [UnitType.Mech]: MECH_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -376,6 +393,15 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.FlameCorps]: paint(FLAMECORPS, colors),
       [Kind.SniperSchool]: paint(SNIPERSCHOOL, colors),
       [Kind.EngineerCorps]: paint(ENGINEERS, colors),
+      [Kind.GolemForge]: paint(GOLEMFORGE, colors),
+      [Kind.ElephantPen]: paint(ELEPHANTPEN, colors),
+      [Kind.Armory]: paint(ARMORY, colors),
+      [Kind.MechBay]: paint(MECHBAY, colors),
+      [Kind.Decoy]: paint(DECOY, colors),
+      [Kind.DreadTotem]: paint(TOTEM, colors),
+      [Kind.Forester]: paint(FORESTER, colors),
+      [Kind.Causeway]: paint(CAUSEWAY, colors),
+      [Kind.Terraformer]: paint(TERRAFORMER, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),
@@ -404,6 +430,10 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Flamer]: both(FLAMER_UNIT),
       [UnitType.Sniper]: both(SNIPER_UNIT),
       [UnitType.Engineer]: both(ENGINEER_UNIT),
+      [UnitType.Golem]: both(GOLEM_UNIT),
+      [UnitType.Elephant]: both(ELEPHANT_UNIT),
+      [UnitType.Juggernaut]: both(JUGGERNAUT_UNIT),
+      [UnitType.Mech]: both(MECH_UNIT),
     },
     unitsWalk,
     unitsFlash,

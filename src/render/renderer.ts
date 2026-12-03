@@ -112,7 +112,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   flame: 240,
 };
 /** How long each kind of blast lasts. */
-const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420 };
+const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500 };
 
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
@@ -1838,6 +1838,31 @@ export class Renderer {
         }
         this.ring(cx, cy, radius * (0.2 + 0.9 * p), Math.max(z, Math.round((1 - p) * 3) * z), PAL.scienceLight, 1 - p);
         this.ring(cx, cy, radius * Math.max(0, 0.9 * p - 0.1), z, PAL.science, (1 - p) * 0.7);
+        break;
+      }
+      case 'fear': {
+        // A dark ripple of dread rolling outwards, with ghostly wisps rising.
+        this.ring(cx, cy, radius * (0.2 + 0.85 * p), Math.max(z, Math.round((1 - p) * 3) * z), PAL.voidDark, 1 - p);
+        this.ring(cx, cy, radius * (0.1 + 0.6 * p), z, PAL.void, (1 - p) * 0.7);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          g.globalAlpha = 1 - p;
+          g.fillStyle = i % 2 ? PAL.void : PAL.paper;
+          g.fillRect(Math.round(cx + Math.cos(a) * radius * 0.6 - z / 2), Math.round(cy + Math.sin(a) * radius * 0.6 - p * size - z / 2), z, 2 * z);
+        }
+        g.globalAlpha = 1;
+        break;
+      }
+      case 'terrain': {
+        // Dust and clods as the land is reshaped.
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const d = radius * (0.3 + 0.7 * p);
+          g.globalAlpha = 1 - p;
+          g.fillStyle = i % 2 ? PAL.rockLight : PAL.trunk;
+          g.fillRect(Math.round(cx + Math.cos(a) * d - z / 2), Math.round(cy + Math.sin(a) * d - p * size * 0.5 - z / 2), z, z);
+        }
+        g.globalAlpha = 1;
         break;
       }
       case 'tesla':

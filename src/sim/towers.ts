@@ -18,16 +18,17 @@
 //
 // Towers do nothing while under construction (D9). Cut-off towers keep firing (D5).
 
-import { GRID_TOWERS, isProducer, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { GRID_TOWERS, isProducer, TERRAIN, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { refreshAround } from './state';
 import { powered } from './economy';
 import { damageCell, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
-import { cellAt, deltaX, deltaY, dist, wrapPoint } from './topo';
+import { cellAt, deltaX, deltaY, dist, step as stepCell, wrapPoint } from './topo';
 import { deadField } from './modes';
 import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
 import { fireShell } from './shells';
-import { Kind, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
 function bellFactor(s: GameState, t: Tuning, owner: number, x: number, y: number): number {
@@ -187,6 +188,50 @@ function stepShells(s: GameState, t: Tuning, blocks: Blocks | null, events: SimE
   s.shells.length = keep;
 }
 
+/**
+ * The land shapers. The nearest square within reach that this kind of building works on:
+ *   Forester     open, unowned grass becomes forest
+ *   Causeway     water becomes grass (never the last square of a lake: it only fills water that
+ *                touches land, so it builds out from the shore)
+ *   Terraformer  a mountain becomes grass
+ * Returns the cell changed, or -1 when there is nothing left to do.
+ */
+function reshapeLand(s: GameState, kind: number, c: number, radius: number): number {
+  const w = s.width;
+  const cx = c % w;
+  const cy = (c / w) | 0;
+  let best = -1;
+  let bestD = Infinity;
+  const r = Math.ceil(radius);
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const n = cellAt(s, cx + dx, cy + dy);
+      if (n < 0) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > radius || d >= bestD) continue;
+      const ground = s.terrain[n];
+      let fits = false;
+      if (kind === Kind.Forester) fits = ground === Terrain.Grass && s.kind[n] === Kind.Empty && s.owner[n] === 0;
+      else if (kind === Kind.Terraformer) fits = ground === Terrain.Mountain;
+      else if (kind === Kind.Causeway && ground === Terrain.Water) {
+        for (let k = 0; k < 4 && !fits; k++) {
+          const m = stepCell(s, n, k);
+          if (m >= 0 && s.terrain[m] !== Terrain.Water) fits = true;
+        }
+      }
+      if (!fits) continue;
+      bestD = d;
+      best = n;
+    }
+  }
+  if (best < 0) return -1;
+  s.terrain[best] = kind === Kind.Forester ? Terrain.Forest : Terrain.Grass;
+  // New land may be grown onto, and paths may have changed.
+  refreshAround(s, best);
+  s.navDirty = true;
+  return best;
+}
+
 /** Shatter combo: damage multiplier of shells against a chilled enemy. */
 export const SHATTER = 1.5;
 /** Power Grid combo: reload multiplier for modern towers near a Power Plant. */
@@ -338,7 +383,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
       if (s.timer[c] > 1e-6) continue;
     }
     // Shrines and missile silos work with or without enemies about; everything else needs a target.
-    if (!blocks && kind !== Kind.Shrine && kind !== Kind.MissileSilo && kind !== Kind.NukeSilo) continue;
+    if (!blocks && kind !== Kind.Shrine && kind !== Kind.MissileSilo && kind !== Kind.NukeSilo && !TERRAIN.includes(kind)) continue;
 
     let reload = 0;
     switch (kind) {
@@ -431,6 +476,36 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
           events,
         );
         reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.DreadTotem: {
+        // Terror: every attacker near it turns and runs for a moment (juggernauts excepted).
+        if (!spec) break;
+        const until = s.tick + Math.round((spec.fearSeconds ?? 2) * t.tickRate);
+        let scared = 0;
+        enemiesIn(x, y, owner, range, (u) => {
+          if (unitTuning(t, u.type).unstoppable) return;
+          u.fleeUntil = until;
+          u.fleeX = x;
+          u.fleeY = y;
+          scared++;
+        });
+        if (scared === 0) break;
+        events.push({ type: 'blast', x, y, radius: range, style: 'fear' });
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Forester:
+      case Kind.Causeway:
+      case Kind.Terraformer: {
+        // Reshape one square of land near it: plant forest, fill in water, or level a mountain.
+        if (!spec) break;
+        const changed = reshapeLand(s, kind, c, spec.radius ?? 3);
+        if (changed >= 0) {
+          events.push({ type: 'terrain', cell: changed });
+          events.push({ type: 'blast', x: (changed % w) + 0.5, y: ((changed / w) | 0) + 0.5, radius: 0.8, style: 'terrain' });
+        }
+        reload = spec.cooldownSeconds ?? 10;
         break;
       }
       case Kind.Volley: {

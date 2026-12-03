@@ -81,7 +81,7 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
 - A new building appears at once but starts at 30% health and does nothing for 5 seconds.
-- You start with eight buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower**, **Trading Post** and **Lumber Mill**. Research unlocks the rest (72 to discover, only a handful per game).
+- You start with eight buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower**, **Trading Post** and **Lumber Mill**. Research unlocks the rest (81 to discover, only a handful per game).
 
 ### The hotbar
 
@@ -131,6 +131,8 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | SAM Site | research (Modern) | Range 9, homing missiles: aircraft first (1.6× damage), then anything on the ground. |
 | EMP Tower | research (Modern) | Every 10 seconds a pulse stuns every attacker within 5.5 squares for 2.5 seconds, aircraft too; machines (tanks, aircraft, drones, rams, artillery) stay down 5. |
 | Laser Turret | research (Modern) | A beam that never misses: 30 damage a second through any armour, at aircraft too. |
+| Decoy | research (Gunpowder) | 45 gold, 700 health: a dummy fort. Enemy troops attacking you go for any decoy within 6 squares of them first. |
+| Dread Totem | research (Medieval) | Every 8 seconds every attacker within 3.5 squares turns and runs for 2.5 seconds. |
 | Shield Generator | research (Modern) | Shoots nothing: everything of yours within 3 squares (the Center Tower too) takes half damage. |
 
 **Combos.** Towers work together:
@@ -166,6 +168,9 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Oil Derrick | research (Industrial) | 210 gold. 0.9 gold/s anywhere, but only 45 health: every raider wants it. |
 | Stock Exchange | research (Modern) | +0.3 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
 | Shopping Mall | research (Modern) | +0.03 gold/s for every house of yours within 4 squares: put it in the heart of the city. |
+| Forester | research (Medieval) | Every 12 seconds plants forest on a square of open ground within 3: woods slow attackers and feed Lumber Mills. |
+| Causeway Works | research (Gunpowder) | Every 10 seconds fills in a square of water within 3, from the shore out: new land to grow on and new ways across rivers. |
+| Terraformer | research (Industrial) | Every 10 seconds levels a mountain square within 3 into open land. |
 | Data Center | research (Modern) | 1.3 science/s, half as much again on a Power Plant's grid. |
 | Harbor | research (Gunpowder) | 0.2 gold/s, +0.05 for every square of water within 3: a coastal city's fortune. |
 | Archive | research (Gunpowder) | 0.3 science/s, +0.08 for every discovery you have already made. |
@@ -208,6 +213,10 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Flame Corps | Flamethrower | The crowd-burner | Burns its target and everyone huddled round it from 2.2 squares; armoured (takes 85%). | Little use against walls. |
 | Sniper School | Sniper | The marksman | From 7 squares picks off healers, banners, siege crews, mages and engineers first. | Fragile; slow to reload. |
 | Engineer Corps | Engineer | The mechanic | At home walks to whatever of yours is most damaged and mends it (and everything within 2.5 squares); in the field repairs tanks, rams, guns and drones. | Never fights. |
+| Golem Forge | Golem | The rock | 480 health, takes half of every blow, and mends 4 health a second even in battle. | One at a time; very slow. |
+| Elephant Pen | War Elephant | The trampler | Armoured, and tramples every enemy it walks through. | Big and slowish; pricey. |
+| Armory | Juggernaut | The unstoppable | Plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it. | Slow; hits modestly. |
+| Mech Bay | Mech | The war machine | Heavily armoured walker that burns everything round its target. | Very dear; EMP stuns it for long. |
 | Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: flies into the nearest enemy tower (two to a tower) and blows up with it. | Dies doing it; AA, SAM and lasers shoot it down. |
 
 - You give one order to the whole colony: **Hold** or **Attack** one rival. On **Hold** your units defend: they gather at their buildings, spot enemies from 8 squares, and go out after any enemy on your land or within 4 squares of it, up to 32 squares from where they stand.
@@ -272,8 +281,8 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 ### Research
 
 - Science fills a bar. The first discovery costs 40 science and each one after costs 50% more, so in a game you get a handful of discoveries, not all of them: **every colony specialises** in a few towers and units. (Watching six AI rivals: the first discovery comes around 5 minutes with one research building, and by 15 minutes each has 5 to 8, with an army of two to four unit types.)
-- A discovery pauses the game and offers **two choices**, each showing its price and what it earns (gold or science a minute). Or take neither: **+8% city growth**, for good (it still counts towards the next age, like a discovery). The game resumes once you choose.
-- Almost every choice is a **new building** (72 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
+- A discovery pauses the game and offers **two choices**, each showing its price and what it earns (gold or science a minute). Or take neither: **+8% city growth**, for good, and the size at which your city starts to slow down moves 15% further out each time, so it keeps growing well for longer (it still counts towards the next age, like a discovery). The game resumes once you choose.
+- Almost every choice is a **new building** (81 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
 - There are 44 modifiers. New: **Keystones** (all walls twice as tough), **Shadow Drills** (enemy towers see your units only from 1.5 squares closer in), **Ley Lines** (units heal 2 a second, 5% slower), **Frontier Spirit** (+25% growth, buildings 10% dearer), **Taxation** (houses +40% gold, growth −10%), **Veterans** (+15% health, +5% damage), **Long Barrels** (towers +1.5 range, reload 10% slower), **Demolition** (+40% against buildings, −10% damage), **Iron Rations** (+1 unit per army building, 5% slower), **Warehouses** (buildings 10% cheaper, growth −10%) and **Overclocking** (towers reload 30% faster, buildings 10% weaker). The rest, the classics: Forced March, Whetstones, Masonry, Trade Routes, Scribes, Architects, Chainmail, Drill Sergeants, Engineering, Clockwork, Roads, Battering Rams, Conscription, Artillery, Citadel and Golden Age. Plus: **Guild Charters** (buildings 15% cheaper), **Rich Soil** (houses earn 25% more), **Masons' Lodge** (repairs twice as fast), **Field Medicine** (units heal 1 health a second), **Boom Town** (city grows 15% faster), **Ballistics**, **Reinforced Concrete**, **Assembly Lines**, **Satellites** (towers +2 range), **Automation** (buildings 25% cheaper and built in half the time), and trade-offs that cut both ways: **Blood Oath** (+25% damage, −10% health), **Phalanx** (+30% health, −10% speed), **Rapid Fire** (reload 25% faster, −10% damage), **Standing Army** (+1 unit per building, raised 10% slower), **Enlightenment** (+30% science, −10% gold), **Mercantilism** (+25% gold, −10% science) and **Total War** (+20% damage, and +20% more to buildings).
 - **It is not a tree.** Any building of your age can turn up; what you take shapes your playstyle. (Tiers still exist in the tuning, `tier2Picks`/`tier3Picks`, but are switched off.)
 - Money and science buildings, and the gold and science modifiers, are rarer than the rest: about a third as likely as any other option.

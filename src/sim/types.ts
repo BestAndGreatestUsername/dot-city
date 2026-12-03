@@ -100,8 +100,18 @@ export const Kind = {
   FlameCorps: 81,
   SniperSchool: 82,
   EngineerCorps: 83,
+  // A fifth wave: heavy units, and buildings that change how enemies act and how the land lies.
+  GolemForge: 84,
+  ElephantPen: 85,
+  Armory: 86,
+  MechBay: 87,
+  Decoy: 88,
+  DreadTotem: 89,
+  Forester: 90,
+  Causeway: 91,
+  Terraformer: 92,
 } as const;
-export const KIND_COUNT = 84;
+export const KIND_COUNT = 93;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -137,6 +147,10 @@ export const UnitType = {
   Flamer: 23,
   Sniper: 24,
   Engineer: 25,
+  Golem: 26,
+  Elephant: 27,
+  Juggernaut: 28,
+  Mech: 29,
 } as const;
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -219,6 +233,10 @@ export interface UnlockTuning {
   vsAir?: number;
   /** Shield Generator: share of damage its covered squares still take. */
   shield?: number;
+  /** Dread Totem: how long the enemies it frightens run away. */
+  fearSeconds?: number;
+  /** Decoy: enemy units on the attack this close go for it first. */
+  lure?: number;
 }
 
 export interface UnitTuning {
@@ -286,6 +304,14 @@ export interface UnitTuning {
   mech?: boolean;
   /** Drone: flies into its target and blows up with it. */
   kamikaze?: boolean;
+  /** Golem: health it regrows every second, even in battle. */
+  regen?: number;
+  /** War Elephant: damage per second to every enemy unit it tramples through. */
+  trample?: number;
+  /** Juggernaut: nothing slows, stuns, scares or dazes it. */
+  unstoppable?: boolean;
+  /** Mech: its weapon is a flamethrower, burning everyone round its target. */
+  flamer?: boolean;
 }
 
 export interface Tuning {
@@ -361,6 +387,8 @@ export interface Tuning {
     modifierChance: number;
     /** Instead of a discovery, a colony may take this much more city growth (+0.08 = +8%). */
     growthChoice: number;
+    /** Each growth choice also moves the size where growth halves this much further out (0.12 = +12%). */
+    growthSprawl?: number;
     /** How likely a money or science building is to come up, against 1 for any other building. */
     incomeWeight: number;
     /** The same for the modifiers that raise gold or science, against 1 for other modifiers. */
@@ -571,6 +599,10 @@ export interface Unit {
   slowFactor?: number;
   /** Tesla Coil, EMP Tower: stunned (does nothing at all) until this tick. */
   stunUntil?: number;
+  /** Dread Totem: running away from (fleeX, fleeY) until this tick. */
+  fleeUntil?: number;
+  fleeX?: number;
+  fleeY?: number;
   /** Health at the start of the last tick: a spearman throws when it drops. */
   lastHp?: number;
   /** Spearman: no new spear before this tick. */
@@ -834,7 +866,7 @@ export type ShotStyle =
   | 'tesla'
   | 'laser'
   | 'flame';
-export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm';
+export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain';
 
 export type SimEvent =
   | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
