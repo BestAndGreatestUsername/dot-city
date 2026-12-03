@@ -81,7 +81,7 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
 - A new building appears at once but starts at 30% health and does nothing for 5 seconds.
-- You start with eight buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower**, **Trading Post** and **Lumber Mill**. Research unlocks the rest (66 to discover, only a handful per game).
+- You start with eight buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower**, **Trading Post** and **Lumber Mill**. Research unlocks the rest (72 to discover, only a handful per game).
 
 ### The hotbar
 
@@ -107,6 +107,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Wall | start | Cheap and very tough (750 health): it holds an army up for a long time. Your own units walk over it. |
 | Crossbow Tower | start | Shoots the nearest enemy in range. |
 | Watchtower | start | 35 gold. Range 6.5, light shots. **Spotter:** assassins within its reach are seen by every one of your towers. |
+| Volley Tower | research (Medieval) | Range 5.5. Looses three arrows at once, each at a different enemy: thins out a charging crowd. |
 | Ballista | research | Longest range; a huge bolt at the toughest enemy in sight. |
 | Flame Tower | research | Short range; scorches every enemy near it at once. |
 | Bell Tower | research | Towers near it reload 40% faster. |
@@ -166,6 +167,8 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Stock Exchange | research (Modern) | +0.3 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
 | Shopping Mall | research (Modern) | +0.03 gold/s for every house of yours within 4 squares: put it in the heart of the city. |
 | Data Center | research (Modern) | 1.3 science/s, half as much again on a Power Plant's grid. |
+| Harbor | research (Gunpowder) | 0.2 gold/s, +0.05 for every square of water within 3: a coastal city's fortune. |
+| Archive | research (Gunpowder) | 0.3 science/s, +0.08 for every discovery you have already made. |
 
 A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 minutes a typical colony earns about 40% of its gold from houses, 25% from farms and a third from money buildings. Under your gold, the status panel splits your income into **HOUSES** and **ECONOMY** (farms plus every money building). Every 8 seconds each block of farms shows the gold it harvested over its middle, and hovering a farm says exactly what it earns and how much its neighbours add. When you are placing a money or science building, the tip bar shows what it would earn on the square under the cursor, and every money and science building pops its earnings over its roof every few seconds.
 
@@ -178,7 +181,7 @@ Units do not all march at the Center Tower. Some go for their own targets first:
 - **Hounds** raid houses all around the city.
 - **Sappers** run for the walls and blow them apart.
 - **Rams** go for the towers.
-- **Assassins** slip past the towers for money and science buildings.
+- **Assassins** slip past the towers for money and science buildings, and steer round enemy troops on the way: they only fight what catches up with them.
 - **Knights** ride down units and go for the army buildings that raise defenders.
 - **Bombers** each pick a different one of the dearest buildings, so a squadron spreads its bombs.
 
@@ -202,6 +205,9 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Thieves' Guild | Assassin | The infiltrator | Enemy towers cannot see it until it is 1.5 squares away: it slips past defences. Fast, deadly up close. | Fragile once spotted. |
 | Helipad | Gunship | The hunter from the sky | Flies over everything and rakes enemy units with fire. | Never touches buildings; only anti-air and Center Towers can hit it. |
 | Rocket Range | Rocket Trooper | The tank-killer | Rockets from 5.5 squares: 2.5× against heavy units, and hard on buildings. | Slow to reload; swarms overrun it. |
+| Flame Corps | Flamethrower | The crowd-burner | Burns its target and everyone huddled round it from 2.2 squares; armoured (takes 85%). | Little use against walls. |
+| Sniper School | Sniper | The marksman | From 7 squares picks off healers, banners, siege crews, mages and engineers first. | Fragile; slow to reload. |
+| Engineer Corps | Engineer | The mechanic | At home walks to whatever of yours is most damaged and mends it (and everything within 2.5 squares); in the field repairs tanks, rams, guns and drones. | Never fights. |
 | Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: flies into the nearest enemy tower (two to a tower) and blows up with it. | Dies doing it; AA, SAM and lasers shoot it down. |
 
 - You give one order to the whole colony: **Hold** or **Attack** one rival. On **Hold** your units defend: they gather at their buildings, spot enemies from 8 squares, and go out after any enemy on your land or within 4 squares of it, up to 32 squares from where they stand.
@@ -267,8 +273,8 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 
 - Science fills a bar. The first discovery costs 40 science and each one after costs 50% more, so in a game you get a handful of discoveries, not all of them: **every colony specialises** in a few towers and units. (Watching six AI rivals: the first discovery comes around 5 minutes with one research building, and by 15 minutes each has 5 to 8, with an army of two to four unit types.)
 - A discovery pauses the game and offers **two choices**, each showing its price and what it earns (gold or science a minute). Or take neither: **+8% city growth**, for good (it still counts towards the next age, like a discovery). The game resumes once you choose.
-- Almost every choice is a **new building** (66 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
-- There are 33 modifiers. The classics: Forced March, Whetstones, Masonry, Trade Routes, Scribes, Architects, Chainmail, Drill Sergeants, Engineering, Clockwork, Roads, Battering Rams, Conscription, Artillery, Citadel and Golden Age. Plus: **Guild Charters** (buildings 15% cheaper), **Rich Soil** (houses earn 25% more), **Masons' Lodge** (repairs twice as fast), **Field Medicine** (units heal 1 health a second), **Boom Town** (city grows 15% faster), **Ballistics**, **Reinforced Concrete**, **Assembly Lines**, **Satellites** (towers +2 range), **Automation** (buildings 25% cheaper and built in half the time), and trade-offs that cut both ways: **Blood Oath** (+25% damage, −10% health), **Phalanx** (+30% health, −10% speed), **Rapid Fire** (reload 25% faster, −10% damage), **Standing Army** (+1 unit per building, raised 10% slower), **Enlightenment** (+30% science, −10% gold), **Mercantilism** (+25% gold, −10% science) and **Total War** (+20% damage, and +20% more to buildings).
+- Almost every choice is a **new building** (72 of them to discover, and only a handful per game, so no two games are alike). About one choice in seven is a **rare modifier**, which always affects everything of a kind: "all units move 10% faster", "all towers reload 15% faster", "all gold income +10%". No modifier ever applies to just one unit or tower type.
+- There are 44 modifiers. New: **Keystones** (all walls twice as tough), **Shadow Drills** (enemy towers see your units only from 1.5 squares closer in), **Ley Lines** (units heal 2 a second, 5% slower), **Frontier Spirit** (+25% growth, buildings 10% dearer), **Taxation** (houses +40% gold, growth −10%), **Veterans** (+15% health, +5% damage), **Long Barrels** (towers +1.5 range, reload 10% slower), **Demolition** (+40% against buildings, −10% damage), **Iron Rations** (+1 unit per army building, 5% slower), **Warehouses** (buildings 10% cheaper, growth −10%) and **Overclocking** (towers reload 30% faster, buildings 10% weaker). The rest, the classics: Forced March, Whetstones, Masonry, Trade Routes, Scribes, Architects, Chainmail, Drill Sergeants, Engineering, Clockwork, Roads, Battering Rams, Conscription, Artillery, Citadel and Golden Age. Plus: **Guild Charters** (buildings 15% cheaper), **Rich Soil** (houses earn 25% more), **Masons' Lodge** (repairs twice as fast), **Field Medicine** (units heal 1 health a second), **Boom Town** (city grows 15% faster), **Ballistics**, **Reinforced Concrete**, **Assembly Lines**, **Satellites** (towers +2 range), **Automation** (buildings 25% cheaper and built in half the time), and trade-offs that cut both ways: **Blood Oath** (+25% damage, −10% health), **Phalanx** (+30% health, −10% speed), **Rapid Fire** (reload 25% faster, −10% damage), **Standing Army** (+1 unit per building, raised 10% slower), **Enlightenment** (+30% science, −10% gold), **Mercantilism** (+25% gold, −10% science) and **Total War** (+20% damage, and +20% more to buildings).
 - **It is not a tree.** Any building of your age can turn up; what you take shapes your playstyle. (Tiers still exist in the tuning, `tier2Picks`/`tier3Picks`, but are switched off.)
 - Money and science buildings, and the gold and science modifiers, are rarer than the rest: about a third as likely as any other option.
 - A re-roll costs 50 gold.
@@ -277,7 +283,7 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 
 ### Rivals
 
-Every rival is run by an AI under the same rules and prices as you. Each follows its own **playstyle** (nine of them, so even with seven rivals every one is different), and on top of that each rival has quirks of its own: it spends 30% more or less than usual on towers, army, money, farms or science, fixed for the game. No two cities look alike.
+Every rival is run by an AI under the same rules and prices as you. Each follows its own **playstyle** (sixteen of them; every rival in a game gets a different one), and on top of that each rival has quirks of its own: it spends 30% more or less than usual on towers, army, money, farms or science, fixed for the game. No two cities look alike.
 
 | Playstyle | How it plays | First attack |
 | --- | --- | --- |
@@ -289,7 +295,16 @@ Every rival is run by an AI under the same rules and prices as you. Each follows
 | Scholars | Research buildings everywhere (three times the science): discoveries come fast, soldiers late. | ~9 min |
 | Breadbasket | Vast blocks of farms and granaries feed a huge, slow city. | ~7 min |
 | Warlord | No walls and hardly a tower: everything goes into an army that strikes early. | ~3 min |
-| Gunline | One enormous battery of guns packed shoulder to shoulder on the side facing its enemies. | ~7 min |
+| Gunline | One enormous battery of guns packed shoulder to shoulder on the side facing its enemies, each gun wrapped in walls. | ~7 min |
+| Citadel | A ring of walls round its tower and a second ring further out, heavy guns at the heart. | ~9 min |
+| Palisade | A palisade along the whole front of its city, archers and snipers behind it. | ~6 min |
+| Labyrinth | Broken walls across every approach, so attackers wind past flame, frost and lightning. | ~7 min |
+| Saboteurs | Never a wall: assassins, hounds, sappers and drones strike at the heart. | ~4 min |
+| Technocrats | Races to the modern age: lasers, coils, force fields and drones. | ~8 min |
+| Arcanists | Mages, monks and hexes, with thorny hedges round every tower. | ~7 min |
+| Sprawl | An open city that never stops growing (70% houses), then a flood of troops. | ~8 min |
+
+Walls are part of each style: a ring hugging the tower (most styles), two rings (Fortress, Citadel), a palisade along the edge facing the enemy (Palisade), a maze of broken diagonal walls (Labyrinth), little walls round every tower (Gunline, Arcanists), or none at all (Warlord, Saboteurs, Sprawl).
 
 - It goes for the research its playstyle wants, builds what it unlocks, and spends spare gold on more towers and army.
 - Nobody attacks in the first 100 seconds. After that a rival sets out as soon as its army is ready, or earlier if it badly outnumbers the target, so an early army gets used early.

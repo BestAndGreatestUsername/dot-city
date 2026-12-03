@@ -150,7 +150,8 @@ export function createGame(o: GameOptions): GameState {
   // changes how the map plays out.) Stepping by 2 through 5 styles never repeats one.
   s.bots.forEach((id, i) => {
     const colony = s.colonies[id - 1];
-    colony.doctrine = ((s.seed >>> 3) + i * 2) % DOCTRINE_COUNT;
+    // (A step of 5 is coprime with the number of playstyles: every rival gets a different one.)
+    colony.doctrine = ((s.seed >>> 3) + i * 5) % DOCTRINE_COUNT;
     const boost = tuning.ai.levelIncome[s.aiLevel] ?? 1;
     colony.mods.gold *= boost;
     colony.mods.science *= boost;

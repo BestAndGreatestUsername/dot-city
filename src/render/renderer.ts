@@ -109,6 +109,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   sam: 400,
   tesla: 160,
   laser: 120,
+  flame: 240,
 };
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420 };
@@ -1635,6 +1636,21 @@ export class Renderer {
         const [hx, hy] = along(p);
         const [tx, ty] = along(Math.max(0, p - 0.35));
         this.pixelLine(tx, ty, hx, hy, half, PAL.spark);
+        break;
+      }
+      case 'flame': {
+        // A roaring stream of fire: blobs pouring from the nozzle, growing and reddening as they go.
+        for (let i = 0; i < 7; i++) {
+          const q = Math.min(1, p * 1.6 - i * 0.09);
+          if (q <= 0) continue;
+          const [qx, qy] = along(q);
+          const b = Math.max(z, Math.round(z * (1 + q * 2.2)));
+          const wobble = (hash2(shot.start, i, 3) - 0.5) * size * 0.3 * q;
+          g.globalAlpha = 0.9 - p * 0.6;
+          g.fillStyle = q < 0.35 ? '#ffffff' : q < 0.7 ? PAL.fireLight : PAL.fire;
+          g.fillRect(Math.round(qx - b / 2 + wobble), Math.round(qy - b / 2 - wobble), b, b);
+        }
+        g.globalAlpha = 1;
         break;
       }
       case 'rocket':

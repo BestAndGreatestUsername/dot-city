@@ -205,6 +205,11 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
       return { gold: per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
     case Kind.DataCenter:
       return { gold: 0, science: spec.science ?? 0 };
+    case Kind.Harbor:
+      return { gold: (spec.gold ?? 0) + per * terrainWithin(s, cell, Terrain.Water, spec.radius ?? 1), science: 0 };
+    case Kind.Archive:
+      // Knowledge builds on knowledge: more for every discovery already made.
+      return { gold: 0, science: (spec.science ?? 0) + per * colony.picks.length };
     case Kind.SpyDen: {
       let rivals = 0;
       for (const other of s.colonies) if (other.alive && other.id !== owner) rivals++;

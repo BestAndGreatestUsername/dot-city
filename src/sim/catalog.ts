@@ -79,6 +79,12 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.OilDerrick]: 'oil',
   [Kind.Mall]: 'mall',
   [Kind.DataCenter]: 'datacenter',
+  [Kind.Volley]: 'volley',
+  [Kind.Harbor]: 'harbor',
+  [Kind.Archive]: 'archive',
+  [Kind.FlameCorps]: 'flamecorps',
+  [Kind.SniperSchool]: 'snipers',
+  [Kind.EngineerCorps]: 'engineers',
 };
 
 /** Buildings everyone has from the start, beside Wall, Farm, Research and Crossbow Tower. */
@@ -118,6 +124,9 @@ export const PRODUCES: Record<number, number> = {
   [Kind.Helipad]: UnitType.Gunship,
   [Kind.DroneBay]: UnitType.Drone,
   [Kind.RocketRange]: UnitType.Rocketeer,
+  [Kind.FlameCorps]: UnitType.Flamer,
+  [Kind.SniperSchool]: UnitType.Sniper,
+  [Kind.EngineerCorps]: UnitType.Engineer,
 };
 export const PRODUCERS: number[] = Object.keys(PRODUCES).map(Number);
 
@@ -146,6 +155,9 @@ export const UNIT_KEY: Record<number, string> = {
   [UnitType.Brute]: 'brute',
   [UnitType.Drone]: 'drone',
   [UnitType.Rocketeer]: 'rocketeer',
+  [UnitType.Flamer]: 'flamer',
+  [UnitType.Sniper]: 'sniper',
+  [UnitType.Engineer]: 'engineer',
 };
 
 export function unitTuning(t: Tuning, type: number): UnitTuning {
@@ -182,11 +194,12 @@ export const ATTACKING: number[] = [
   Kind.SAM,
   Kind.EMP,
   Kind.Laser,
+  Kind.Volley,
 ];
 /** Buildings that help their own side instead: towers that boost or heal, and the production and power boosters. */
 export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex, Kind.ShieldGen];
-export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.LumberMill, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall];
-export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen, Kind.DataCenter];
+export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.LumberMill, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor];
+export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen, Kind.DataCenter, Kind.Archive];
 /** Modern towers that run faster on a Power Plant's grid (the Power Grid combo). */
 export const GRID_TOWERS: number[] = [Kind.Tesla, Kind.Laser, Kind.SAM, Kind.EMP, Kind.ShieldGen];
 /** Buildings that speed up the growth of the city around them. */

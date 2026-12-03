@@ -1,6 +1,6 @@
 // Health, damage, destruction, rubble, build-up time and defeat (D4, D9, D16).
 
-import { acts, unitMaxHp, unlockTuning } from './catalog';
+import { acts, isWall, unitMaxHp, unlockTuning } from './catalog';
 import { addPending, ownFarmNeighbours, refreshAround, removeEdge } from './state';
 import { deltaX, deltaY } from './topo';
 import { Kind, type Colony, type GameState, type SimEvent, type Tuning } from './types';
@@ -41,7 +41,7 @@ export function maxHealthAt(s: GameState, t: Tuning, c: number): number {
   const colony = s.colonies[owner - 1];
   if (kind === Kind.Tower) return towerMaxHealth(t, colony);
   // Masonry strengthens every building and wall alike; houses are left as they are.
-  if (kind !== Kind.House) return maxHealth(t, kind) * colony.mods.structureHealth;
+  if (kind !== Kind.House) return maxHealth(t, kind) * colony.mods.structureHealth * (isWall(kind) ? colony.mods.wallHealth : 1);
   return maxHealth(t, kind);
 }
 

@@ -7,7 +7,7 @@
 // An offer can be re-rolled for gold (D18). The pool is data: src/data/research.json.
 
 import researchJson from '../data/research.json';
-import { ECONOMY, GROWTH, kindOfKey, SCIENCE } from './catalog';
+import { ECONOMY, GROWTH, isWall, kindOfKey, SCIENCE } from './catalog';
 import { nextFloat } from './rng';
 import { Kind, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
 
@@ -156,6 +156,11 @@ export function applyChoice(s: GameState, t: Tuning, colony: Colony, index: numb
         if (s.owner[c] === colony.id && s.kind[c] !== Kind.House && s.kind[c] !== Kind.Tower) s.hp[c] *= e.mul;
       }
     }
+    if (e.mul !== undefined && e.mod === 'wallHealth') {
+      for (let c = 0; c < s.kind.length; c++) {
+        if (s.owner[c] === colony.id && isWall(s.kind[c])) s.hp[c] *= e.mul;
+      }
+    }
   }
   if (option.unlock) {
     const kind = kindOfKey(option.unlock);
@@ -224,5 +229,7 @@ export function defaultMods(): Mods {
     houseGold: 1,
     regen: 1,
     unitRegen: 0,
+    wallHealth: 1,
+    stealth: 0,
   };
 }

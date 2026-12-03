@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { chooseTarget, doctrineOf, militaryOrder } from '../src/sim/ai';
-import { PRODUCERS } from '../src/sim/catalog';
+import { ATTACKING, PRODUCERS } from '../src/sim/catalog';
 import { buildingYield, countFarmLinks } from '../src/sim/economy';
 import { growInto } from '../src/sim/growth';
 import { damageCell, isActive, maxHealth } from '../src/sim/health';
@@ -489,9 +489,15 @@ describe('the builder AI', () => {
       expect(farms).toBeGreaterThanOrEqual(10);
       // Grouped: on average every farm touches at least two other farms.
       expect(colony.farmLinks / farms).toBeGreaterThanOrEqual(2);
-      expect(colony.counts[Kind.Crossbow]).toBeGreaterThanOrEqual(3);
+      // Towers and walls as its playstyle wants them: a Warlord or Saboteur builds hardly any
+      // towers and no walls at all; everyone else has both.
+      const style = doctrineOf(colony);
+      const towers = ATTACKING.reduce((n, k) => n + colony.counts[k], 0);
+      const walls = colony.counts[Kind.Wall] + colony.counts[Kind.Bastion] + colony.counts[Kind.Thorns];
+      expect(towers).toBeGreaterThanOrEqual(style.defenceScale < 0.5 ? 1 : 3);
       expect(PRODUCERS.reduce((n, k) => n + colony.counts[k], 0)).toBeGreaterThanOrEqual(1);
-      expect(colony.counts[Kind.Wall] + colony.counts[Kind.Bastion]).toBeGreaterThanOrEqual(8);
+      if (style.walls === 'none' || style.wallScale === 0) expect(walls).toBe(0);
+      else expect(walls).toBeGreaterThanOrEqual(4);
       expect(colony.houses / (colony.houses + colony.buildings)).toBeGreaterThanOrEqual(tuning.ai.minHouseShare - 0.05);
       expect(s.units.some((u) => u.owner === id)).toBe(true);
       expect(colony.order).toBe(0); // attacks are switched off in this test

@@ -59,6 +59,7 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.SAM]: 0.5,
   [Kind.EMP]: 0.3,
   [Kind.Laser]: 0.6,
+  [Kind.Volley]: 0.7,
 };
 
 /** How the AI spreads its army over the buildings it has unlocked. */
@@ -84,6 +85,9 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.Helipad]: 0.4,
   [Kind.DroneBay]: 0.5,
   [Kind.RocketRange]: 0.7,
+  [Kind.FlameCorps]: 0.5,
+  [Kind.SniperSchool]: 0.5,
+  [Kind.EngineerCorps]: 0.35,
 };
 
 const ECONOMY_MIX: Record<number, number> = {
@@ -97,6 +101,7 @@ const ECONOMY_MIX: Record<number, number> = {
   [Kind.TradingPost]: 0.7,
   [Kind.OilDerrick]: 0.6,
   [Kind.Mall]: 0.6,
+  [Kind.Harbor]: 0.8,
 };
 const SCIENCE_MIX: Record<number, number> = {
   [Kind.Library]: 1,
@@ -107,7 +112,10 @@ const SCIENCE_MIX: Record<number, number> = {
   [Kind.University]: 0.7,
   [Kind.SpyDen]: 0.5,
   [Kind.DataCenter]: 0.4,
+  [Kind.Archive]: 0.5,
 };
+
+export type WallStyle = 'keep' | 'rings' | 'border' | 'maze' | 'nests' | 'none';
 
 /** An AI playstyle. */
 export interface Doctrine {
@@ -127,8 +135,20 @@ export interface Doctrine {
   /** Multipliers on how many farms and how much science (research and science buildings) it wants. */
   farmScale?: number;
   scienceScale?: number;
-  /** Multiplier on how keen it is to wall its tower in (0: never builds walls). */
+  /** Multiplier on how keen it is to build walls (0: never builds walls). */
   wallScale?: number;
+  /**
+   * How it uses walls:
+   *   keep    a ring hugging the Center Tower (the default)
+   *   rings   that ring and a second, wider one: a citadel
+   *   border  a palisade along the edge of the city facing its enemies
+   *   maze    broken diagonal walls across the approaches, to funnel attackers past its towers
+   *   nests   every tower wrapped in its own little wall
+   *   none    no walls at all
+   */
+  walls?: WallStyle;
+  /** Share of its squares it keeps as houses (default: the AI's usual minimum). */
+  keepHouses?: number;
   /** Packs its towers together in one great battery facing the enemy, instead of spreading them. */
   cluster?: boolean;
 }
@@ -145,6 +165,7 @@ export const DOCTRINES: Doctrine[] = [
     economyScale: 1,
     attackAfter: 360,
     readyShare: 0.85,
+    walls: 'rings',
   },
   {
     // Fast and early: hounds loot the houses, knights ride down whoever defends them.
@@ -233,6 +254,7 @@ export const DOCTRINES: Doctrine[] = [
     attackAfter: 170,
     readyShare: 0.6,
     wallScale: 0,
+    walls: 'none',
   },
   {
     // One enormous battery of guns, packed shoulder to shoulder on the side facing its enemies.
@@ -245,8 +267,109 @@ export const DOCTRINES: Doctrine[] = [
     economyScale: 1,
     attackAfter: 400,
     readyShare: 0.85,
-    wallScale: 0.5,
+    wallScale: 0.8,
+    walls: 'nests',
     cluster: true,
+  },
+  {
+    // Ring within ring: walls hugging the tower and a second ring further out, heavy guns at the heart.
+    name: 'Citadel',
+    research: { bastion: 4, thorns: 3, masonry: 3, concrete: 3, lodge: 3, citadel: 4, cannon: 3, obelisk: 3, mortar: 3, ballista: 2, shieldgen: 3, workshop: 2, barracks: 2, engineers: 3, keystone: 3 },
+    army: { [Kind.Barracks]: 2.5, [Kind.Workshop]: 2, [Kind.EngineerCorps]: 2 },
+    defence: { [Kind.Cannon]: 2, [Kind.Obelisk]: 2, [Kind.Mortar]: 2, [Kind.Ballista]: 1.5 },
+    defenceScale: 1.8,
+    armyScale: 0.9,
+    economyScale: 1,
+    attackAfter: 560,
+    readyShare: 0.9,
+    walls: 'rings',
+    wallScale: 1.6,
+  },
+  {
+    // A palisade along the whole front of the city, archers and riflemen behind it.
+    name: 'Palisade',
+    research: { thorns: 3, bastion: 2, archery: 3, musket: 3, rockets: 2, snipers: 3, volley: 3, napalm: 2, marksman: 2, engineering: 2, drill: 2, phalanx: 2 },
+    army: { [Kind.Archery]: 3, [Kind.MusketRange]: 2.5, [Kind.SniperSchool]: 2.5, [Kind.RocketRange]: 1.5 },
+    defence: { [Kind.Watchtower]: 2, [Kind.Volley]: 2, [Kind.Napalm]: 1.5, [Kind.Marksman]: 1.5 },
+    defenceScale: 1.2,
+    armyScale: 1.1,
+    economyScale: 1,
+    attackAfter: 380,
+    readyShare: 0.8,
+    walls: 'border',
+    wallScale: 1.4,
+  },
+  {
+    // Broken walls across every approach: attackers wind through a maze lined with fire and lightning.
+    name: 'Labyrinth',
+    research: { flame: 3, napalm: 3, tesla: 3, frost: 3, lightning: 3, thorns: 3, bell: 2, hex: 2, teleport: 2, flamecorps: 2, clockwork: 2, keystone: 2 },
+    army: { [Kind.FlameCorps]: 2, [Kind.Archery]: 1.5, [Kind.Barracks]: 1.5 },
+    defence: { [Kind.Flame]: 2.5, [Kind.Napalm]: 2, [Kind.Tesla]: 2, [Kind.Frost]: 2, [Kind.Lightning]: 2 },
+    defenceScale: 1.5,
+    armyScale: 0.9,
+    economyScale: 1,
+    attackAfter: 440,
+    readyShare: 0.85,
+    walls: 'maze',
+    wallScale: 1.4,
+  },
+  {
+    // Never a wall: assassins, hounds, sappers and drones strike at the heart while spies steal.
+    name: 'Saboteurs',
+    research: { guild: 4, kennel: 3, powder: 3, dronebay: 3, spyden: 3, snipers: 2, march: 3, bloodoath: 2, roads: 2, shadows: 3, teleport: 2 },
+    army: { [Kind.Guild]: 3.5, [Kind.Kennel]: 2, [Kind.PowderHouse]: 2, [Kind.DroneBay]: 2.5, [Kind.SniperSchool]: 1.5 },
+    defence: { [Kind.Teleport]: 2, [Kind.Watchtower]: 1.5 },
+    defenceScale: 0.7,
+    armyScale: 1.4,
+    economyScale: 1,
+    attackAfter: 230,
+    readyShare: 0.65,
+    walls: 'none',
+    wallScale: 0,
+  },
+  {
+    // Rushes to the modern age: power plants, lasers, coils, force fields and data centers.
+    name: 'Technocrats',
+    research: { power: 4, tesla: 3, laser: 4, shieldgen: 4, emp: 3, sam: 3, datacenter: 4, dronebay: 3, tankworks: 2, factory: 2, automation: 3, university: 2, academy: 2, overclock: 3 },
+    army: { [Kind.DroneBay]: 2.5, [Kind.TankFactory]: 2, [Kind.RocketRange]: 1.5, [Kind.EngineerCorps]: 1.5 },
+    defence: { [Kind.Tesla]: 2.5, [Kind.Laser]: 2.5, [Kind.SAM]: 2, [Kind.EMP]: 2 },
+    defenceScale: 1.2,
+    armyScale: 1,
+    economyScale: 1.2,
+    attackAfter: 480,
+    readyShare: 0.85,
+    scienceScale: 1.8,
+    walls: 'keep',
+  },
+  {
+    // Old magic: mages, monks, hexes, shrines and obelisks, behind thorny hedges round each tower.
+    name: 'Arcanists',
+    research: { arcanum: 4, monastery: 3, hex: 3, shrine: 3, obelisk: 3, frost: 3, lightning: 3, teleport: 3, thorns: 3, medicine: 3, alchemist: 2, ley: 3 },
+    army: { [Kind.Arcanum]: 3, [Kind.Monastery]: 2.5, [Kind.BannerHall]: 1.5 },
+    defence: { [Kind.Obelisk]: 2.5, [Kind.Lightning]: 2, [Kind.Frost]: 2, [Kind.Teleport]: 1.5 },
+    defenceScale: 1.1,
+    armyScale: 1.1,
+    economyScale: 0.9,
+    attackAfter: 400,
+    readyShare: 0.8,
+    scienceScale: 1.4,
+    walls: 'nests',
+  },
+  {
+    // An open, sprawling city that never stops growing: houses everywhere, plazas, and a late flood of troops.
+    name: 'Sprawl',
+    research: { plaza: 4, boomtown: 4, soil: 3, roads: 3, market: 3, mall: 3, tradingpost: 2, conscription: 3, standing: 3, barracks: 2, harbor: 2, frontier: 3 },
+    army: { [Kind.Camp]: 2.5, [Kind.Barracks]: 2, [Kind.SpearHall]: 1.5 },
+    defence: { [Kind.Watchtower]: 2, [Kind.Volley]: 1.5 },
+    defenceScale: 0.8,
+    armyScale: 1.1,
+    economyScale: 0.8,
+    attackAfter: 500,
+    readyShare: 0.9,
+    farmScale: 0.6,
+    walls: 'none',
+    wallScale: 0,
+    keepHouses: 0.7,
   },
 ];
 
@@ -294,6 +417,9 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Brute]: 6,
   [UnitType.Drone]: 2,
   [UnitType.Rocketeer]: 3,
+  [UnitType.Flamer]: 3,
+  [UnitType.Sniper]: 2,
+  [UnitType.Engineer]: 1,
 };
 
 interface View {
@@ -537,14 +663,14 @@ function bestYieldCell(v: View, kind: number): number {
   const spec = unlockTuning(t, kind);
   if (!spec) return -1;
   // Only worth it with enough of what the building feeds on around it.
-  const terrain = kind === Kind.Fishery ? Terrain.Water : kind === Kind.LumberMill ? Terrain.Forest : Terrain.Mountain;
-  const needsTerrain = kind === Kind.Mine || kind === Kind.Fishery || kind === Kind.Observatory || kind === Kind.LumberMill;
+  const terrain = kind === Kind.Fishery || kind === Kind.Harbor ? Terrain.Water : kind === Kind.LumberMill ? Terrain.Forest : Terrain.Mountain;
+  const needsTerrain = kind === Kind.Mine || kind === Kind.Fishery || kind === Kind.Observatory || kind === Kind.LumberMill || kind === Kind.Harbor;
   const least = kind === Kind.Observatory ? 1 : 2;
   let best = -1;
   let bestScore = -Infinity;
   for (const c of sample(v, 250)) {
     if (needsTerrain) {
-      if (kind === Kind.LumberMill ? terrainWithin(s, c, terrain, unlockTuning(t, kind)?.radius ?? 3) < 8 : terrainAround(s, c, terrain) < least) continue;
+      if (kind === Kind.LumberMill || kind === Kind.Harbor ? terrainWithin(s, c, terrain, unlockTuning(t, kind)?.radius ?? 3) < 8 : terrainAround(s, c, terrain) < least) continue;
     } else if (!isInterior(v, c) || ringDistance(v, c) < 3) {
       continue;
     }
@@ -609,6 +735,58 @@ function bestWallCell(v: View, ring: number[]): number {
     }
   }
   return best;
+}
+
+/** How much of its city each wall style is willing to turn into wall, at most. */
+const WALL_SHARE: Record<WallStyle, number> = { keep: 0.05, rings: 0.13, border: 0.12, maze: 0.1, nests: 0.1, none: 0 };
+
+/**
+ * The houses a wall style would turn into wall next:
+ *   rings   the ring hugging the tower and a second ring 5 squares out
+ *   border  houses on the city's edge, on the side facing the nearest enemy
+ *   maze    broken diagonal lines 4 to 10 squares out, on the side facing the enemy
+ *   nests   houses right beside the colony's towers
+ */
+function wallSpots(v: View, style: WallStyle): number[] {
+  const { s, colony } = v;
+  const w = s.width;
+  // Which side the enemy is on: only that half of the city gets a palisade or a maze.
+  const ex = deltaX(s, v.tx, v.ex);
+  const ey = deltaY(s, v.ty, v.ey);
+  const facing = (c: number) => deltaX(s, v.tx, (c % w) + 0.5) * ex + deltaY(s, v.ty, ((c / w) | 0) + 0.5) * ey > 0;
+  switch (style) {
+    case 'rings':
+      return v.houses.filter((c) => {
+        const d = ringDistance(v, c);
+        return d === 2 || d === 5;
+      });
+    case 'border':
+      return v.houses.filter((c) => s.edgePos[c] >= 0 && ringDistance(v, c) >= 4 && facing(c));
+    case 'maze':
+      return v.houses.filter((c) => {
+        const d = ringDistance(v, c);
+        if (d < 4 || d > 10 || !facing(c)) return false;
+        const x = c % w;
+        const y = (c / w) | 0;
+        // Diagonal lines three squares long with gaps between: a maze, not a wall.
+        return ((x - y) & 3) === 0 && ((x + y) % 8) < 6;
+      });
+    case 'nests': {
+      const out = new Set<number>();
+      for (const c of s.military) {
+        if (s.owner[c] !== colony.id || !isAttacking(s.kind[c])) continue;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const n = cellAt(s, (c % w) + dx, ((c / w) | 0) + dy);
+            if (n >= 0 && s.owner[n] === colony.id && s.kind[n] === Kind.House) out.add(n);
+          }
+        }
+      }
+      return [...out];
+    }
+    default:
+      return [];
+  }
 }
 
 function sumCounts(colony: Colony, kinds: number[]): number {
@@ -837,7 +1015,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
 
   // Too few houses left: stop spending squares on anything but urgent defence.
   // A rich colony gives up more of its houses: their gold matters less than what it can buy.
-  const stretched = colony.houses / size < a.minHouseShare - 0.075 * (surplus - 1);
+  const stretched = colony.houses / size < (style.keepHouses ?? a.minHouseShare) - 0.075 * (surplus - 1);
   // The strongest wall it has; thorn walls go in alongside bastions once it has both.
   let wallKind: number = isLocked(colony, Kind.Bastion) ? Kind.Wall : Kind.Bastion;
   if (!isLocked(colony, Kind.Thorns) && (wallKind === Kind.Wall || colony.counts[Kind.Thorns] < colony.counts[Kind.Bastion])) wallKind = Kind.Thorns;
@@ -846,11 +1024,25 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     kinds: slot.kinds,
     place: slot.place,
   }));
-  ranked.push({
-    need: !stretched && size >= a.keepAtSize && ring.length > 0 ? 0.5 * (style.wallScale ?? 1) * Math.min(1, ring.length / KEEP_RING_CELLS + 0.3) : 0,
-    kinds: [wallKind],
-    place: () => bestWallCell(v, ring),
-  });
+  // Walls, the colony's own way.
+  const wallStyle: WallStyle = (style.wallScale ?? 1) <= 0 ? 'none' : (style.walls ?? 'keep');
+  if (wallStyle === 'keep') {
+    ranked.push({
+      need: !stretched && size >= a.keepAtSize && ring.length > 0 ? 0.5 * (style.wallScale ?? 1) * Math.min(1, ring.length / KEEP_RING_CELLS + 0.3) : 0,
+      kinds: [wallKind],
+      place: () => bestWallCell(v, ring),
+    });
+  } else if (wallStyle !== 'none') {
+    const spots = wallSpots(v, wallStyle);
+    const walls = colony.counts[Kind.Wall] + colony.counts[Kind.Bastion] + colony.counts[Kind.Thorns];
+    const want = Math.min(walls + spots.length, Math.round(size * WALL_SHARE[wallStyle] * (style.wallScale ?? 1)));
+    ranked.push({
+      need: !stretched && size >= a.keepAtSize && spots.length > 0 && want > walls ? (0.55 * (want - walls)) / Math.max(1, want) : 0,
+      // A maze and tower nests are thorny; a palisade and a citadel use their toughest wall.
+      kinds: wallStyle === 'maze' || wallStyle === 'nests' ? [isLocked(colony, Kind.Thorns) ? wallKind : Kind.Thorns] : [wallKind],
+      place: () => bestWallCell(v, spots),
+    });
+  }
   ranked.sort((p, q) => q.need - p.need);
 
   for (let i = 0; i < ranked.length; i++) {

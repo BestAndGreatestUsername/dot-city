@@ -73,6 +73,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Exchange, name: 'EXCHANGE', label: 'Stock Exchange' },
       { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
       { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
+      { kind: Kind.Harbor, name: 'HARBOR', label: 'Harbor' },
     ],
   },
   {
@@ -89,6 +90,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.University, name: 'UNIVERSITY', label: 'University' },
       { kind: Kind.SpyDen, name: 'SPIES', label: 'Spy Den' },
       { kind: Kind.DataCenter, name: 'DATA', label: 'Data Center' },
+      { kind: Kind.Archive, name: 'ARCHIVE', label: 'Archive' },
     ],
   },
   {
@@ -101,6 +103,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Thorns, name: 'THORNS', label: 'Thorn Wall' },
       { kind: Kind.Crossbow, name: 'CROSSBOW', label: 'Crossbow Tower' },
       { kind: Kind.Watchtower, name: 'LOOKOUT', label: 'Watchtower' },
+      { kind: Kind.Volley, name: 'VOLLEY', label: 'Volley Tower' },
       { kind: Kind.Ballista, name: 'BALLISTA', label: 'Ballista' },
       { kind: Kind.Flame, name: 'FLAME', label: 'Flame Tower' },
       { kind: Kind.Frost, name: 'FROST', label: 'Frost Tower' },
@@ -155,6 +158,9 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Helipad, name: 'GUNSHIPS', label: 'Helipad' },
       { kind: Kind.RocketRange, name: 'ROCKETS', label: 'Rocket Range' },
       { kind: Kind.DroneBay, name: 'DRONES', label: 'Drone Bay' },
+      { kind: Kind.FlameCorps, name: 'FLAMERS', label: 'Flame Corps' },
+      { kind: Kind.SniperSchool, name: 'SNIPERS', label: 'Sniper School' },
+      { kind: Kind.EngineerCorps, name: 'ENGINEERS', label: 'Engineer Corps' },
     ],
   },
 ];
@@ -239,6 +245,12 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.OilDerrick]: `Pumps ${U.oil.gold} gold a second anywhere, but has only ${U.oil.health} health: guard it well.`,
   [Kind.Mall]: `Earns gold for every house of yours within ${U.mall.radius} squares: put it in the heart of the city.`,
   [Kind.DataCenter]: `Makes ${U.datacenter.science} science a second, half as much again on a Power Plant's grid.`,
+  [Kind.Volley]: `Range ${U.volley.range}. Looses ${U.volley.jumps} arrows at once, each at a different enemy: thins out a charging crowd.`,
+  [Kind.Harbor]: `Earns ${U.harbor.gold} gold a second, +${U.harbor.per} for every square of water within ${U.harbor.radius} of it.`,
+  [Kind.Archive]: `Makes ${U.archive.science} science a second, +${U.archive.per} for every discovery you have made.`,
+  [Kind.FlameCorps]: `Keeps ${cap(Kind.FlameCorps)} flamethrower troops alive. They burn the target and everyone huddled round it from ${unitTuning(tuning, UnitType.Flamer).range} squares. Little use against walls.`,
+  [Kind.SniperSchool]: `Keeps ${cap(Kind.SniperSchool)} snipers alive. From ${unitTuning(tuning, UnitType.Sniper).range} squares they pick off healers, banners and siege crews first. Fragile up close.`,
+  [Kind.EngineerCorps]: `Keeps ${cap(Kind.EngineerCorps)} engineers alive. At home they mend whatever of yours is damaged; in the field they repair tanks, rams and guns. They never fight.`,
   [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more. POWER GRID: Tesla Coils, Lasers, SAM Sites, EMP Towers and Shield Generators near it work 30% faster, and Data Centers compute 50% more.`,
 };
 
@@ -274,6 +286,9 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Brute]: 'A hulking zombie: slow, tough, and smashes buildings.',
   [UnitType.Drone]: 'Flies into an enemy tower and blows up with it.',
   [UnitType.Rocketeer]: 'Rockets that wreck tanks, giants and buildings; weak against swarms.',
+  [UnitType.Flamer]: 'Burns whole crowds at close range.',
+  [UnitType.Sniper]: 'Picks off healers, banners and siege crews from far away.',
+  [UnitType.Engineer]: 'Mends buildings at home and machines in the field. Never fights.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -317,6 +332,9 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Brute]: ['tame brute', 'tame brutes'],
   [UnitType.Drone]: ['drone', 'drones'],
   [UnitType.Rocketeer]: ['rocket trooper', 'rocket troopers'],
+  [UnitType.Flamer]: ['flamethrower', 'flamethrowers'],
+  [UnitType.Sniper]: ['sniper', 'snipers'],
+  [UnitType.Engineer]: ['engineer', 'engineers'],
 };
 void UNIT_KEY;
 
@@ -385,6 +403,7 @@ function playEvents(): void {
           sam: 'missile',
           tesla: 'zap',
           laser: 'rail',
+          flame: 'fire',
         };
         // (A coil zaps many at once: one sound is enough.)
         if (e.style === 'tesla' && events.indexOf(e) !== events.findIndex((o) => o.type === 'shot' && o.style === 'tesla' && o.x0 === e.x0 && o.y0 === e.y0)) break;
@@ -946,7 +965,14 @@ const DOCTRINE_NOTES: Record<string, string> = {
   Scholars: 'research buildings everywhere: discoveries come fast, soldiers come late.',
   Breadbasket: 'vast blocks of farms and granaries feed a huge, slow city.',
   Warlord: 'no walls, hardly a tower: everything goes into an army that strikes early.',
-  Gunline: 'one enormous battery of guns, packed together on the side facing its enemies.',
+  Gunline: 'one enormous battery of guns, each wrapped in walls, packed together on the side facing its enemies.',
+  Citadel: 'a ring of walls round its tower and a second ring further out, heavy guns at the heart.',
+  Palisade: 'a palisade along the whole front of its city, archers and snipers behind it.',
+  Labyrinth: 'broken walls across every approach, lined with fire, frost and lightning.',
+  Saboteurs: 'never a wall: assassins, hounds, sappers and drones strike at the heart.',
+  Technocrats: 'races to the modern age: lasers, coils, force fields and drones.',
+  Arcanists: 'mages, monks and hexes, with thorny hedges round every tower.',
+  Sprawl: 'an open city that never stops growing, then a flood of troops.',
 };
 
 /** The colony list: colour, name, playstyle and discoveries, who it is at war with, and its size. */
@@ -1183,6 +1209,10 @@ function yieldsOf(kind: number): string[] {
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.Mall:
       return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
+    case Kind.Harbor:
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER WATER WITHIN ${spec?.radius}`];
+    case Kind.Archive:
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${sc(spec?.per ?? 0)}/MIN PER DISCOVERY MADE`];
     case Kind.DataCenter:
       return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${Math.round((spec?.boost ?? 0) * 100)}% ON A POWER GRID`];
     default: {
@@ -1231,6 +1261,7 @@ function statsFor(kind: number): string[] {
   if (kind === Kind.EMP && spec) out.push(`STUN ${spec.stunSeconds}S (MACHINES ${spec.mechStunSeconds}S)`);
   if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, `REACH ${spec.radius}`);
   if (kind === Kind.Watchtower) out.push('SPOTS ASSASSINS');
+  if (kind === Kind.Volley && spec) out.push(`${spec.jumps} TARGETS AT ONCE`);
   return out;
 }
 

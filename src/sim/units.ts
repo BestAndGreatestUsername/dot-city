@@ -27,7 +27,7 @@
 
 import { ECONOMY, isAttacking, isProducer, isTower, isWall, PRODUCES, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning } from './economy';
-import { damageCell, healthAt, isActive } from './health';
+import { damageCell, healthAt, isActive, maxHealthAt } from './health';
 import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
@@ -191,7 +191,47 @@ function separation(s: GameState, blocks: Blocks, u: Unit): [number, number] {
     px += (dx / d) * f;
     py += (dy / d) * f;
   });
+  // Assassins slip round enemy troops: every enemy soldier close by pushes them away, so they
+  // skirt the fighting on their way to the money and science buildings.
+  if (u.type === UnitType.Assassin) {
+    const wide = ASSASSIN_EVADE;
+    forEachNearby(blocks, u.x, u.y, wide, (o) => {
+      if (o.owner === u.owner || o.hp <= 0) return;
+      const dx = deltaX(s, o.x, u.x);
+      const dy = deltaY(s, o.y, u.y);
+      const d = Math.hypot(dx, dy);
+      if (d >= wide || d < 1e-4) return;
+      // Away from it a little, and mostly round it: sideways, on whichever side keeps the
+      // assassin heading the way it was going.
+      const f = (wide - d) / wide;
+      const ax = dx / d;
+      const ay = dy / d;
+      let sx = -ay;
+      let sy = ax;
+      if ((u.vx ?? 1) * sx + (u.vy ?? 0) * sy < 0) {
+        sx = -sx;
+        sy = -sy;
+      }
+      px += ax * f * 0.8 + sx * f * 2;
+      py += ay * f * 0.8 + sy * f * 2;
+    });
+  }
   return [px * 0.9, py * 0.9];
+}
+
+/** The back line snipers pick off first. */
+const BACK_LINE: number[] = [UnitType.Monk, UnitType.Bearer, UnitType.Sapper, UnitType.Catapult, UnitType.Artillery, UnitType.Mage, UnitType.Engineer, UnitType.Sniper];
+
+/** How far off an assassin keeps from enemy troops; it only fights what it cannot slip past. */
+const ASSASSIN_EVADE = 3.5;
+
+/** Is an enemy ground unit right on top of this one (close enough that there is no slipping away)? */
+function cornered(s: GameState, blocks: Blocks, u: Unit): boolean {
+  let close = false;
+  forEachNearby(blocks, u.x, u.y, 1.1, (o) => {
+    if (!close && o.owner !== u.owner && o.hp > 0 && dist(s, u.x, u.y, o.x, o.y) <= 1.1) close = true;
+  });
+  return close;
 }
 
 /** Can a unit walk in a straight line between two points? */
@@ -616,6 +656,37 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       u.cooldown = cooldownTicks;
     }
 
+    // Engineer: mends the colony's damaged squares around it, and its machines (tanks, rams,
+    // artillery and the like).
+    if (u.type === UnitType.Engineer && u.cooldown === 0) {
+      const reach = def.range ?? 0;
+      const amount = def.heal ?? 0;
+      let mended = 0;
+      const r = Math.ceil(reach);
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const c = cellAt(s, cx + dx, cy + dy);
+          if (c < 0 || s.owner[c] !== u.owner || s.kind[c] === Kind.Tower || s.tick < s.readyTick[c]) continue;
+          if (Math.hypot(dx, dy) > reach) continue;
+          const full = maxHealthAt(s, t, c);
+          if (s.hp[c] < full) {
+            mended += Math.min(amount, full - s.hp[c]);
+            s.hp[c] = Math.min(full, s.hp[c] + amount);
+          }
+        }
+      }
+      forEachNearby(blocks, u.x, u.y, reach, (o) => {
+        if (o.owner !== u.owner || o.hp <= 0 || !unitTuning(t, o.type).mech || dist(s, u.x, u.y, o.x, o.y) > reach) return;
+        const full = unitMaxHp(t, colony, o.type);
+        if (o.hp < full) {
+          mended += Math.min(amount, full - o.hp);
+          o.hp = Math.min(full, o.hp + amount);
+        }
+      });
+      if (mended > 0) events.push({ type: 'mend', x: u.x, y: u.y, amount: mended, owner: u.owner });
+      u.cooldown = cooldownTicks;
+    }
+
     // 1. Any enemy unit close by takes priority over the order. Catapults, monks and sappers
     // have other work: they ignore enemy units and carry on. So do hounds on a raid: they dodge
     // fights and go for the houses.
@@ -626,7 +697,9 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       u.type !== UnitType.Sapper &&
       u.type !== UnitType.Bearer &&
       !def.noFight &&
-      !(u.type === UnitType.Hound && colony.order > 0);
+      !(u.type === UnitType.Hound && colony.order > 0) &&
+      // On the attack an assassin only fights an enemy that has caught up with it.
+      !(u.type === UnitType.Assassin && colony.order > 0 && !cornered(s, blocks, u));
     if (fights) {
       let foe: Unit | null = null;
       // Units on Hold are defenders: they notice intruders from further away. Archers see as far
@@ -647,6 +720,24 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         },
         u.owner,
       );
+      // Snipers pick off the back line first (healers, banners, siege crews) if any is in range.
+      if (u.type === UnitType.Sniper) {
+        let mark: Unit | null = null;
+        let markD = def.range ?? 0;
+        forEachNearby(blocks, u.x, u.y, markD, (o) => {
+          if (o.owner === u.owner || o.hp <= 0 || !BACK_LINE.includes(o.type) || unitTuning(t, o.type).flies) return;
+          const d = dist(s, u.x, u.y, o.x, o.y);
+          if (d <= markD) {
+            markD = d;
+            mark = o;
+          }
+        });
+        const marked = mark as Unit | null;
+        if (marked) {
+          foe = marked;
+          foeDist = markD;
+        }
+      }
       // (The closure above hides the assignment from the type checker.)
       const enemy = foe as Unit | null;
       if (enemy) {
@@ -679,6 +770,18 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
                 { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: damage / armor, target: enemy.id, falloff: 0.7, shot: 'magic', blast: 'magic' },
                 events,
               );
+            } else if (u.type === UnitType.Flamer) {
+              // A gout of flame over the target and everyone huddled round it.
+              const splash = def.splash ?? 1;
+              forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
+                if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, enemy.x, enemy.y, o.x, o.y) > splash) return;
+                o.hp -= (damage / armor) * (unitTuning(t, o.type).armor ?? 1);
+              });
+              events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'flame' });
+              events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'fire' });
+            } else if (u.type === UnitType.Sniper) {
+              enemy.hp -= damage;
+              events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'sniper' });
             } else if (u.type === UnitType.Rocketeer) {
               // A rocket: lands a moment later and wrecks whatever heavy thing it was fired at.
               fireShell(
@@ -734,7 +837,9 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // Healers and standard bearers keep with the army: monks go to whoever is hurt most,
     // bearers to the thick of it. They never lead the way.
-    if ((u.type === UnitType.Monk || u.type === UnitType.Bearer) && supportMove(s, t, u, colony, blocks, speed, (intruders.get(u.owner)?.length ?? 0) > 0)) continue;
+    // Engineers at home go to whatever of theirs is most damaged.
+    if (u.type === UnitType.Engineer && !attacking && repairMove(s, t, u, blocks, speed)) continue;
+    if ((u.type === UnitType.Monk || u.type === UnitType.Bearer || u.type === UnitType.Engineer) && supportMove(s, t, u, colony, blocks, speed, (intruders.get(u.owner)?.length ?? 0) > 0)) continue;
 
     // Catapult: anything of the target colony within range gets a boulder, shooting towers first.
     // Artillery outranges every tower and shells nothing but towers.
@@ -967,7 +1072,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       }
     }
     // Catapults, monks and standard bearers never break squares themselves: they wait for the way to open.
-    if ((u.type === UnitType.Catapult || u.type === UnitType.Artillery || u.type === UnitType.Monk || u.type === UnitType.Bearer) && solidFor(s, best, u.owner)) continue;
+    if ((u.type === UnitType.Catapult || u.type === UnitType.Artillery || u.type === UnitType.Monk || u.type === UnitType.Bearer || u.type === UnitType.Engineer) && solidFor(s, best, u.owner)) continue;
 
     // Hounds are raiders (D14): the raid field marks the houses worth raiding with time 0.
     // A hound attacks any such house beside it that still needs attackers, wherever it stands.
@@ -1255,7 +1360,7 @@ function assignLane(s: GameState, u: Unit, victim: Colony): void {
  * nearest group of fighters. Returns false when no fighter of theirs is anywhere about.
  */
 function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number, alert: boolean): boolean {
-  const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer;
+  const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer || o.type === UnitType.Engineer;
   let sx = 0;
   let sy = 0;
   let n = 0;
@@ -1321,6 +1426,41 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
   }
   if (dist(s, u.x, u.y, gx, gy) <= 0.6) return true;
   return walkTo(s, t, u, gx, gy, speed * 1.1, separation(s, blocks, u), 12);
+}
+
+/**
+ * Engineer at home: walk to the most damaged square of the colony within a dozen squares (worked
+ * out again every couple of seconds) and stay beside it while it mends. False when nothing needs work.
+ */
+function repairMove(s: GameState, t: Tuning, u: Unit, blocks: Blocks, speed: number): boolean {
+  const w = s.width;
+  if (u.target === undefined || u.target < 0 || (s.tick + u.id) % 20 === 0) {
+    let best = -1;
+    let worst = 0.97;
+    const cx = Math.floor(u.x);
+    const cy = Math.floor(u.y);
+    for (let dy = -12; dy <= 12; dy++) {
+      for (let dx = -12; dx <= 12; dx++) {
+        const c = cellAt(s, cx + dx, cy + dy);
+        if (c < 0 || s.owner[c] !== u.owner || s.kind[c] === Kind.Tower || s.tick < s.readyTick[c]) continue;
+        const share = s.hp[c] / Math.max(1, maxHealthAt(s, t, c));
+        if (share < worst) {
+          worst = share;
+          best = c;
+        }
+      }
+    }
+    u.target = best;
+  }
+  const c = u.target ?? -1;
+  if (c < 0 || s.owner[c] !== u.owner) {
+    u.target = -1;
+    return false;
+  }
+  const tx = (c % w) + 0.5;
+  const ty = ((c / w) | 0) + 0.5;
+  if (dist(s, u.x, u.y, tx, ty) <= 1.6) return true;
+  return walkTo(s, t, u, tx, ty, speed, separation(s, blocks, u), 16);
 }
 
 /** Modifiers for units that belong to no colony (the dead): none. */

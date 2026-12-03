@@ -266,7 +266,9 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         // Assassins: towers only see them up close, or once a Watchtower or Radar has spotted
         // them. (Healing your own, owner 0, sees everyone.)
         if (owner !== 0 && def.stealth !== undefined && d > def.stealth && !spotted(s, t, owner, u)) return;
-        if (d <= range) visit(u, d);
+        // Shadow Drills: towers see this colony's units only from a little closer in.
+        const hidden = owner !== 0 ? (s.colonies[u.owner - 1]?.mods.stealth ?? 0) : 0;
+        if (d <= range - hidden) visit(u, d);
       },
       owner,
     );
@@ -428,6 +430,20 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
           { owner, x0: x, y0: y, x: target.x, y: target.y, radius: spec.splash ?? 1, units: (spec.damage ?? 0) * m.towerDamage, tower: true, hex: hex.owner, shot: 'cannon', blast: 'cannon', shatter: true },
           events,
         );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Volley: {
+        // Three arrows at once, each at a different enemy: the nearest ones first.
+        if (!spec) break;
+        const marks: Array<[Unit, number]> = [];
+        enemiesIn(x, y, owner, range, (u, d) => marks.push([u, d]));
+        if (marks.length === 0) break;
+        marks.sort((a, b) => a[1] - b[1]);
+        for (const [u] of marks.slice(0, spec.jumps ?? 3)) {
+          hurt(t, u, (spec.damage ?? 0) * m.towerDamage);
+          events.push({ type: 'shot', x0: x, y0: y, x1: u.x, y1: u.y, owner, style: 'arrow' });
+        }
         reload = spec.cooldownSeconds ?? 1;
         break;
       }

@@ -156,7 +156,16 @@ const ROCKETS = ['.W......', '.WW.....', '.RW.....', '.R..HRr.', '.RHRRRRr', '..
 const OIL = ['...M....', '...M....', '..MpM...', '..M.M...', '.M.p.M..', '.MpppM..', 'MRRRRRM.', 'pppppppp'];
 const MALL = ['RRRRRRRR', 'rgRRRRgr', 'SSSSSSSS', 'SnnSSnnS', 'SnnSSnnS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
 const DATACENTER = ['MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'MpApZpAM', 'MMMMMMMM', 'MpZpApZM', 'MMMMMMMM', 'DDDDDDDD'];
-const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
+const VOLLEY = ['k.k..k.k', '.k.kk.k.', '..kRRk..', '.SSSSSs.', '.SnSnSs.', '.SSSSSs.', '.SsddsS.', 'DDDDDDDD'];
+const HARBOR = ['...k....', '..RRRk..', '.RRRRRk.', '...k...k', 'kkkkkkkk', 'k.kk.k.k', 'QQkQQkQQ', 'QqQQqQQq'];
+const ARCHIVE = ['.SSSSSS.', 'SSSSSSSS', 'SAkAkAkS', 'SkAkAkAS', 'SAkAkAkS', 'SSSddSSS', 'SSSddSSS', 'DDDDDDDD'];
+const FLAMECORPS = ['....oO..', '...oOo..', '.HRRRRr.', 'HRRRRRRr', '.SSSSSs.', '.SOnSOs.', '.SSddSs.', 'DDDDDDDD'];
+const SNIPERSCHOOL = ['M.......', '.M......', '..M.HRr.', '...HRRRr', '..HRRRRR', '.WWWWWw.', '.WnWWdw.', '.WWWWdw.'];
+const ENGINEERS = ['...M....', '..MMM...', '...M.kk.', '.HRRRrk.', 'HRRRRRRr', '.SSSSSs.', '.SgSSgs.', '.SSddSs.'];
+const FLAMER_UNIT = ['..MM..', '..ff..', '.RRRMo', '.RRRMO', '..rr..', '.p.p..'];
+const SNIPER_UNIT = ['..rr..', '..ffMM', '.RRRk.', '.RRR..', '..rr..', '.p.p..'];
+const ENGINEER_UNIT = ['..yy..', '..ff..', '.RRRkM', '.RRRk.', '..rr..', '.p.p..'];
+const DRONE_UNIT =['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
@@ -271,6 +280,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Brute]: BRUTE_UNIT,
     [UnitType.Drone]: DRONE_UNIT,
     [UnitType.Rocketeer]: ROCKETEER_UNIT,
+    [UnitType.Flamer]: FLAMER_UNIT,
+    [UnitType.Sniper]: SNIPER_UNIT,
+    [UnitType.Engineer]: ENGINEER_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -358,6 +370,12 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.OilDerrick]: paint(OIL, colors),
       [Kind.Mall]: paint(MALL, colors),
       [Kind.DataCenter]: paint(DATACENTER, colors),
+      [Kind.Volley]: paint(VOLLEY, colors),
+      [Kind.Harbor]: paint(HARBOR, colors),
+      [Kind.Archive]: paint(ARCHIVE, colors),
+      [Kind.FlameCorps]: paint(FLAMECORPS, colors),
+      [Kind.SniperSchool]: paint(SNIPERSCHOOL, colors),
+      [Kind.EngineerCorps]: paint(ENGINEERS, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),
@@ -383,6 +401,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Brute]: both(BRUTE_UNIT),
       [UnitType.Drone]: both(DRONE_UNIT),
       [UnitType.Rocketeer]: both(ROCKETEER_UNIT),
+      [UnitType.Flamer]: both(FLAMER_UNIT),
+      [UnitType.Sniper]: both(SNIPER_UNIT),
+      [UnitType.Engineer]: both(ENGINEER_UNIT),
     },
     unitsWalk,
     unitsFlash,

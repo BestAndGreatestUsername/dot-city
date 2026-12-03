@@ -93,14 +93,21 @@ export const Kind = {
   OilDerrick: 75,
   Mall: 76,
   DataCenter: 77,
+  // A fourth wave: more ways to fight and earn.
+  Volley: 78,
+  Harbor: 79,
+  Archive: 80,
+  FlameCorps: 81,
+  SniperSchool: 82,
+  EngineerCorps: 83,
 } as const;
-export const KIND_COUNT = 78;
+export const KIND_COUNT = 84;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
 
 /** How many AI playstyles there are (see DOCTRINES in ai.ts). */
-export const DOCTRINE_COUNT = 9;
+export const DOCTRINE_COUNT = 16;
 
 export const UnitType = {
   Shield: 0,
@@ -127,6 +134,9 @@ export const UnitType = {
   Brute: 20,
   Drone: 21,
   Rocketeer: 22,
+  Flamer: 23,
+  Sniper: 24,
+  Engineer: 25,
 } as const;
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -525,6 +535,10 @@ export interface Mods {
   regen: number;
   /** Health every unit heals each second. */
   unitRegen: number;
+  /** Multiplier on the health of walls (on top of structureHealth). */
+  wallHealth: number;
+  /** Squares closer enemy towers must be before they can see this colony's units. */
+  stealth: number;
 }
 
 /** What a colony is not getting because some of its squares are cut off from the tower (D5). */
@@ -818,7 +832,8 @@ export type ShotStyle =
   | 'rocket'
   | 'sam'
   | 'tesla'
-  | 'laser';
+  | 'laser'
+  | 'flame';
 export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm';
 
 export type SimEvent =
