@@ -65,7 +65,7 @@ In every mode, taking every rival tower still wins, and losing your own still lo
   - **Archipelago:** islands in a wide sea, joined by causeways.
   - **The Crater:** a great ring of mountains around a lake basin, crossed at four passes.
   - **Badlands:** a maze of rocky ridges. Sappers earn their keep.
-  - **Wildwood:** deep forest everywhere: slow to grow, rich in timber (Lumber Mills love it).
+  - **Wildwood:** deep forest everywhere: slow to grow, rich in timber: every square cleared pays.
   - **Endless World:** the map loops at its edges, with no corner to hide in.
 - **Every start is different but fair.** Each colony gets the same open ground around its tower, plus one flavour beside it:
   - a mountain range (Mines, Observatories and richer houses);
@@ -81,7 +81,7 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
 - A new building appears at once but starts at 30% health and does nothing for 5 seconds.
-- You start with eight buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower**, **Trading Post** and **Lumber Mill**. Research unlocks the rest (81 to discover, only a handful per game).
+- You start with seven buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp**, **Watchtower** and **Trading Post**. Research unlocks the rest (81 to discover, only a handful per game).
 
 ### The hotbar
 
@@ -160,7 +160,6 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
-| Lumber Mill | start | 50 gold. 0.3 gold/s, +0.04 for every forest square within 3 squares (up to +1.9 in deep woods). Forest your city clears within its reach pays **triple timber** (9 gold a square instead of 3). |
 | Granary | research (Medieval) | +0.06 gold/s for every farm of yours within 2 squares. |
 | Alchemist | research (Medieval) | Burns 0.4 gold/s into 0.6 science/s (stops when your treasury is empty). |
 | Spy Den | research (Gunpowder) | +0.1 science/s for every rival still standing. |
@@ -168,9 +167,8 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Oil Derrick | research (Industrial) | 210 gold. 0.9 gold/s anywhere, but only 45 health: every raider wants it. |
 | Stock Exchange | research (Modern) | +0.3 gold/s for every money building of yours within 3 squares: the heart of a trading quarter. |
 | Shopping Mall | research (Modern) | +0.03 gold/s for every house of yours within 4 squares: put it in the heart of the city. |
-| Forester | research (Medieval) | Every 12 seconds plants forest on a square of open ground within 3: woods slow attackers and feed Lumber Mills. |
-| Causeway Works | research (Gunpowder) | Every 10 seconds fills in a square of water within 3, from the shore out: new land to grow on and new ways across rivers. |
-| Terraformer | research (Industrial) | Every 10 seconds levels a mountain square within 3 into open land. |
+| Causeway Works | research (Gunpowder) | 0.3 gold/s in tolls, and every 10 seconds fills in a square of water within 3 (from the shore out) and sells the new land for 20 gold: new ground to grow on and new ways across rivers. |
+| Terraformer | research (Industrial) | 0.35 gold/s, and every 10 seconds levels a mountain square within 3 into open land and sells the stone for 25 gold. |
 | Data Center | research (Modern) | 1.3 science/s, half as much again on a Power Plant's grid. |
 | Harbor | research (Gunpowder) | 0.2 gold/s, +0.05 for every square of water within 3: a coastal city's fortune. |
 | Archive | research (Gunpowder) | 0.3 science/s, +0.08 for every discovery you have already made. |
@@ -216,6 +214,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Golem Forge | Golem | The rock | 480 health, takes half of every blow, and mends 4 health a second even in battle. | One at a time; very slow. |
 | Elephant Pen | War Elephant | The trampler | Armoured, and tramples every enemy it walks through. | Big and slowish; pricey. |
 | Armory | Juggernaut | The unstoppable | Plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it. | Slow; hits modestly. |
+| Titan Vault | Titan | The colossus | Modern, 650 gold: 1500 health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to 6 squares of mountain rise; a square only turns to rock if that cuts nobody off, so no path is ever closed. | One at a time; very slow; very dear. |
 | Mech Bay | Mech | The war machine | Heavily armoured walker that burns everything round its target. | Very dear; EMP stuns it for long. |
 | Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: flies into the nearest enemy tower (two to a tower) and blows up with it. | Dies doing it; AA, SAM and lasers shoot it down. |
 
@@ -230,6 +229,17 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 - Squares cut off from your tower go dormant: no growth, income or units until they are joined up again.
 - A colony under 40 squares grows up to 25% faster, to help it recover.
 - Destroy a rival's Center Tower and the whole colony falls. Whoever was attacking it **plunders half its gold**, shared between them.
+
+### Disasters
+
+Rare natural disasters strike near a city still standing: the first after about 6 minutes, then one every 4 to 7 minutes. They belong to nobody and hurt every colony alike, but never touch a Center Tower. A message says what and where (click it to look), and DISASTERS in the menu turns them off.
+
+- **Volcano:** a mountain near a city wakes for a minute: a crater of lava, a plume of ash, and every few seconds two or three burning rocks lobbed onto the land around it (a dithered shadow marks where each will land). Each smashes the squares and units where it falls.
+- **Tornado:** a twister wanders across the land for about 25 seconds, tearing up every square it passes over and battering every unit it catches.
+- **Hailstorm:** a storm cloud hangs over a district for 20 seconds, pounding squares under it and slowing everyone beneath.
+- **Fog:** a thick fog rolls in for 50 seconds: every tower inside it sees only about half as far.
+
+They are drawn in the game's own pixel art, on the map's pixel grid: the tornado is a banded, ink-outlined funnel, the clouds and rocks are pixel sprites, and fog and storm shadows are dithered.
 
 ### Sound and music
 
@@ -248,6 +258,8 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Projectiles** each have their own look: crossbow bolts streak, arrows arc with a wooden shaft and white fletching, ballista bolts leave a wake, cannonballs and boulders tumble on an arc with a smoke trail, mortar shells climb high, napalm canisters trail fire, rockets and SAM missiles streak flat with a flame, mage fireballs glow violet, hexes spiral green, a marksman's shot is a hair-thin tracer, a railgun slug is a blinding cyan beam with rings rippling along it, Tesla arcs crackle blue, lasers are a steady red line, gunships spit yellow tracers.
 - **Shells hit when they land.** Cannon and mortar shells, boulders, artillery, tank shells, rockets, SAM missiles, napalm and fireballs do their damage at the moment the explosion shows, at any game speed.
 - **Burning ground** flickers where napalm landed; **stunned** units have stars circling over their heads.
+- **Scorch marks:** explosions, napalm, nukes and volcanic rocks leave soot on the ground, with embers glowing at first, fading over ten seconds.
+- **Pop-ups** (the menu, discoveries, the end screen) dim everything behind them and drop in with a little bounce; their headings carry a small gold marker.
 - **Damage numbers** are centred on whoever was hit and stack upwards in a big fight instead of piling on top of each other.
 - **Missiles and nukes** are in the air for a few seconds: a target marker (red for a missile, gold for a nuke) appears where they will land, and the warhead climbs, arcs and plunges with a flame and a smoke trail. The damage happens when it lands. A nuke flashes the screen white, sends a shockwave out and raises a mushroom cloud. Everyone is warned when a nuke is launched; you are warned when a missile is coming for you.
 - **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a minute right now (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), and research. Hovering a placed money building also says what it is earning.

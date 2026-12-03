@@ -93,6 +93,7 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.ElephantPen]: 0.5,
   [Kind.Armory]: 0.5,
   [Kind.MechBay]: 0.5,
+  [Kind.TitanVault]: 0.25,
 };
 
 const ECONOMY_MIX: Record<number, number> = {
@@ -100,7 +101,6 @@ const ECONOMY_MIX: Record<number, number> = {
   [Kind.Fishery]: 1,
   [Kind.Market]: 0.7,
   [Kind.Bank]: 0.3,
-  [Kind.LumberMill]: 1,
   [Kind.Granary]: 0.6,
   [Kind.Exchange]: 0.4,
   [Kind.TradingPost]: 0.7,
@@ -211,7 +211,7 @@ export const DOCTRINES: Doctrine[] = [
   {
     // Gets rich first, then buys the expensive things: giants, knights, cannons.
     name: 'Merchant',
-    research: { mine: 3, fishery: 3, market: 3, bank: 3, plaza: 3, power: 3, press: 3, silo: 2, library: 2, observatory: 2, academy: 2, lair: 2, cannon: 2, stable: 2, trade: 3, golden: 3, scribes: 2, lumbermill: 3, granary: 3, exchange: 3, alchemist: 2, university: 3, spyden: 2, nuke: 2, charters: 3, soil: 3, mercantilism: 3, automation: 3 },
+    research: { mine: 3, fishery: 3, market: 3, bank: 3, plaza: 3, power: 3, press: 3, silo: 2, library: 2, observatory: 2, academy: 2, lair: 2, cannon: 2, stable: 2, trade: 3, golden: 3, scribes: 2, granary: 3, exchange: 3, alchemist: 2, university: 3, spyden: 2, nuke: 2, charters: 3, soil: 3, mercantilism: 3, automation: 3 },
     army: { [Kind.GiantLair]: 3, [Kind.Stable]: 2, [Kind.Workshop]: 2 },
     defence: { [Kind.Cannon]: 2, [Kind.Lightning]: 2 },
     defenceScale: 1.1,
@@ -429,6 +429,7 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Elephant]: 7,
   [UnitType.Juggernaut]: 6,
   [UnitType.Mech]: 9,
+  [UnitType.Titan]: 20,
 };
 
 interface View {
@@ -672,14 +673,14 @@ function bestYieldCell(v: View, kind: number): number {
   const spec = unlockTuning(t, kind);
   if (!spec) return -1;
   // Only worth it with enough of what the building feeds on around it.
-  const terrain = kind === Kind.Fishery || kind === Kind.Harbor ? Terrain.Water : kind === Kind.LumberMill ? Terrain.Forest : Terrain.Mountain;
-  const needsTerrain = kind === Kind.Mine || kind === Kind.Fishery || kind === Kind.Observatory || kind === Kind.LumberMill || kind === Kind.Harbor;
+  const terrain = kind === Kind.Fishery || kind === Kind.Harbor ? Terrain.Water : Terrain.Mountain;
+  const needsTerrain = kind === Kind.Mine || kind === Kind.Fishery || kind === Kind.Observatory || kind === Kind.Harbor;
   const least = kind === Kind.Observatory ? 1 : 2;
   let best = -1;
   let bestScore = -Infinity;
   for (const c of sample(v, 250)) {
     if (needsTerrain) {
-      if (kind === Kind.LumberMill || kind === Kind.Harbor ? terrainWithin(s, c, terrain, unlockTuning(t, kind)?.radius ?? 3) < 8 : terrainAround(s, c, terrain) < least) continue;
+      if (kind === Kind.Harbor ? terrainWithin(s, c, terrain, unlockTuning(t, kind)?.radius ?? 3) < 8 : terrainAround(s, c, terrain) < least) continue;
     } else if (!isInterior(v, c) || ringDistance(v, c) < 3) {
       continue;
     }
@@ -697,12 +698,12 @@ function bestYieldCell(v: View, kind: number): number {
 
 /**
  * A land shaper: the house with the most of what it works on within reach (water for a
- * Causeway, mountains for a Terraformer, open grass for a Forester). -1 if none has enough.
+ * Causeway, mountains for a Terraformer). -1 if none has enough.
  */
 function bestTerrainCell(v: View, kind: number): number {
   const { s } = v;
   const w = s.width;
-  const target = kind === Kind.Causeway ? Terrain.Water : kind === Kind.Terraformer ? Terrain.Mountain : Terrain.Grass;
+  const target = kind === Kind.Causeway ? Terrain.Water : Terrain.Mountain;
   let best = -1;
   let bestScore = 5;
   for (const c of sample(v, 150)) {
@@ -711,7 +712,6 @@ function bestTerrainCell(v: View, kind: number): number {
       for (let dx = -3; dx <= 3; dx++) {
         const m = cellAt(s, (c % w) + dx, ((c / w) | 0) + dy);
         if (m < 0 || s.terrain[m] !== target) continue;
-        if (kind === Kind.Forester && (s.kind[m] !== Kind.Empty || s.owner[m] !== 0)) continue;
         if (s.kind[m] === kind) n -= 20;
         n++;
       }
@@ -999,12 +999,12 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       place: (k) => bestDefenceCell(v, towerRange(t, colony, k)),
     },
     {
-      // Land shapers: a Forester beside its Lumber Mills, a Causeway by the water, a Terraformer
+      // Land shapers: a Causeway by the water, a Terraformer
       // among the mountains. One or two of each, wherever there is work for them.
       weight: 0.45,
-      want: [Kind.Forester, Kind.Causeway, Kind.Terraformer].filter((k) => !isLocked(colony, k)).length * Math.min(2, 1 + Math.floor(size / 250)),
-      have: colony.counts[Kind.Forester] + colony.counts[Kind.Causeway] + colony.counts[Kind.Terraformer],
-      kinds: byShortage(t, colony, { [Kind.Forester]: colony.counts[Kind.LumberMill] > 0 ? 1 : 0.3, [Kind.Causeway]: 1, [Kind.Terraformer]: 1 }),
+      want: [Kind.Causeway, Kind.Terraformer].filter((k) => !isLocked(colony, k)).length * Math.min(2, 1 + Math.floor(size / 250)),
+      have: colony.counts[Kind.Causeway] + colony.counts[Kind.Terraformer],
+      kinds: byShortage(t, colony, { [Kind.Causeway]: 1, [Kind.Terraformer]: 1 }),
       place: (k) => bestTerrainCell(v, k),
     },
     {

@@ -707,11 +707,6 @@ describe('the later ages: every new thing has its own job', () => {
 
   it('new money and science buildings earn what they say', () => {
     const s = board();
-    s.terrain[at(5, 7)] = Terrain.Forest;
-    s.terrain[at(6, 7)] = Terrain.Forest;
-    const mill = place(s, 5, 6, 1, Kind.LumberMill);
-    const spec = calm.unlockables.lumbermill;
-    expect(buildingYield(s, calm, mill, 1, Kind.LumberMill).gold).toBeCloseTo((spec.gold ?? 0) + 2 * (spec.per ?? 0));
     const spies = place(s, 8, 8, 1, Kind.SpyDen);
     expect(buildingYield(s, calm, spies, 1, Kind.SpyDen).science).toBeCloseTo(calm.unlockables.spyden.per ?? 0);
     s.colonies[0].gold = 0;

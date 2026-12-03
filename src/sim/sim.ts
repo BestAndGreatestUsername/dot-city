@@ -2,6 +2,7 @@
 // The player and the AI both act only through commands, under the same rules and prices.
 
 import { aiCommands } from './ai';
+import { stepDisasters } from './disasters';
 import { buildingTuning, costOf, stepEconomy } from './economy';
 import { isLocked } from './catalog';
 import { stepGrowth } from './growth';
@@ -118,7 +119,8 @@ export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   refreshNav(s, t);
   stepUnits(s, t, events);
   stepDefences(s, t, events);
-  removeDeadUnits(s, events);
+  stepDisasters(s, t, events);
+  removeDeadUnits(s, events, t);
   stepMode(s, t, events);
   s.tick++;
 }

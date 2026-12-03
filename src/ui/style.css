@@ -765,6 +765,36 @@ kbd {
   transform: translate(-50%, -50%);
   width: 440px;
   padding: 20px 22px;
+  /* A pop-up stands alone: everything behind it is dimmed, and it drops in with a little bounce. */
+  box-shadow:
+    inset 3px 3px 0 var(--panel-hi),
+    inset -3px -3px 0 var(--panel-lo),
+    6px 6px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 100vmax rgba(10, 11, 22, 0.55);
+  animation: pop-in 180ms steps(5) both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* A small gold marker before every heading inside a pop-up. */
+.intro h2::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 7px 2px 0;
+  background: var(--gold);
+  box-shadow: 2px 2px 0 var(--ink);
+  vertical-align: middle;
 }
 
 .intro p {
@@ -1270,6 +1300,11 @@ h2 .h2-note {
 
 .menu .row:last-child {
   margin-top: 16px;
+}
+
+.menu .row:last-child .btn {
+  white-space: nowrap;
+  font-size: 12px;
 }
 
 /* ---------- info card (hovering a building on the bar) ---------- */

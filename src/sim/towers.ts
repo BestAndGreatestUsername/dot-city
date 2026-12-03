@@ -28,6 +28,7 @@ import { deadField } from './modes';
 import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
 import { fireShell } from './shells';
+import { fogFactor } from './disasters';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
@@ -107,6 +108,23 @@ function stepStrikes(s: GameState, t: Tuning, events: SimEvent[]): void {
   for (const strike of s.strikes) {
     if (s.tick < strike.land) {
       s.strikes[keep++] = strike;
+      continue;
+    }
+    if (strike.meteor) {
+      // A volcano's burning rock: it smashes every square it lands on (Center Towers excepted)
+      // and everyone standing there, whoever they belong to.
+      const r = Math.ceil(strike.radius);
+      for (let cy = Math.floor(strike.y) - r; cy <= Math.floor(strike.y) + r; cy++) {
+        for (let cx = Math.floor(strike.x) - r; cx <= Math.floor(strike.x) + r; cx++) {
+          const c = cellAt(s, cx, cy);
+          if (c < 0 || s.owner[c] === 0 || s.kind[c] === Kind.Tower) continue;
+          const d = Math.hypot(cx + 0.5 - strike.x, cy + 0.5 - strike.y);
+          if (d <= strike.radius) damageCell(s, t, c, strike.damage * (1 - (0.5 * d) / strike.radius), events);
+        }
+      }
+      const hurtUnits = t.disasters.volcano.unitDamage;
+      for (const u of s.units) if (u.hp > 0 && dist(s, strike.x, strike.y, u.x, u.y) <= strike.radius) u.hp -= hurtUnits;
+      events.push({ type: 'blast', x: strike.x, y: strike.y, radius: strike.radius, style: 'meteor' });
       continue;
     }
     if (!strike.nuke) {
@@ -190,9 +208,8 @@ function stepShells(s: GameState, t: Tuning, blocks: Blocks | null, events: SimE
 
 /**
  * The land shapers. The nearest square within reach that this kind of building works on:
- *   Forester     open, unowned grass becomes forest
- *   Causeway     water becomes grass (never the last square of a lake: it only fills water that
- *                touches land, so it builds out from the shore)
+ *   Causeway     water becomes grass (it only fills water that touches land, so it builds out
+ *                from the shore)
  *   Terraformer  a mountain becomes grass
  * Returns the cell changed, or -1 when there is nothing left to do.
  */
@@ -211,8 +228,7 @@ function reshapeLand(s: GameState, kind: number, c: number, radius: number): num
       if (d > radius || d >= bestD) continue;
       const ground = s.terrain[n];
       let fits = false;
-      if (kind === Kind.Forester) fits = ground === Terrain.Grass && s.kind[n] === Kind.Empty && s.owner[n] === 0;
-      else if (kind === Kind.Terraformer) fits = ground === Terrain.Mountain;
+      if (kind === Kind.Terraformer) fits = ground === Terrain.Mountain;
       else if (kind === Kind.Causeway && ground === Terrain.Water) {
         for (let k = 0; k < 4 && !fits; k++) {
           const m = stepCell(s, n, k);
@@ -225,7 +241,7 @@ function reshapeLand(s: GameState, kind: number, c: number, radius: number): num
     }
   }
   if (best < 0) return -1;
-  s.terrain[best] = kind === Kind.Forester ? Terrain.Forest : Terrain.Grass;
+  s.terrain[best] = Terrain.Grass;
   // New land may be grown onto, and paths may have changed.
   refreshAround(s, best);
   s.navDirty = true;
@@ -362,7 +378,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const m = colony.mods;
     const x = (c % w) + 0.5;
     const y = ((c / w) | 0) + 0.5;
-    const range = towerRange(t, colony, kind) + radarBonus(s, t, owner, x, y);
+    // (In fog a tower sees only part of its usual distance.)
+    const range = (towerRange(t, colony, kind) + radarBonus(s, t, owner, x, y)) * fogFactor(s, t, x, y);
     // Inside a Hex Tower's aura, whatever this tower kills rises again on its side.
     setHex(s, t, events, hexAura(s, t, owner, x, y) ? owner : 0);
 
@@ -495,15 +512,20 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         reload = spec.cooldownSeconds ?? 1;
         break;
       }
-      case Kind.Forester:
       case Kind.Causeway:
       case Kind.Terraformer: {
-        // Reshape one square of land near it: plant forest, fill in water, or level a mountain.
+        // Reshape one square of land near it, and sell what comes out of it: fill in water
+        // (reclaimed land), or level a mountain (quarried stone).
         if (!spec) break;
         const changed = reshapeLand(s, kind, c, spec.radius ?? 3);
         if (changed >= 0) {
+          const cx = (changed % w) + 0.5;
+          const cy = ((changed / w) | 0) + 0.5;
+          const gold = (spec.yield ?? 0) * m.gold;
+          colony.gold += gold;
           events.push({ type: 'terrain', cell: changed });
-          events.push({ type: 'blast', x: (changed % w) + 0.5, y: ((changed / w) | 0) + 0.5, radius: 0.8, style: 'terrain' });
+          events.push({ type: 'blast', x: cx, y: cy, radius: 0.8, style: 'terrain' });
+          if (gold > 0) events.push({ type: 'loot', x: cx, y: cy, owner, gold: Math.round(gold) });
         }
         reload = spec.cooldownSeconds ?? 10;
         break;
@@ -824,7 +846,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const x = (colony.tower % w) + TOWER_SIZE / 2;
     const y = ((colony.tower / w) | 0) + TOWER_SIZE / 2;
     // The Center Tower shoots at anything, aircraft included.
-    const target = nearest(x, y, colony.id, def.range + colony.mods.towerRange, 'both');
+    const target = nearest(x, y, colony.id, (def.range + colony.mods.towerRange) * fogFactor(s, t, x, y), 'both');
     if (!target) continue;
     setHex(s, t, events, hexAura(s, t, colony.id, x, y) ? colony.id : 0);
     hurt(t, target, def.damage * colony.mods.towerDamage);

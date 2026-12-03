@@ -174,9 +174,6 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
       return { gold: 0, science: (spec.science ?? 0) + per * terrainAround(s, cell, Terrain.Mountain) };
     case Kind.Academy:
       return { gold: 0, science: spec.science ?? 0 };
-    case Kind.LumberMill:
-      // Woodcutters range a few squares out: every forest square within reach counts.
-      return { gold: (spec.gold ?? 0) + per * terrainWithin(s, cell, Terrain.Forest, spec.radius ?? 1), science: 0 };
     case Kind.Granary:
       return { gold: per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.Farm), science: 0 };
     case Kind.Exchange: {
@@ -205,6 +202,10 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
       return { gold: per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
     case Kind.DataCenter:
       return { gold: 0, science: spec.science ?? 0 };
+    case Kind.Causeway:
+    case Kind.Terraformer:
+      // Tolls on the new land and stone from the quarry; every square reshaped also pays out.
+      return { gold: spec.gold ?? 0, science: 0 };
     case Kind.Harbor:
       return { gold: (spec.gold ?? 0) + per * terrainWithin(s, cell, Terrain.Water, spec.radius ?? 1), science: 0 };
     case Kind.Archive:

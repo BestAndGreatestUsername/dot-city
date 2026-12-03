@@ -31,6 +31,7 @@ import { damageCell, healthAt, isActive, maxHealthAt } from './health';
 import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
+import { raiseMountains } from './terrain';
 import { passableFor, solidFor, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
@@ -798,7 +799,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
                 { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: baseDamage * vsUnits, shot: 'cannon', blast: 'cannon' },
                 events,
               );
-            } else if (u.type === UnitType.Giant) {
+            } else if (u.type === UnitType.Giant || u.type === UnitType.Titan) {
               // Stomp: everyone around the giant feels it, and so do the squares it stands among.
               forEachNearby(blocks, u.x, u.y, def.splash ?? 1, (o) => {
                 if (o.owner !== u.owner && dist(s, u.x, u.y, o.x, o.y) <= (def.splash ?? 1)) o.hp -= damage;
@@ -1708,15 +1709,21 @@ export function mostValuableBuilding(s: GameState, t: Tuning, owner: number): nu
   return best;
 }
 
-/** Drop every unit that died this tick. */
-export function removeDeadUnits(s: GameState, events: SimEvent[]): void {
+/** Drop every unit that died this tick. A fallen Titan turns to mountains where it lies. */
+export function removeDeadUnits(s: GameState, events: SimEvent[], t?: Tuning): void {
   let keep = 0;
+  const titans: Unit[] = [];
   for (const u of s.units) {
     if (u.hp <= 0) {
       events.push({ type: 'unitDied', x: u.x, y: u.y, owner: u.owner, unitType: u.type });
+      if (u.type === UnitType.Titan) titans.push(u);
       continue;
     }
     s.units[keep++] = u;
   }
   s.units.length = keep;
+  for (const u of titans) {
+    const raised = raiseMountains(s, u.x, u.y, (t ? unitTuning(t, UnitType.Titan).mountains : undefined) ?? 6, events);
+    if (raised.length > 0) events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.2, style: 'terrain' });
+  }
 }

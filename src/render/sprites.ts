@@ -126,7 +126,6 @@ const RAMWORKS = ['........', '.HRRRRr.', 'HRRRRRRr', '.kkkkkk.', 'MMkkkkMM', '.
 const ARCANUM = ['...V....', '..VvV...', '.VVvVV..', '..SSS...', '.SRRRS..', '.SnVnS..', '.SSdSS..', 'DDDDDDDD'];
 const GUILD = ['........', '.pppppp.', 'pRRRRRRp', '.SSSSSs.', '.SnSSns.', '.SSppSs.', '.SSppSs.', 'DDDDDDDD'];
 const HELIPAD = ['DDDDDDDD', 'DMMMMMMD', 'DMyMMyMD', 'DMyyyyMD', 'DMyMMyMD', 'DMyMMyMD', 'DMMMMMMD', 'DDDDDDDD'];
-const LUMBERMILL = ['...k....', '..HRr...', '.HRRRr..', '.WWWWw.k', '.WdWWwkk', '.WdWWw.k', 'kkkkkkkk', 'k.k.k.k.'];
 const GRANARY = ['...RR...', '..RRRr..', '.RRRRRr.', '.WWWWWw.', '.WyYyYw.', '.WyYyYw.', '.WWddWw.', '........'];
 const EXCHANGE = ['.SSSSSS.', 'SSSSSSSS', '.S.S.S.S', '.S.S.S.S', '.SgSgSgS', '.S.S.S.S', 'SSSSSSSS', 'DDDDDDDD'];
 const ALCHEMIST = ['......A.', '...c.AAa', '..HRr.a.', '.HRRRr..', '.WWWWw..', '.WAgAw..', '.WWddw..', '........'];
@@ -171,13 +170,14 @@ const ARMORY = ['.SSSSSS.', 'SMMMMMMS', 'SMRRRRMS', 'SMRMMRMS', 'SMRRRRMS', 'SSS
 const MECHBAY = ['M..MM..M', 'MMMMMMMM', 'M.MRRM.M', 'SSSSSSSS', 'SMpMpMpS', 'SSSSSSSS', 'SSSddSSS', 'DDDDDDDD'];
 const DECOY = ['..R.....', '..RR....', '..R.....', 'SSRSSSs.', 'SkSkSkS.', 'SSSSSSs.', 'SkSkSkS.', 'kkkkkkkk'];
 const TOTEM = ['..pVVp..', '..VeeV..', '..pVVp..', '..vRRv..', '..VVVV..', '..vRRv..', '..VVVV..', '.DDDDDD.'];
-const FORESTER = ['.LG..GL.', 'GGGLGGGG', '.Gt..tG.', '..HRr...', '.HRRRr..', '.WWWWw..', '.WdWWw..', 'kkkkkkkk'];
 const CAUSEWAY = ['QqQQqQQq', 'QQSSSSQQ', 'qSSSSSSq', 'SSkkkkSS', 'SSSSSSSS', 'qSSSSSSq', 'QQSSSSQQ', 'QqQQqQQq'];
 const TERRAFORMER = ['...MM...', '..MMMM..', '.M.MM.M.', 'K..MM..K', 'KK.MM.KK', 'SSSSSSSS', 'SMRRRRMS', 'DDDDDDDD'];
 const GOLEM_UNIT = ['..KKKK..', '.KKoOKK.', '..KKKK..', 'KKKRRKKK', 'K.KKKK.K', 'K.KKKK.K', '..KK.KK.', '.KKK.KKK'];
 const ELEPHANT_UNIT = ['........', '..RR....', 'bbbbbbb.', 'bpbbbbbb', 'Wbbbbbbb', 'Wbbbbbb.', '.bb..bb.', '.bb..bb.'];
 const JUGGERNAUT_UNIT = ['..MM..', '.MppM.', 'MRRRMM', 'MRRRMM', '.MMMM.', '.M..M.'];
 const MECH_UNIT = ['..MMMM..', '..MpZM..', '.MMMMMMo', 'MMRRRRMO', '.MRRRRM.', '..MMMM..', '.MM..MM.', '.MM..MM.'];
+const TITANVAULT = ['KK.KK.KK', 'KKKKKKKK', 'KoKKKKoK', 'KKKppKKK', 'KKppppKK', 'KKppppKK', 'KKKddKKK', 'DDDDDDDD'];
+const TITAN_UNIT = ['..KKKK..', '.KoKKoK.', '..KKKK..', 'KKRRRRKK', 'KKRRRRKK', 'K.KKKK.K', '..KK.KK.', '.KKK.KKK'];
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
@@ -300,6 +300,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Elephant]: ELEPHANT_UNIT,
     [UnitType.Juggernaut]: JUGGERNAUT_UNIT,
     [UnitType.Mech]: MECH_UNIT,
+    [UnitType.Titan]: TITAN_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -365,7 +366,6 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.Arcanum]: paint(ARCANUM, colors),
       [Kind.Guild]: paint(GUILD, colors),
       [Kind.Helipad]: paint(HELIPAD, colors),
-      [Kind.LumberMill]: paint(LUMBERMILL, colors),
       [Kind.Granary]: paint(GRANARY, colors),
       [Kind.Exchange]: paint(EXCHANGE, colors),
       [Kind.Alchemist]: paint(ALCHEMIST, colors),
@@ -399,9 +399,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.MechBay]: paint(MECHBAY, colors),
       [Kind.Decoy]: paint(DECOY, colors),
       [Kind.DreadTotem]: paint(TOTEM, colors),
-      [Kind.Forester]: paint(FORESTER, colors),
       [Kind.Causeway]: paint(CAUSEWAY, colors),
       [Kind.Terraformer]: paint(TERRAFORMER, colors),
+      [Kind.TitanVault]: paint(TITANVAULT, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),
@@ -434,6 +434,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Elephant]: both(ELEPHANT_UNIT),
       [UnitType.Juggernaut]: both(JUGGERNAUT_UNIT),
       [UnitType.Mech]: both(MECH_UNIT),
+      [UnitType.Titan]: both(TITAN_UNIT),
     },
     unitsWalk,
     unitsFlash,

@@ -69,7 +69,6 @@ export const Kind = {
   Arcanum: 53,
   Guild: 54,
   Helipad: 55,
-  LumberMill: 56,
   Granary: 57,
   Exchange: 58,
   Alchemist: 59,
@@ -107,11 +106,11 @@ export const Kind = {
   MechBay: 87,
   Decoy: 88,
   DreadTotem: 89,
-  Forester: 90,
   Causeway: 91,
   Terraformer: 92,
+  TitanVault: 93,
 } as const;
-export const KIND_COUNT = 93;
+export const KIND_COUNT = 94;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -151,6 +150,7 @@ export const UnitType = {
   Elephant: 27,
   Juggernaut: 28,
   Mech: 29,
+  Titan: 30,
 } as const;
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -237,6 +237,8 @@ export interface UnlockTuning {
   fearSeconds?: number;
   /** Decoy: enemy units on the attack this close go for it first. */
   lure?: number;
+  /** Causeway, Terraformer: gold paid for every square of land reshaped. */
+  yield?: number;
 }
 
 export interface UnitTuning {
@@ -312,10 +314,22 @@ export interface UnitTuning {
   unstoppable?: boolean;
   /** Mech: its weapon is a flamethrower, burning everyone round its target. */
   flamer?: boolean;
+  /** Titan: how many squares of mountain rise where it falls. */
+  mountains?: number;
 }
 
 export interface Tuning {
   tickRate: number;
+  /** Rare natural disasters (see disasters.ts). */
+  disasters: {
+    firstSeconds: number;
+    everyMinSeconds: number;
+    everyMaxSeconds: number;
+    volcano: { seconds: number; eruptEvery: number; reach: number; damage: number; radius: number; unitDamage: number; flightSeconds: number };
+    tornado: { seconds: number; speed: number; radius: number; damage: number; unitDamage: number };
+    hail: { seconds: number; radius: number; damage: number; unitDamage: number; slow: number };
+    fog: { seconds: number; radius: number; rangeShare: number };
+  };
   /** Game modes (see modes.ts). */
   modes: {
     lastStandSeconds: number;
@@ -763,6 +777,10 @@ export interface GameState {
   shells: Shell[];
   /** Napalm: patches of burning ground. */
   fires: Fire[];
+  /** Natural disasters under way, whether they happen at all, and when the next one comes. */
+  disasters: Disaster[];
+  disastersOn: boolean;
+  nextDisaster: number;
   /** The game mode (see modes.ts). */
   mode: 'conquest' | 'laststand' | 'goldrush' | 'apocalypse' | 'blitz' | 'sandbox';
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
@@ -802,6 +820,8 @@ export interface Strike {
   radius: number;
   damage: number;
   nuke: boolean;
+  /** A volcano's burning rock (owned by nobody: it hits everyone, units included). */
+  meteor?: boolean;
 }
 
 /**
@@ -835,6 +855,30 @@ export interface Shell {
   fire?: { seconds: number; dps: number };
 }
 
+export type DisasterKind = 'volcano' | 'tornado' | 'hail' | 'fog';
+
+/**
+ * A rare natural disaster, owned by nobody, hurting everybody:
+ *   volcano  a mountain that erupts, lobbing burning rocks onto the land around it
+ *   tornado  a twister that wanders across the land, tearing up squares and flinging units
+ *   hail     a storm cloud that pounds the squares under it and slows everyone beneath
+ *   fog      a thick fog: towers inside it see only part of their usual distance
+ */
+export interface Disaster {
+  kind: DisasterKind;
+  x: number;
+  y: number;
+  start: number;
+  until: number;
+  /** Volcano: its mountain square, and the tick of its next eruption. */
+  cell?: number;
+  next?: number;
+  /** Tornado: which way it is heading. */
+  vx?: number;
+  vy?: number;
+  radius: number;
+}
+
 /** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */
 export interface Fire {
   owner: number;
@@ -866,7 +910,7 @@ export type ShotStyle =
   | 'tesla'
   | 'laser'
   | 'flame';
-export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain';
+export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
 
 export type SimEvent =
   | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
@@ -899,6 +943,8 @@ export type SimEvent =
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
   /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
+  /** A natural disaster begins, near colony `near` (0 if none). */
+  | { type: 'disaster'; kind: DisasterKind; x: number; y: number; near: number }
   /** Napalm set the ground burning here (`wild`: twice as hot, next to a Flame Tower). */
   | { type: 'fire'; x: number; y: number; radius: number; seconds: number; owner: number; wild: boolean }
   /** A healer mended its friends: `amount` health in all, around (x, y). */

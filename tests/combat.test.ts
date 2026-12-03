@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { chooseTarget, doctrineOf, militaryOrder } from '../src/sim/ai';
 import { ATTACKING, PRODUCERS } from '../src/sim/catalog';
-import { buildingYield, countFarmLinks } from '../src/sim/economy';
+import { countFarmLinks } from '../src/sim/economy';
 import { growInto } from '../src/sim/growth';
 import { damageCell, isActive, maxHealth } from '../src/sim/health';
 import { passableFor, raidGoals, solidFor } from '../src/sim/nav';
@@ -875,38 +875,17 @@ describe('armies spread out, healers keep up', () => {
   });
 });
 
-describe('farms and lumber', () => {
-  it('a Lumber Mill earns from the forest within 3 squares, not only the squares touching it', () => {
-    const s = createEmptyState(30, 30, 5, 'local');
-    addColony(s, 5 * 30 + 5, calm);
-    const mill = 15 * 30 + 15;
-    // Forest two and three squares away, none touching.
-    for (let x = 12; x <= 18; x++) {
-      s.terrain[12 * 30 + x] = Terrain.Forest;
-      s.terrain[18 * 30 + x] = Terrain.Forest;
-    }
-    const near = buildingYield(s, calm, mill, 1, Kind.LumberMill).gold;
-    const spec = calm.unlockables.lumbermill;
-    expect(near).toBeCloseTo((spec.gold ?? 0) + (spec.per ?? 0) * 14, 5);
-  });
-
-  it('forest cleared near a Lumber Mill pays triple timber', () => {
+describe('timber', () => {
+  it('forest the city grows onto pays timber', () => {
     const s = createEmptyState(30, 30, 5, 'local');
     addColony(s, 5 * 30 + 5, tuning);
     const colony = s.colonies[0];
-    // The tower's own squares run 5..6; grow out over forest to the right of it.
     const forest = 5 * 30 + 7;
     s.terrain[forest] = Terrain.Forest;
-    const mill = 6 * 30 + 8;
-    s.kind[mill] = Kind.LumberMill;
-    s.owner[mill] = 1;
-    s.hp[mill] = maxHealth(tuning, Kind.LumberMill);
-    s.readyTick[mill] = 0;
-    colony.counts[Kind.LumberMill]++;
     const before = colony.gold;
     const events: SimEvent[] = [];
     growInto(s, forest, 1, tuning, events);
-    expect(colony.gold - before).toBe(tuning.economy.lumberGold * 3);
-    expect(events.some((e) => e.type === 'grow' && e.timber === tuning.economy.lumberGold * 3)).toBe(true);
+    expect(colony.gold - before).toBe(tuning.economy.lumberGold);
+    expect(s.terrain[forest]).toBe(Terrain.Grass);
   });
 });

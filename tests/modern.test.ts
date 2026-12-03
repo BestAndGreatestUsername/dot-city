@@ -64,7 +64,7 @@ function defend(s: GameState, ticks: number): SimEvent[] {
 const U = calm.unlockables;
 
 describe('starter buildings', () => {
-  it('everyone starts with the Watchtower, Trading Post and Lumber Mill', () => {
+  it('everyone starts with the Watchtower and Trading Post', () => {
     const s = board();
     for (const k of STARTERS) expect(isLocked(s.colonies[0], k)).toBe(false);
     expect(isLocked(s.colonies[0], Kind.Mortar)).toBe(true);

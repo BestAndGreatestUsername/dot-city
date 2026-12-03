@@ -13,6 +13,7 @@ import { SoundSystem, type Listener } from './audio/audio';
 import { doctrineOf } from './sim/ai';
 import { MAP_NAMES, MAP_TYPES, mapTypeFor, type MapType } from './sim/mapgen';
 import { MODES, modeInfo, modeLeader, type GameMode } from './sim/modes';
+import { enableDisasters } from './sim/disasters';
 import { drawMapPreview, iconOf, Logo } from './ui/title';
 import {
   categoryOf,
@@ -62,7 +63,6 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
     tools: [
       { kind: Kind.Farm, name: 'FARM', label: 'Farm' },
       { kind: Kind.TradingPost, name: 'TRADE POST', label: 'Trading Post' },
-      { kind: Kind.LumberMill, name: 'SAWMILL', label: 'Lumber Mill' },
       { kind: Kind.Mine, name: 'MINE', label: 'Mine' },
       { kind: Kind.Fishery, name: 'FISHERY', label: 'Fishery' },
       { kind: Kind.Market, name: 'MARKET', label: 'Market' },
@@ -74,7 +74,6 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
       { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
       { kind: Kind.Harbor, name: 'HARBOR', label: 'Harbor' },
-      { kind: Kind.Forester, name: 'FORESTER', label: 'Forester' },
       { kind: Kind.Causeway, name: 'CAUSEWAY', label: 'Causeway Works' },
       { kind: Kind.Terraformer, name: 'TERRAFORM', label: 'Terraformer' },
     ],
@@ -170,6 +169,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.ElephantPen, name: 'ELEPHANTS', label: 'Elephant Pen' },
       { kind: Kind.Armory, name: 'JUGGERNAUT', label: 'Armory' },
       { kind: Kind.MechBay, name: 'MECHS', label: 'Mech Bay' },
+      { kind: Kind.TitanVault, name: 'TITAN', label: 'Titan Vault' },
     ],
   },
 ];
@@ -227,7 +227,6 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
   [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
   [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further. SPOTTER: assassins near it are seen by all your towers.`,
-  [Kind.LumberMill]: 'Earns gold for every forest square within 3 of it, and your city clearing forest nearby pays triple timber. Build it at the edge of a wood.',
   [Kind.Granary]: `Earns gold for every farm of yours within ${U.granary.radius} squares.`,
   [Kind.Exchange]: `Earns gold for every money building of yours within ${U.exchange.radius} squares: build it in the middle of a trading quarter.`,
   [Kind.Alchemist]: `Turns gold into science: burns ${U.alchemist.upkeep} gold a second for ${U.alchemist.science} science. Stops when your treasury is empty.`,
@@ -258,11 +257,11 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.ElephantPen]: `Keeps ${cap(Kind.ElephantPen)} war elephants alive: armoured, and they trample every enemy they walk through.`,
   [Kind.Armory]: `Keeps ${cap(Kind.Armory)} juggernauts alive: plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it.`,
   [Kind.MechBay]: `Keeps ${cap(Kind.MechBay)} mechs alive: walking war machines, heavily armoured, that burn everything round their target.`,
+  [Kind.TitanVault]: `Keeps one titan alive: ${unitTuning(tuning, UnitType.Titan).hp} health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to ${unitTuning(tuning, UnitType.Titan).mountains} squares of mountain rise (never closing off any path).`,
   [Kind.Decoy]: `A tough dummy fort (${U.decoy.health} health). Enemy troops attacking you go for any decoy within ${U.decoy.lure} squares of them first, away from your real buildings.`,
   [Kind.DreadTotem]: `Every ${U.totem.cooldownSeconds} seconds every attacker within ${U.totem.range} squares turns and runs for ${U.totem.fearSeconds} seconds.`,
-  [Kind.Forester]: `Every ${U.forester.cooldownSeconds} seconds plants forest on a square of open ground within ${U.forester.radius}: woods slow attackers and feed Lumber Mills.`,
-  [Kind.Causeway]: `Every ${U.causeway.cooldownSeconds} seconds fills in a square of water within ${U.causeway.radius}, from the shore out: new land to grow on and new ways across.`,
-  [Kind.Terraformer]: `Every ${U.terraformer.cooldownSeconds} seconds levels a mountain square within ${U.terraformer.radius} into open land.`,
+  [Kind.Causeway]: `Earns ${U.causeway.gold} gold a second in tolls, and every ${U.causeway.cooldownSeconds} seconds fills in a square of water within ${U.causeway.radius} (from the shore out) and sells the land for ${U.causeway.yield} gold: new ground to grow on and new ways across.`,
+  [Kind.Terraformer]: `Earns ${U.terraformer.gold} gold a second, and every ${U.terraformer.cooldownSeconds} seconds levels a mountain square within ${U.terraformer.radius} into open land and sells the stone for ${U.terraformer.yield} gold.`,
   [Kind.Volley]: `Range ${U.volley.range}. Looses ${U.volley.jumps} arrows at once, each at a different enemy: thins out a charging crowd.`,
   [Kind.Harbor]: `Earns ${U.harbor.gold} gold a second, +${U.harbor.per} for every square of water within ${U.harbor.radius} of it.`,
   [Kind.Archive]: `Makes ${U.archive.science} science a second, +${U.archive.per} for every discovery you have made.`,
@@ -311,6 +310,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Elephant]: 'Tramples every enemy it walks through.',
   [UnitType.Juggernaut]: 'Plate armour; draws tower fire; nothing slows or stuns it.',
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
+  [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -361,6 +361,7 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Elephant]: ['elephant', 'elephants'],
   [UnitType.Juggernaut]: ['juggernaut', 'juggernauts'],
   [UnitType.Mech]: ['mech', 'mechs'],
+  [UnitType.Titan]: ['titan', 'titans'],
 };
 void UNIT_KEY;
 
@@ -437,7 +438,7 @@ function playEvents(): void {
         break;
       }
       case 'blast': {
-        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build' };
+        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build', meteor: 'boom' };
         sound.play(names[e.style], 1, { x: e.x, y: e.y }, ear);
         break;
       }
@@ -506,6 +507,7 @@ const settings = {
   rivals: 5,
   /** Whether rival colonies may attack. Off = they only build and defend. */
   aiAttacks: true,
+  disasters: true,
   /** Rival difficulty: 0 normal, 1 hard, 2 brutal. */
   level: 2,
   /** The game mode. */
@@ -548,6 +550,7 @@ function newGame(): void {
     // Every rival is run by the AI: it develops, defends, and attacks whoever looks weakest.
     bots: Array.from({ length: settings.rivals }, (_, i) => i + 2),
     aiAttacks: settings.aiAttacks,
+    disasters: settings.disasters,
     aiLevel: settings.level,
     mapType: settings.mapType === 'any' ? undefined : settings.mapType,
     mode: settings.mode,
@@ -579,6 +582,7 @@ const pauseButton = $<HTMLButtonElement>('btn-pause');
 const edgeButton = $<HTMLButtonElement>('btn-edge');
 const rivalsButton = $<HTMLButtonElement>('btn-rivals');
 const attacksButton = $<HTMLButtonElement>('btn-attacks');
+const disastersButton = $<HTMLButtonElement>('btn-disasters');
 const levelButton = $<HTMLButtonElement>('btn-level');
 const LEVELS = ['EASY', 'NORMAL', 'HARD', 'BRUTAL', 'NIGHTMARE'];
 /** What each start flavour means for the player. */
@@ -824,6 +828,13 @@ function noteEvents(): void {
       const info = modeInfo(tuning, state.mode);
       if (e.owner === PLAYER) showEnd(true, 'VICTORY', `${info.name}: you ${e.reason}.`);
       else showEnd(false, 'DEFEAT', `${info.name}: ${colonyName(e.owner)} ${e.reason}.`);
+      continue;
+    }
+    if (e.type === 'disaster') {
+      const where = e.near === PLAYER ? 'NEAR YOUR CITY' : e.near > 0 ? `NEAR ${colonyName(e.near).toUpperCase()}` : '';
+      const what = { volcano: 'A VOLCANO ERUPTS', tornado: 'A TORNADO TOUCHES DOWN', hail: 'A HAILSTORM BREAKS', fog: 'A THICK FOG ROLLS IN' }[e.kind];
+      showToast(`${what} ${where}!`, e.near === PLAYER, [e.x, e.y]);
+      sound.play('warn', e.near === PLAYER ? 1 : 0.5);
       continue;
     }
     if (e.type === 'wave') {
@@ -1215,8 +1226,6 @@ function yieldsOf(kind: number): string[] {
       return [`MONEY BUILDINGS +${Math.round((spec?.boost ?? 0) * 100)}% WITHIN ${spec?.radius}`];
     case Kind.Plaza:
       return [`CITY GROWS x${spec?.boost} WITHIN ${spec?.radius}`];
-    case Kind.LumberMill:
-      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER FOREST WITHIN ${spec?.radius}`, `TIMBER x3 WHEN CLEARED NEARBY`];
     case Kind.Granary:
       return [`+${g(spec?.per ?? 0)} GOLD/MIN PER FARM WITHIN ${spec?.radius}`];
     case Kind.Exchange:
@@ -1235,6 +1244,9 @@ function yieldsOf(kind: number): string[] {
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.Mall:
       return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
+    case Kind.Causeway:
+    case Kind.Terraformer:
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${spec?.yield} GOLD PER SQUARE RESHAPED`];
     case Kind.Harbor:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER WATER WITHIN ${spec?.radius}`];
     case Kind.Archive:
@@ -1315,6 +1327,8 @@ function syncControls(): void {
   rivalsButton.classList.toggle('on', settings.rivals > 0);
   attacksButton.textContent = `AI ATTACKS: ${settings.aiAttacks ? 'ON' : 'OFF'}`;
   attacksButton.classList.toggle('on', settings.aiAttacks);
+  disastersButton.textContent = `DISASTERS: ${settings.disasters ? 'ON' : 'OFF'}`;
+  disastersButton.classList.toggle('on', settings.disasters);
   levelButton.textContent = `LEVEL: ${LEVELS[settings.level]}`;
   // The map: which kind is chosen, and what this game's map and start are like.
   $('btn-maptype').textContent = `MAP: ${settings.mapType === 'any' ? 'ANY' : MAP_NAMES[settings.mapType].toUpperCase()}`;
@@ -1636,7 +1650,7 @@ function describe(cell: number): string {
   if (terrain === Terrain.Water) return '<span><b>Water</b> — closed to growth; armies on foot cannot cross it (aircraft fly over). Houses beside it earn 50% more.</span>';
   if (terrain === Terrain.Mountain) return '<span><b>Mountain</b> — closed to growth, and armies on foot cannot cross it: <b>Sappers</b> blast a way through, aircraft fly over, and the <b>Roads</b> breakthrough cuts passes for every unit. Houses beside it earn 50% more.</span>';
   const reach = isGrowable(state, cell) && touchesPlayer(cell) ? ' Your city can grow here next.' : '';
-  if (terrain === Terrain.Forest) return `<span><b>Forest</b> — slow to grow into, but every square cleared pays +${tuning.economy.lumberGold} gold of timber. Lumber Mills earn from the forest left standing.${reach}</span>`;
+  if (terrain === Terrain.Forest) return `<span><b>Forest</b> — slow to grow into, but every square cleared pays +${tuning.economy.lumberGold} gold of timber.${reach}</span>`;
   return `<span><b>Open grass</b> — free land.${reach}</span>`;
 }
 
@@ -1989,6 +2003,13 @@ attacksButton.addEventListener('click', () => {
   state.aiAttacks = settings.aiAttacks;
   syncControls();
 });
+disastersButton.addEventListener('click', () => {
+  // Takes effect at once: switched off, nothing new strikes (what is already raging dies down).
+  settings.disasters = !settings.disasters;
+  if (settings.disasters && !state.disastersOn) enableDisasters(state, tuning);
+  if (!settings.disasters) state.disastersOn = false;
+  syncControls();
+});
 $('btn-maptype').addEventListener('click', () => {
   // Any, then each kind of map in turn. A different map means a new game.
   const order: Array<'any' | MapType> = ['any', ...MAP_TYPES];
@@ -2183,6 +2204,7 @@ function goToTitle(): void {
     bots: [1, 2, 3, 4, 5, 6],
     aiLevel: 2,
     mapType: MAP_TYPES[Math.floor(Math.random() * (MAP_TYPES.length - 1))],
+    disasters: true,
   });
   samples = state.colonies.map((colony) => [colonySize(colony)]);
   events.length = 0;

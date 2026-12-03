@@ -6,7 +6,7 @@ import { isTower, isWall, towerRange } from '../sim/catalog';
 import { maxHealthAt, towerMaxHealth } from '../sim/health';
 import { hash2 } from '../sim/rng';
 import { ownFarmNeighbours } from '../sim/state';
-import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit } from '../sim/types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Strike, type Tuning, type Unit } from '../sim/types';
 import { COLONY, PAL } from './palette';
 import { buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
 import { buildingYield, earningAt } from '../sim/economy';
@@ -112,7 +112,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   flame: 240,
 };
 /** How long each kind of blast lasts. */
-const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500 };
+const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
 
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
@@ -129,7 +129,6 @@ const AREA_KINDS: number[] = [
   Kind.Granary,
   Kind.University,
   Kind.Market,
-  Kind.LumberMill,
   Kind.Exchange,
   Kind.ShieldGen,
   Kind.TradingPost,
@@ -158,6 +157,10 @@ export class Renderer {
   private building = new Set<number>();
   private particles: Particle[] = [];
   private floaters: Floater[] = [];
+  /** Dither tiles for fog and storm shadows, by colour, density and zoom. */
+  private dithers = new Map<string, HTMLCanvasElement>();
+  /** Scorch marks left on the ground by explosions, fading over a few seconds. */
+  private scorches: Array<{ x: number; y: number; r: number; start: number; seed: number }> = [];
   private seen = new Map<number, Seen>();
   /** When each unit was first drawn: the dead take a moment to climb out of the ground. */
   private bornAt = new Map<number, number>();
@@ -209,6 +212,7 @@ export class Renderer {
     this.building.clear();
     this.particles = [];
     this.floaters = [];
+    this.scorches = [];
     this.seen.clear();
     this.cellTrail.clear();
     const w = state.width * TILE;
@@ -454,6 +458,15 @@ export class Renderer {
         case 'blast': {
           const delay = landing.get(`${e.x.toFixed(2)},${e.y.toFixed(2)}`) ?? 0;
           this.effects.push({ kind: 'blast', style: e.style, radius: e.radius, start: now + delay, cell: -1, x: e.x, y: e.y });
+          // Explosions leave a scorch mark on the ground that fades slowly.
+          if (e.style === 'cannon' || e.style === 'meteor' || e.style === 'nuke' || e.style === 'napalm') {
+            this.scorches.push({ x: e.x, y: e.y, r: Math.min(4, e.radius * (e.style === 'nuke' ? 1 : 0.75)), start: now + delay, seed: Math.floor(now) % 997 });
+            if (this.scorches.length > 80) this.scorches.splice(0, this.scorches.length - 80);
+          }
+          if (e.style === 'meteor') {
+            this.burst(e.x, e.y, 18, [PAL.fire, PAL.fireLight, PAL.rockMid, PAL.rockDark, '#ffffff'], now, 4, 1.6);
+            this.shake(now, 2, 220, e.x, e.y);
+          }
           if (e.style === 'cannon') {
             this.burst(e.x, e.y, 14, [PAL.fire, PAL.fireLight, PAL.rockMid, PAL.rockDark], now + delay, 3.2, 1.4);
             this.shake(now + delay, e.radius >= 1.5 ? 2 : 1, 180, e.x, e.y);
@@ -814,6 +827,7 @@ export class Renderer {
       }
     }
 
+    this.drawScorches(now, size, ox, oy);
     this.drawFires(now, size, ox, oy);
     this.drawEffects(now, cellX, cellY, size, ox, oy);
 
@@ -821,6 +835,7 @@ export class Renderer {
     this.drawUnits(now, size, ox, oy, onScreen);
     this.drawStuns(now, size, ox, oy);
 
+    this.drawDisasters(now, size, ox, oy);
     this.drawBeams(now, size, ox, oy);
     this.drawStrikes(now, size, ox, oy);
 
@@ -854,6 +869,7 @@ export class Renderer {
     }
     this.drawHarvest(now, size, ox, oy);
     this.drawParticles(now, size, ox, oy);
+    this.drawFog(now, size, ox, oy);
     this.drawFloaters(now, size, ox, oy);
 
     // Health bars over damaged squares.
@@ -1726,6 +1742,10 @@ export class Renderer {
     const frac = Math.min(1, Math.max(0, (now - this.tickAt) / this.tickMs));
     for (const st of s.strikes) {
       const p = Math.max(0, Math.min(1, (s.tick + frac - st.launch) / Math.max(1, st.land - st.launch)));
+      if (st.meteor) {
+        this.drawMeteor(st, p, now, size, ox, oy);
+        continue;
+      }
       const tx = this.wx(st.x) * size - ox;
       const ty = this.wy(st.y) * size - oy;
       const color = st.nuke ? PAL.gold : PAL.bad;
@@ -1838,6 +1858,28 @@ export class Renderer {
         }
         this.ring(cx, cy, radius * (0.2 + 0.9 * p), Math.max(z, Math.round((1 - p) * 3) * z), PAL.scienceLight, 1 - p);
         this.ring(cx, cy, radius * Math.max(0, 0.9 * p - 0.1), z, PAL.science, (1 - p) * 0.7);
+        break;
+      }
+      case 'meteor': {
+        // A burning rock lands: a white-hot burst, a ring of fire, and molten clods flying out,
+        // all in solid art pixels on the map's grid.
+        if (p < 0.15) this.disk(this.snap(cx, ox), this.snap(cy, oy), radius * (0.5 + p * 3), radius * (0.4 + p * 2.4), z, '#ffffff');
+        else if (p < 0.35) this.disk(this.snap(cx, ox), this.snap(cy, oy), radius * 0.8, radius * 0.6, z, PAL.fireLight);
+        const ringR = radius * (0.4 + 0.9 * p);
+        const steps = 16;
+        for (let i = 0; i < steps; i++) {
+          if (p > 0.6 && i % 2 === 1) continue;
+          const a = (i / steps) * Math.PI * 2;
+          this.artPixel(cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR * 0.75, 1, 1, p < 0.4 ? PAL.fireLight : PAL.fire, ox, oy);
+        }
+        for (let i = 0; i < 12; i++) {
+          if (p > 0.7 && i % 2 === 1) continue;
+          const a = (i / 12) * Math.PI * 2 + hash2(Math.floor(e.start), i, 1);
+          const d = radius * (0.3 + 1.1 * p) * (0.7 + 0.5 * hash2(Math.floor(e.start), i, 2));
+          const lift = Math.sin(p * Math.PI) * size * 0.8;
+          const b = p < 0.5 ? 2 : 1;
+          this.artPixel(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7 - lift, b, b, i % 3 === 0 ? PAL.fireLight : i % 3 === 1 ? PAL.fire : PAL.rockDark, ox, oy);
+        }
         break;
       }
       case 'fear': {
@@ -1983,6 +2025,278 @@ export class Renderer {
         break;
       }
     }
+  }
+
+  /** Snap a screen position onto the map's art-pixel grid, so effects line up with the sprites. */
+  private snap(v: number, origin: number): number {
+    const z = this.zoom;
+    return Math.round((v + origin) / z) * z - origin;
+  }
+
+  /** One art pixel (or a block of them) on the map's pixel grid. */
+  private artPixel(x: number, y: number, w: number, h: number, color: string, ox: number, oy: number): void {
+    const z = this.zoom;
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(this.snap(x, ox), this.snap(y, oy), w * z, h * z);
+  }
+
+  /** A tiny pixel-art pattern (rows of letters, '.' clear), its top-left at a screen point, on the map's grid. */
+  private pattern(rows: string[], colors: Record<string, string>, x: number, y: number, ox: number, oy: number): void {
+    const g = this.ctx;
+    const z = this.zoom;
+    const left = this.snap(x, ox);
+    const top = this.snap(y, oy);
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      for (let c = 0; c < row.length; c++) {
+        const color = colors[row[c]];
+        if (!color) continue;
+        g.fillStyle = color;
+        g.fillRect(left + c * z, top + r * z, z, z);
+      }
+    }
+  }
+
+  /**
+   * An 8x8 dither tile (one art pixel in two or four set), in one colour, cached and scaled to the
+   * zoom: how fog and storm shadows are drawn, the way old games shaded things.
+   */
+  private dither(color: string, dense: boolean): HTMLCanvasElement {
+    const key = `${color}|${dense ? 1 : 0}|${this.zoom}`;
+    const cached = this.dithers.get(key);
+    if (cached) return cached;
+    const z = this.zoom;
+    const tile = document.createElement('canvas');
+    tile.width = TILE * z;
+    tile.height = TILE * z;
+    const g = tile.getContext('2d') as CanvasRenderingContext2D;
+    g.fillStyle = color;
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 0; x < TILE; x++) {
+        const on = dense ? (x + y) % 2 === 0 : x % 2 === 0 && (y + (x % 4 === 0 ? 0 : 2)) % 4 === 0;
+        if (on) g.fillRect(x * z, y * z, z, z);
+      }
+    }
+    this.dithers.set(key, tile);
+    return tile;
+  }
+
+  /**
+   * A volcano's burning rock: a dithered shadow on the ground where it will land, and the rock
+   * itself thrown high from the crater, tumbling, trailing fire and smoke, all in chunky pixels.
+   */
+  private drawMeteor(st: Strike, p: number, now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const z = this.zoom;
+    const x0 = this.wx(st.x0);
+    const y0 = this.wy(st.y0);
+    const sx = x0 * size - ox;
+    const sy = y0 * size - oy - size * 0.4;
+    const ex = (x0 + deltaX(s, st.x0, st.x)) * size - ox;
+    const ey = (y0 + deltaY(s, st.y0, st.y)) * size - oy;
+    const height = size * 6;
+    const at = (q: number): [number, number] => [sx + (ex - sx) * q, sy + (ey - sy) * q - Math.sin(q * Math.PI) * height];
+    // Where it will land: the squares under it shaded, redder as it nears.
+    const shade = this.dither(p > 0.7 ? PAL.bad : PAL.ink, p > 0.45);
+    const r = Math.ceil(st.radius);
+    const cxCell = Math.floor(st.x);
+    const cyCell = Math.floor(st.y);
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.hypot(dx, dy) > st.radius * (0.5 + 0.5 * p)) continue;
+        this.ctx.drawImage(shade, this.wx(cxCell + dx) * size - ox, this.wy(cyCell + dy) * size - oy);
+      }
+    }
+    // The trail: fire close behind, then smoke, thinning out (fewer pixels, not fainter ones).
+    for (let i = 1; i <= 9; i++) {
+      const q = p - i * 0.035;
+      if (q < 0) continue;
+      const [qx, qy] = at(q);
+      const color = i <= 2 ? PAL.fireLight : i <= 4 ? PAL.fire : i % 2 ? PAL.rockMid : PAL.rockDark;
+      const b = i <= 4 ? 2 : i <= 7 ? 2 : 1;
+      if (i > 6 && (i + Math.floor(now / 90)) % 2 === 0) continue;
+      this.artPixel(qx - (b * z) / 2, qy - (b * z) / 2, b, b, color, ox, oy);
+    }
+    const [hx, hy] = at(p);
+    const flick = Math.floor(now / 80) % 2;
+    this.pattern(
+      flick ? ['.ppp.', 'pKoKp', 'pOKKp', 'pKKOp', '.ppp.'] : ['.ppp.', 'pKKOp', 'pKoKp', 'pOKKp', '.ppp.'],
+      { p: PAL.ink, K: PAL.rockDark, O: PAL.fire, o: PAL.fireLight },
+      hx - 2.5 * z,
+      hy - 2.5 * z,
+      ox,
+      oy,
+    );
+  }
+
+  /**
+   * Disasters under way, drawn from the simulation in the game's own pixel art: a crater of lava
+   * on its mountain with a plume of ash, a tornado's banded funnel, a hail cloud raining ice onto
+   * a dithered shadow. (Fog is drawn on top of everything.)
+   */
+  private drawDisasters(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    if (s.disasters.length === 0) return;
+    const z = this.zoom;
+    for (const d of s.disasters) {
+      if (d.kind === 'fog') continue;
+      const cx = this.wx(d.x) * size - ox;
+      const cy = this.wy(d.y) * size - oy;
+      const left = d.until - s.tick;
+      const ending = left < 2 * this.tuning.tickRate;
+      if (d.kind === 'volcano') {
+        // The crater, sitting on its mountain square: lava bubbling between two frames.
+        const frame = Math.floor(now / 220) % 2;
+        this.pattern(
+          frame
+            ? ['..pppp..', '.pOooOp.', '.poOOop.', '..pOOp..', '...oO...', '..O..o..', '.o....O.', '.O......']
+            : ['..pppp..', '.poOOop.', '.pOooOp.', '..pOOp..', '...Oo...', '..o..O..', '.O....o.', '......O.'],
+          { p: PAL.ink, O: PAL.fire, o: PAL.fireLight },
+          cx - size / 2,
+          cy - size / 2,
+          ox,
+          oy,
+        );
+        // A plume of ash: chunky puffs rising, growing, and breaking up as they go.
+        const puffs = ending ? 5 : 10;
+        for (let i = 0; i < puffs; i++) {
+          const q = ((now / 3200 + i / puffs) % 1 + 1) % 1;
+          const px = cx + Math.sin(i * 2.1 + q * 3) * size * (0.1 + q * 0.9);
+          const py = cy - size * 0.6 - q * size * 5;
+          const color = q < 0.1 ? PAL.fire : i % 2 ? PAL.rockMid : PAL.rockDark;
+          const rows = q < 0.3 ? ['.ss.', 'ssss', '.ss.'] : q < 0.7 ? ['..ss..', '.ssss.', 'ssssss', '.ssss.'] : ['.s..s.', 's.ss.s', '.s..s.'];
+          this.pattern(rows, { s: color }, px - (rows[0].length * z) / 2, py, ox, oy);
+        }
+        // Sparks spat up out of the crater.
+        for (let i = 0; i < 5; i++) {
+          const q = ((now / 900 + i / 5) % 1 + 1) % 1;
+          this.artPixel(cx + Math.sin(i * 1.7) * q * size * 1.1, cy - size * 0.5 - Math.sin(q * Math.PI) * size * 1.5, 1, 1, i % 2 ? PAL.fireLight : PAL.fire, ox, oy);
+        }
+      } else if (d.kind === 'tornado') {
+        // A banded funnel, one art pixel per row, widening upwards, outlined in ink, swaying.
+        const rows = 34;
+        const shift = Math.floor(now / 70);
+        for (let k = 0; k < rows; k++) {
+          const q = k / (rows - 1);
+          const half = Math.max(1, Math.round(1 + q * q * 9));
+          const sway = Math.round(Math.sin(now / 170 + q * 4) * 2 * q);
+          const y = cy - k * z;
+          const x = cx + sway * z - half * z;
+          this.artPixel(x - z, y, half * 2 + 2, 1, PAL.ink, ox, oy);
+          const band = (k + shift) % 4;
+          this.artPixel(x, y, half * 2, 1, q < 0.25 ? PAL.rockDark : band === 0 ? PAL.stoneLight : band === 2 ? PAL.rockLight : PAL.rockMid, ox, oy);
+        }
+        // Dust kicked up at its foot, and debris whirling round it.
+        for (let i = 0; i < 10; i++) {
+          const a = now / 150 + i * 0.63;
+          const q = (i % 5) / 5;
+          const rr = (2 + q * 9) * z;
+          this.artPixel(cx + Math.cos(a) * rr, cy - q * rows * z + Math.sin(a) * rr * 0.3, 1, 1, i % 3 === 0 ? PAL.trunk : i % 3 === 1 ? PAL.leafMid : PAL.rockDark, ox, oy);
+        }
+      } else if (d.kind === 'hail') {
+        // The storm's shadow: the squares under it shaded in a light dither.
+        const shade = this.dither(PAL.ink, false);
+        const r = Math.ceil(d.radius);
+        const fx = Math.floor(d.x);
+        const fy = Math.floor(d.y);
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.hypot(dx, dy) > d.radius) continue;
+            this.ctx.drawImage(shade, this.wx(fx + dx) * size - ox, this.wy(fy + dy) * size - oy);
+          }
+        }
+        // Ice falling from the cloud and bouncing off the ground.
+        const lift = size * 5;
+        for (let i = 0; i < 40; i++) {
+          const q = ((now / 450 + hash2(d.start, i, 7)) % 1 + 1) % 1;
+          const a = hash2(d.start, i, 3) * Math.PI * 2;
+          const far = Math.sqrt(hash2(d.start, i, 5)) * d.radius * size * 0.85;
+          const gx = cx + Math.cos(a) * far;
+          const gy = cy + Math.sin(a) * far * 0.75;
+          if (q > 0.9) this.artPixel(gx - z, gy, 2, 1, PAL.ice, ox, oy);
+          else this.artPixel(gx, gy - (1 - q) * lift, 1, 2, '#ffffff', ox, oy);
+        }
+        // The cloud: a heap of pixel billows, ink-outlined, dark below and lit on top.
+        const cloud = ['....pppp......', '..ppSSSSpppp..', '.pSSSSSSSSSSp.', 'pSSsSSSSsSSSSp', 'psssssssssssssp'.slice(0, 14), '.pmmmmmmmmmmp.', '..pppppppppp..'];
+        const colors = { p: PAL.ink, S: PAL.stoneLight, s: PAL.rockLight, m: PAL.rockMid };
+        const n = Math.max(3, Math.round(d.radius * 1.3));
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + hash2(d.start, i, 9);
+          const far = (0.2 + 0.5 * hash2(d.start, i, 11)) * d.radius * size;
+          const drift = Math.round(Math.sin(now / 2400 + i) * 2) * z;
+          this.pattern(cloud, colors, cx + Math.cos(a) * far - 7 * z + drift, cy - lift + Math.sin(a) * far * 0.25 - 3 * z, ox, oy);
+        }
+      }
+    }
+  }
+
+  /**
+   * Fog: drifting banks drawn as a pale dither over the squares inside it, thick in the middle
+   * and patchy at the edges, rolling slowly across the land.
+   */
+  private drawFog(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const dense = this.dither('#e8ecf2', true);
+    const light = this.dither('#e8ecf2', false);
+    for (const d of s.disasters) {
+      if (d.kind !== 'fog') continue;
+      const roll = now / 1800;
+      const fadeIn = Math.min(1, (s.tick - d.start) / (3 * this.tuning.tickRate));
+      const fadeOut = Math.min(1, (d.until - s.tick) / (3 * this.tuning.tickRate));
+      const amount = Math.min(fadeIn, fadeOut);
+      const r = Math.ceil(d.radius);
+      const fx = Math.floor(d.x);
+      const fy = Math.floor(d.y);
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const far = Math.hypot(dx, dy) / d.radius;
+          if (far > 1) continue;
+          // Banks of fog: noise over a coarse grid that slides along with time.
+          const bank = hash2(d.start, Math.floor((fx + dx + roll) / 2), Math.floor((fy + dy) / 2));
+          const thick = (1 - far) * 1.4 + bank * 0.6 - (1 - amount);
+          if (thick < 0.35) continue;
+          this.ctx.drawImage(thick > 0.9 ? dense : light, this.wx(fx + dx) * size - ox, this.wy(fy + dy) * size - oy);
+        }
+      }
+    }
+  }
+
+  /** Scorch marks: ragged dark blotches with a few embers, fading out over ten seconds. */
+  private drawScorches(now: number, size: number, ox: number, oy: number): void {
+    if (this.scorches.length === 0) return;
+    const g = this.ctx;
+    const z = this.zoom;
+    const life = 10000;
+    let keep = 0;
+    for (const m of this.scorches) {
+      const age = now - m.start;
+      if (age > life) continue;
+      this.scorches[keep++] = m;
+      if (age < 0) continue;
+      const fade = 1 - age / life;
+      const cx = this.wx(m.x) * size - ox;
+      const cy = this.wy(m.y) * size - oy;
+      // A blotch of soot pixels on the map's grid, densest in the middle; it fades by losing
+      // pixels, never by going see-through.
+      const pixels = Math.round(18 * fade);
+      for (let i = 0; i < pixels; i++) {
+        const a = hash2(m.seed, i, 1) * Math.PI * 2;
+        const d = Math.sqrt(hash2(m.seed, i, 2)) * m.r * size * 0.7;
+        this.artPixel(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.75, 1, 1, i % 3 === 0 ? PAL.rockDark : PAL.ink, ox, oy);
+      }
+      // Embers glowing for the first moments.
+      if (age < 2500) {
+        for (let i = 0; i < 4; i++) {
+          if ((Math.floor(now / 120) + i) % 3 === 0) continue;
+          const a = hash2(m.seed, i, 3) * Math.PI * 2;
+          const d = hash2(m.seed, i, 4) * m.r * size * 0.5;
+          this.artPixel(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.75, 1, 1, i % 2 ? PAL.fire : PAL.fireLight, ox, oy);
+        }
+      }
+      void z;
+    }
+    g.globalAlpha = 1;
+    this.scorches.length = keep;
   }
 
   /** Napalm: patches of burning ground, flickering, dying down as they run out. */

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { PRODUCERS, unitTuning } from '../src/sim/catalog';
+import { buildingYield } from '../src/sim/economy';
 import { sprawlFactor, sprawlSizeOf } from '../src/sim/growth';
 import { maxHealthAt } from '../src/sim/health';
 import { step } from '../src/sim/sim';
@@ -146,13 +147,14 @@ describe('buildings that change how enemies act', () => {
 });
 
 describe('buildings that change the land', () => {
-  it('a Forester plants forest on open ground', () => {
+  it('land shapers pay for every square they reshape, and earn a steady income too', () => {
     const s = board();
-    place(s, 15, 5, 1, Kind.Forester);
+    s.terrain[at(16, 6)] = Terrain.Mountain;
+    const quarry = place(s, 15, 5, 1, Kind.Terraformer);
+    const before = s.colonies[0].gold;
     defend(s, 1);
-    let forest = 0;
-    for (let c = 0; c < s.terrain.length; c++) if (s.terrain[c] === Terrain.Forest) forest++;
-    expect(forest).toBe(1);
+    expect(s.colonies[0].gold - before).toBeCloseTo(calm.unlockables.terraformer.yield!, 5);
+    expect(buildingYield(s, calm, quarry, 1, Kind.Terraformer).gold).toBeCloseTo(calm.unlockables.terraformer.gold!, 5);
   });
 
   it('a Causeway fills in water from the shore out', () => {

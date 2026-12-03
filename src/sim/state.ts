@@ -5,6 +5,7 @@ import { step } from './topo';
 import { defaultMods } from './research';
 import { DOCTRINE_COUNT, Kind, KIND_COUNT, Terrain, TOWER_SIZE, type Colony, type GameState, type GrowthModel, type Tuning } from './types';
 import { setupMode, type GameMode } from './modes';
+import { enableDisasters } from './disasters';
 
 export interface GameOptions {
   seed: number;
@@ -22,6 +23,8 @@ export interface GameOptions {
   mode?: GameMode;
   /** Which kind of map: continent, highlands, rivers, lakes or endless (the looping one). By default one of the first four, picked from the seed. */
   mapType?: MapType;
+  /** Rare natural disasters (volcanoes, tornadoes, hail, fog). Off unless asked for. */
+  disasters?: boolean;
 }
 
 export function createEmptyState(width: number, height: number, seed: number, model: GrowthModel): GameState {
@@ -62,6 +65,9 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     strikes: [],
     shells: [],
     fires: [],
+    disasters: [],
+    disastersOn: false,
+    nextDisaster: 0,
     mode: 'conquest',
     wave: 0,
     nextWave: 0,
@@ -158,6 +164,7 @@ export function createGame(o: GameOptions): GameState {
     colony.gold += tuning.ai.levelStartGold[s.aiLevel] ?? 0;
   });
   setupMode(s, tuning, o.mode ?? 'conquest');
+  if (o.disasters) enableDisasters(s, tuning);
   return s;
 }
 

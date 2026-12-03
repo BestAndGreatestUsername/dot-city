@@ -469,6 +469,19 @@
       "siege": 1.2,
       "mech": true,
       "flamer": true
+    },
+    "titan": {
+      "hp": 1500,
+      "speed": 0.5,
+      "damage": 70,
+      "cooldownSeconds": 2.4,
+      "cap": 1,
+      "spawnSeconds": 60,
+      "armor": 0.5,
+      "siege": 2,
+      "splash": 1.6,
+      "crush": true,
+      "mountains": 6
     }
   },
   "ai": {
@@ -779,13 +792,6 @@
       "cost": 325,
       "health": 130
     },
-    "lumbermill": {
-      "cost": 50,
-      "health": 50,
-      "gold": 0.3,
-      "per": 0.04,
-      "radius": 3
-    },
     "granary": {
       "cost": 60,
       "health": 60,
@@ -988,23 +994,25 @@
       "cooldownSeconds": 8,
       "fearSeconds": 2.5
     },
-    "forester": {
-      "cost": 60,
-      "health": 60,
-      "radius": 3,
-      "cooldownSeconds": 12
-    },
     "causeway": {
       "cost": 90,
       "health": 80,
       "radius": 3,
-      "cooldownSeconds": 10
+      "cooldownSeconds": 10,
+      "gold": 0.3,
+      "yield": 20
     },
     "terraformer": {
       "cost": 160,
       "health": 100,
       "radius": 3,
-      "cooldownSeconds": 10
+      "cooldownSeconds": 10,
+      "gold": 0.35,
+      "yield": 25
+    },
+    "titans": {
+      "cost": 650,
+      "health": 220
     }
   },
   "ages": [
@@ -1043,5 +1051,38 @@
     "riseMin": 4,
     "riseMax": 7,
     "fieldSeconds": 5
+  },
+  "disasters": {
+    "firstSeconds": 360,
+    "everyMinSeconds": 240,
+    "everyMaxSeconds": 420,
+    "volcano": {
+      "seconds": 70,
+      "eruptEvery": 5,
+      "reach": 9,
+      "damage": 110,
+      "radius": 1.4,
+      "unitDamage": 40,
+      "flightSeconds": 2
+    },
+    "tornado": {
+      "seconds": 26,
+      "speed": 1.6,
+      "radius": 1.3,
+      "damage": 60,
+      "unitDamage": 25
+    },
+    "hail": {
+      "seconds": 22,
+      "radius": 6,
+      "damage": 8,
+      "unitDamage": 4,
+      "slow": 0.6
+    },
+    "fog": {
+      "seconds": 50,
+      "radius": 10,
+      "rangeShare": 0.55
+    }
   }
 }
