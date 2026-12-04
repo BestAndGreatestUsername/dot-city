@@ -68,6 +68,8 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     disasters: [],
     disastersOn: false,
     nextDisaster: 0,
+    coalition: null,
+    nextCoalition: 0,
     mode: 'conquest',
     wave: 0,
     nextWave: 0,
@@ -162,6 +164,10 @@ export function createGame(o: GameOptions): GameState {
     colony.mods.gold *= boost;
     colony.mods.science *= boost;
     colony.gold += tuning.ai.levelStartGold[s.aiLevel] ?? 0;
+    // Harder rivals field tougher, harder-hitting troops too.
+    const army = tuning.ai.levelArmy?.[s.aiLevel] ?? 1;
+    colony.mods.unitHealth *= army;
+    colony.mods.unitDamage *= army;
   });
   setupMode(s, tuning, o.mode ?? 'conquest');
   if (o.disasters) enableDisasters(s, tuning);

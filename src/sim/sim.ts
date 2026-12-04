@@ -3,6 +3,7 @@
 
 import { aiCommands } from './ai';
 import { stepDisasters } from './disasters';
+import { stepCoalition } from './coalition';
 import { buildingTuning, costOf, stepEconomy } from './economy';
 import { isLocked } from './catalog';
 import { stepGrowth } from './growth';
@@ -120,6 +121,7 @@ export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   stepUnits(s, t, events);
   stepDefences(s, t, events);
   stepDisasters(s, t, events);
+  stepCoalition(s, t, events);
   removeDeadUnits(s, events, t);
   stepMode(s, t, events);
   s.tick++;

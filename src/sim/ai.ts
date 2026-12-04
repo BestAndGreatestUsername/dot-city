@@ -32,6 +32,7 @@ import { towerMaxHealth } from './health';
 import { researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
 import { colonySize, isGrowable, ownFarmNeighbours } from './state';
+import { inCoalition } from './coalition';
 import { cellAt, deltaX, deltaY, dist, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type Command, type GameState, type Tuning } from './types';
 
@@ -1277,6 +1278,13 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     }
   }
   const grudge = colony.grudgeUntil > s.tick && s.colonies[colony.grudge - 1]?.alive ? colony.grudge : 0;
+
+  // In a coalition against the leader: keep pressing, whatever the losses, unless home is overrun.
+  if (inCoalition(s, colony) && s.coalition) {
+    const target = s.coalition.target;
+    if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
+    return colony.order === target ? null : { type: 'order', owner: colony.id, target };
+  }
 
   const style = doctrineOf(colony);
   if (colony.order > 0) {

@@ -434,6 +434,8 @@ export interface Tuning {
     lumberGold: number;
     /** Extra share of a house's gold when it touches a mountain (a quarry) or water (a fishing village). */
     terrainHouseBonus: number;
+    /** Each extra copy of one money or science building earns this much of the one before (markets and granaries excepted). */
+    sameKindDecay?: number;
   };
   buildings: {
     wall: BuildingTuning;
@@ -542,6 +544,25 @@ export interface Tuning {
     lateGameSeconds: number;
     /** A colony with this many attacking towers counts as fortified: rivals answer with siege. */
     fortifiedTowers: number;
+    /** By difficulty: rivals' units' health and damage. */
+    levelArmy?: number[];
+    /** Coalitions against the leader (coalition.ts). Arrays are by difficulty. */
+    coalition?: {
+      /** The leader's size against the average of the rest before the others band together. */
+      leadRatio: number[];
+      /** Seconds of warning between the coalition forming and marching. */
+      warnSeconds: number;
+      /** Seconds the members keep pressing the attack, whatever their losses. */
+      holdSeconds: number;
+      firstSeconds: number[];
+      everySeconds: number[];
+      maxMembers: number[];
+      /** Free troops each member raises, plus this many per 100% the leader is ahead. */
+      warband: number[];
+      warbandPerLead: number;
+      /** War band troops' health and damage multiplier. */
+      fury: number[];
+    };
   };
 }
 
@@ -649,6 +670,10 @@ export interface Unit {
   pathGoal?: number;
   pathStep?: number;
   pathTick?: number;
+  /** Raised for a coalition's war band: its health and damage are multiplied by this. */
+  warband?: number;
+  /** Healers and bearers on the attack: the id of the front-line fighter they keep with. */
+  buddy?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
   vx?: number;
   vy?: number;
@@ -793,6 +818,9 @@ export interface GameState {
   disasters: Disaster[];
   disastersOn: boolean;
   nextDisaster: number;
+  /** Rivals banding together against the leader (see coalition.ts), and when the next one may form. */
+  coalition: { target: number; members: number[]; launch: number; until: number; band: number } | null;
+  nextCoalition: number;
   /** The game mode (see modes.ts). */
   mode: 'conquest' | 'laststand' | 'goldrush' | 'apocalypse' | 'blitz' | 'sandbox';
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
@@ -957,6 +985,8 @@ export type SimEvent =
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
   /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
+  /** Rivals band together against `target`: they gather (marching at `launch`), then march. */
+  | { type: 'coalition'; phase: 'gather' | 'march'; target: number; members: number[]; launch: number }
   /** A natural disaster begins, near colony `near` (0 if none). */
   | { type: 'disaster'; kind: DisasterKind; x: number; y: number; near: number }
   /** Napalm set the ground burning here (`wild`: twice as hot, next to a Flame Tower). */

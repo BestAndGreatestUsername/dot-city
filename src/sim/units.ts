@@ -672,7 +672,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // (Only colonies that have a Banner Hall can have a banner nearby: skip the search otherwise.)
     const banner = u.type !== UnitType.Bearer && colony.counts[Kind.BannerHall] > 0 && underBanner(s, t, blocks, u);
     const bearer = unitTuning(t, UnitType.Bearer);
-    const baseDamage = def.damage * colony.mods.unitDamage * rallyMultiplier(s, blocks, u, def) * (banner ? 1 + (bearer.auraDamage ?? 0) : 1);
+    const baseDamage = def.damage * colony.mods.unitDamage * (u.warband ?? 1) * rallyMultiplier(s, blocks, u, def) * (banner ? 1 + (bearer.auraDamage ?? 0) : 1);
     const speed = def.speed * (banner ? 1 + (bearer.auraSpeed ?? 0) : 1);
     const siege = (def.siege ?? 1) * colony.mods.siege;
     const vsUnits = def.vsUnits ?? 1;
@@ -1429,15 +1429,42 @@ function assignLane(s: GameState, u: Unit, victim: Colony): void {
  */
 function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number, alert: boolean): boolean {
   const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer || o.type === UnitType.Engineer;
+  const w0 = s.width;
+  const homeX = (colony.tower % w0) + 1;
+  const homeY = ((colony.tower / w0) | 0) + 1;
+  const out = (o: { x: number; y: number }) => Math.hypot(deltaX(s, o.x, homeX), deltaY(s, o.y, homeY));
+  // On the attack, keep with the front: the group round a fighter well out from home, not the
+  // fresh recruits still standing at the barracks. Chosen again every couple of seconds.
+  let ax = u.x;
+  let ay = u.y;
+  if (colony.order > 0) {
+    let lead = u.buddy !== undefined && (s.tick + u.id) % 20 !== 0 ? s.units.find((o) => o.id === u.buddy && o.hp > 0) : undefined;
+    if (!lead) {
+      let bestScore = -Infinity;
+      for (const o of s.units) {
+        if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) continue;
+        const score = out(o) - 0.3 * dist(s, u.x, u.y, o.x, o.y);
+        if (score > bestScore) {
+          bestScore = score;
+          lead = o;
+        }
+      }
+      u.buddy = lead?.id;
+    }
+    if (lead && out(lead) > out(u) + 4) {
+      ax = lead.x;
+      ay = lead.y;
+    }
+  } else u.buddy = undefined;
   let sx = 0;
   let sy = 0;
   let n = 0;
   let hurt: Unit | null = null;
   let worst = 0.95;
-  forEachNearby(blocks, u.x, u.y, 12, (o) => {
+  forEachNearby(blocks, ax, ay, 12, (o) => {
     if (o === u || o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) return;
-    const d = dist(s, u.x, u.y, o.x, o.y);
-    if (d > 12) return;
+    const d = dist(s, ax, ay, o.x, o.y);
+    if (d > 8 && (ax !== u.x || d > 12)) return;
     sx += deltaX(s, u.x, o.x);
     sy += deltaY(s, u.y, o.y);
     n++;
@@ -1492,8 +1519,10 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
     gx += hx / hl;
     gy += hy / hl;
   }
-  if (dist(s, u.x, u.y, gx, gy) <= 0.6) return true;
-  return walkTo(s, t, u, gx, gy, speed * 1.1, separation(s, blocks, u), 12);
+  const gap = dist(s, u.x, u.y, gx, gy);
+  if (gap <= 0.6) return true;
+  // Far behind the front: hurry. (No short way there: march with the army's own path instead.)
+  return walkTo(s, t, u, gx, gy, speed * (gap > 5 ? 1.5 : 1.1), separation(s, blocks, u), 12);
 }
 
 /**

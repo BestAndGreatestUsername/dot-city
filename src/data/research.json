@@ -6,7 +6,7 @@
     "age": 4,
     "kind": "building",
     "name": "Titans",
-    "text": "Unlocks the Titan Vault: one colossal titan, slow and hugely expensive, whose stomp crushes everything around it. Where it falls, mountains rise.",
+    "text": "Unlocks the Titan Vault: one colossal titan whose stomp crushes everything. Mountains rise where it falls.",
     "unlock": "titans"
   },
   {
@@ -204,7 +204,7 @@
     "tier": 2,
     "kind": "building",
     "name": "War Banners",
-    "text": "Unlocks the Banner Hall: Standard Bearers march with your army, and every unit near a banner hits 25% harder and moves 15% faster.",
+    "text": "Unlocks the Banner Hall: standard bearers. Troops near a banner hit harder and move faster.",
     "effects": [],
     "unlock": "bannerhall",
     "age": 1
@@ -286,7 +286,7 @@
     "age": 2,
     "kind": "building",
     "name": "Anti-Air",
-    "text": "Unlocks the AA Battery: the only tower that can shoot down aircraft. It only turns up once someone has aircraft, and then often.",
+    "text": "Unlocks the AA Battery: shoots down aircraft. Shows up once someone has aircraft.",
     "unlock": "aa",
     "needsAir": true,
     "weight": 8
@@ -298,7 +298,7 @@
     "age": 4,
     "kind": "building",
     "name": "Electricity",
-    "text": "Unlocks the Power Plant: money buildings within 3 squares earn 50% more.",
+    "text": "Unlocks the Power Plant: money buildings near it earn 50% more, and it speeds up nearby high-tech towers.",
     "unlock": "power"
   },
   {
@@ -338,7 +338,7 @@
     "age": 2,
     "kind": "building",
     "name": "Marksmen",
-    "text": "Unlocks the Marksman Tower: long range, armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages and siege engines.",
+    "text": "Unlocks the Marksman Tower: long range shots that pick off healers, banners and siege crews first.",
     "unlock": "marksman"
   },
   {
@@ -419,7 +419,7 @@
     "age": 2,
     "kind": "building",
     "name": "Mortars",
-    "text": "Unlocks the Mortar Pit: lobs heavy shells 10 squares onto massed armies, but cannot hit anything closer than 3. Frozen enemies shatter: +50% damage.",
+    "text": "Unlocks the Mortar Pit: very long range shells onto big crowds, but it cannot hit enemies right next to it.",
     "unlock": "mortar"
   },
   {
@@ -429,7 +429,7 @@
     "age": 3,
     "kind": "building",
     "name": "Tesla Coils",
-    "text": "Unlocks the Tesla Coil: zaps every enemy close by through any armour and stuns them. Two coils within 7 squares arc together, frying everything between.",
+    "text": "Unlocks the Tesla Coil: zaps and stuns every enemy close by. Two coils near each other fry everything between them.",
     "unlock": "tesla"
   },
   {
@@ -439,7 +439,7 @@
     "age": 3,
     "kind": "building",
     "name": "Napalm",
-    "text": "Unlocks the Napalm Launcher: sets the ground ablaze where attackers walk, for 6 seconds. Near a Flame Tower the fire burns twice as hot.",
+    "text": "Unlocks the Napalm Launcher: sets the ground on fire where attackers walk.",
     "unlock": "napalm"
   },
   {
@@ -489,7 +489,7 @@
     "age": 4,
     "kind": "building",
     "name": "EMP",
-    "text": "Unlocks the EMP Tower: every 10 seconds a pulse stuns every attacker near it. Machines (tanks, aircraft, drones, rams, artillery) stay dead for twice as long.",
+    "text": "Unlocks the EMP Tower: every 10 seconds, stuns every attacker nearby. Machines stay down twice as long.",
     "unlock": "emp"
   },
   {
@@ -509,7 +509,7 @@
     "age": 4,
     "kind": "building",
     "name": "Force Fields",
-    "text": "Unlocks the Shield Generator: everything of yours within 3 squares takes half damage, from shells, bombs, missiles and blows alike.",
+    "text": "Unlocks the Shield Generator: everything of yours nearby takes half damage.",
     "unlock": "shieldgen"
   },
   {
@@ -539,7 +539,7 @@
     "age": 4,
     "kind": "building",
     "name": "Computing",
-    "text": "Unlocks the Data Center: a flood of science, and half as much again on a Power Plant's grid.",
+    "text": "Unlocks the Data Center: lots of science. Next to a Power Plant (a modern money building) it makes 50% more.",
     "unlock": "datacenter"
   },
   {
@@ -609,7 +609,7 @@
     "age": 1,
     "kind": "building",
     "name": "Beacon Tower",
-    "text": "Unlocks the Beacon Tower: fires flares that light enemies up. Every tower of yours hits a lit enemy harder for a few seconds, and lit assassins can be seen.",
+    "text": "Unlocks the Beacon Tower: flares mark enemies so your other towers hit them harder. Reveals hidden assassins.",
     "unlock": "watchtower"
   },
   {

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { CATALOG_KEY, isLocked, PRODUCERS, PRODUCES, UNLOCK_KEY, unitTuning } from '../src/sim/catalog';
-import { buildingYield, goldPerSecond, sciencePerSecond } from '../src/sim/economy';
+import { buildingYield, goldPerSecond, sameKindShare, sciencePerSecond } from '../src/sim/economy';
 import { damageCell, maxHealthAt } from '../src/sim/health';
 import { nextThreshold, RESEARCH } from '../src/sim/research';
 import { applyCommand, step } from '../src/sim/sim';
@@ -272,7 +272,8 @@ describe('money and science buildings', () => {
     const alone = buildingYield(s, calm, at(10, 5), 1, Kind.Library).science;
     place(s, 9, 5, 1, Kind.Research);
     place(s, 11, 5, 1, Kind.Library);
-    expect(buildingYield(s, calm, at(10, 5), 1, Kind.Library).science).toBeCloseTo(alone + 2 * calm.unlockables.library.per!, 9);
+    // The second library of the colony earns a little less (diminishing returns), but the cluster bonus shows.
+    expect(buildingYield(s, calm, at(10, 5), 1, Kind.Library).science).toBeCloseTo((alone + 2 * calm.unlockables.library.per!) * sameKindShare(calm, Kind.Library, 2), 9);
   });
 
   it('standing buildings feed the colony income, but not while under construction or cut off', () => {

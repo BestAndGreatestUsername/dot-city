@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { DOCTRINES } from '../src/sim/ai';
 import { isLocked, PRODUCERS, STARTERS, unitTuning } from '../src/sim/catalog';
-import { buildingYield, earningAt } from '../src/sim/economy';
+import { buildingYield, earningAt, sameKindShare } from '../src/sim/economy';
 import { damageCell, maxHealthAt } from '../src/sim/health';
 import { step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
@@ -79,7 +79,10 @@ describe('starter buildings', () => {
     place(s, 10, 8, 1, Kind.TradingPost);
     const linked = buildingYield(s, calm, a, 1, Kind.TradingPost).gold;
     expect(alone).toBeCloseTo(U.tradingpost.gold!, 5);
-    expect(linked).toBeCloseTo(U.tradingpost.gold!, 5);
+    // No neighbour bonus: only the colony-wide diminishing return for owning three.
+    expect(linked).toBeCloseTo(U.tradingpost.gold! * sameKindShare(calm, Kind.TradingPost, 3), 5);
+    expect(sameKindShare(calm, Kind.TradingPost, 3)).toBeLessThan(1);
+    expect(sameKindShare(calm, Kind.Market, 9)).toBe(1);
   });
 
   it('a Beacon Tower spots assassins for every tower around it', () => {

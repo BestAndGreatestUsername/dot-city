@@ -14,6 +14,18 @@ import { nextFloat, nextInt } from './rng';
 import { cellAt, dist, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, type Disaster, type DisasterKind, type GameState, type SimEvent, type Tuning } from './types';
 
+/**
+ * Tornadoes, hail and fog take a few seconds to form before they do any harm: a funnel reaches
+ * down out of a cloud, storm clouds gather, fog rolls in from the edges. You see them coming.
+ */
+export const FORM_SECONDS = 4;
+
+/** How far along a disaster is in forming (0 just begun, 1 fully formed). */
+export function formed(s: GameState, t: Tuning, d: Disaster): number {
+  if (d.kind === 'volcano') return 1;
+  return Math.min(1, (s.tick - d.start) / (FORM_SECONDS * t.tickRate));
+}
+
 /** Turn disasters on for a game: the first one comes after `firstSeconds`. */
 export function enableDisasters(s: GameState, t: Tuning): void {
   s.disastersOn = true;
@@ -32,6 +44,7 @@ export function stepDisasters(s: GameState, t: Tuning, events: SimEvent[]): void
   for (const d of s.disasters) {
     if (s.tick >= d.until) continue;
     s.disasters[keep++] = d;
+    if (formed(s, t, d) < 1) continue;
     if (d.kind === 'volcano') stepVolcano(s, t, d);
     else if (d.kind === 'tornado') stepTornado(s, t, d, events);
     else if (d.kind === 'hail') stepHail(s, t, d, events);
@@ -42,7 +55,8 @@ export function stepDisasters(s: GameState, t: Tuning, events: SimEvent[]): void
 /** Fog: the share of their reach towers keep at this point (1 outside any fog). */
 export function fogFactor(s: GameState, t: Tuning, x: number, y: number): number {
   for (const d of s.disasters) {
-    if (d.kind === 'fog' && dist(s, x, y, d.x, d.y) <= d.radius) return t.disasters.fog.rangeShare;
+    // Fog rolls in from its edge to its heart as it forms.
+    if (d.kind === 'fog' && dist(s, x, y, d.x, d.y) <= d.radius * formed(s, t, d)) return t.disasters.fog.rangeShare;
   }
   return 1;
 }
@@ -72,9 +86,9 @@ function startDisaster(s: GameState, t: Tuning, events: SimEvent[]): void {
   }
   if (!disaster && kind === 'tornado') {
     const heading = nextFloat(s) * Math.PI * 2;
-    disaster = { kind, x: p.x, y: p.y, vx: Math.cos(heading), vy: Math.sin(heading), start: s.tick, until: s.tick + Math.round(d.tornado.seconds * t.tickRate), radius: d.tornado.radius };
+    disaster = { kind, x: p.x, y: p.y, vx: Math.cos(heading), vy: Math.sin(heading), start: s.tick, until: s.tick + Math.round((d.tornado.seconds + FORM_SECONDS) * t.tickRate), radius: d.tornado.radius };
   }
-  if (!disaster && kind === 'hail') disaster = { kind, x: p.x, y: p.y, start: s.tick, until: s.tick + Math.round(d.hail.seconds * t.tickRate), radius: d.hail.radius };
+  if (!disaster && kind === 'hail') disaster = { kind, x: p.x, y: p.y, start: s.tick, until: s.tick + Math.round((d.hail.seconds + FORM_SECONDS) * t.tickRate), radius: d.hail.radius };
   if (!disaster) disaster = { kind: 'fog', x: p.x, y: p.y, start: s.tick, until: s.tick + Math.round(d.fog.seconds * t.tickRate), radius: d.fog.radius };
   s.disasters.push(disaster);
   events.push({ type: 'disaster', kind: disaster.kind, x: disaster.x, y: disaster.y, near: near.id });

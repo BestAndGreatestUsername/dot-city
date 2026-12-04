@@ -32,7 +32,7 @@ import {
   ECONOMY,
   SCIENCE,
 } from './sim/catalog';
-import { buildingYield, canAfford, costOf, earningAt, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
+import { buildingYield, canAfford, costOf, crowds, earningAt, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
 import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
@@ -184,97 +184,105 @@ for (const tool of TOOLS) KIND_NAMES[tool.kind] = tool.label;
 const U = tuning.unlockables;
 const cap = (kind: number) => unitTuning(tuning, PRODUCES[kind]).cap;
 const KIND_NOTES: Record<number, string> = {
-  [Kind.Wall]: `A tough barrier (${tuning.health.wall} health): enemies must break it to get through. Your own units walk straight over it.`,
-  [Kind.Bastion]: `A wall with ${U.bastion.health} health, about twice an ordinary wall.`,
-  [Kind.Farm]: `Free, but fragile (${tuning.health.farm} health). On its own it earns ${(tuning.economy.farmGoldPerSecond * 60).toFixed(1)} gold a minute (a house earns ${(tuning.economy.houseGoldPerSecond * 60).toFixed(1)}); each farm of yours touching its sides adds ${(tuning.economy.farmNeighbourBonus * 60).toFixed(1)} more, so a farm in the middle of a block earns ${((tuning.economy.farmGoldPerSecond + 4 * tuning.economy.farmNeighbourBonus) * 60).toFixed(1)}. Grow them in big blocks.`,
-  [Kind.Mine]: 'Earns almost nothing on open ground, but a lot for every mountain around it: build it in the hills.',
-  [Kind.Fishery]: 'Earns almost nothing on dry land, but a good deal for every square of water around it: build it on the shore.',
-  [Kind.Market]: `Earns gold for every house of yours within ${U.market.radius} squares.`,
-  [Kind.Bank]: `Pays ${(U.bank.rate! * 100).toFixed(1)}% interest a second on your saved gold, up to ${U.bank.cap} a second.`,
-  [Kind.Research]: 'Produces science.',
-  [Kind.Library]: 'Makes science, and more for every science building touching it.',
-  [Kind.Observatory]: 'Makes plenty of science, and more for every mountain around it.',
-  [Kind.Academy]: `Makes ${U.academy.science} science a second, wherever it stands.`,
-  [Kind.Crossbow]: 'Shoots the nearest enemy unit in range.',
-  [Kind.Ballista]: `Range ${U.ballista.range}. Hurls a ${U.ballista.damage}-damage bolt at the toughest enemy in reach.`,
-  [Kind.Flame]: `Scorches every enemy within ${U.flame.range} squares at once. WILDFIRE: napalm burns twice as hot near it.`,
-  [Kind.Frost]: `Chills every enemy within ${U.frost.range} squares: half speed, half the strikes. SHATTER: chilled enemies take +50% from cannon and mortar shells.`,
-  [Kind.Lightning]: `A bolt that leaps between up to ${U.lightning.jumps! + 1} enemies.`,
-  [Kind.Cannon]: `Range ${U.cannon.range}. Shells blast every enemy near where they land. SHATTER: frozen enemies take +50%.`,
-  [Kind.Obelisk]: `A beam that locks onto one enemy and burns hotter, up to ${U.obelisk.maxDamage} damage a second.`,
-  [Kind.Bell]: 'Towers within reach reload 40% faster.',
-  [Kind.Shrine]: 'Heals your squares, tower and units within reach.',
-  [Kind.Camp]: `Keeps ${cap(Kind.Camp)} warriors alive, for free. The mob: each warrior hits harder for every warrior fighting beside it.`,
-  [Kind.Barracks]: `Keeps ${cap(Kind.Barracks)} shields alive. The escort: enemy towers shoot shields first and do half damage to them. They hit weakly.`,
-  [Kind.Kennel]: `Keeps ${cap(Kind.Kennel)} hounds alive. The raiders: fast, they dodge fights, bite only houses and loot ${unitTuning(tuning, UnitType.Hound).plunder} gold from each one they destroy.`,
-  [Kind.Archery]: `Keeps ${cap(Kind.Archery)} archers alive. The defenders: they shoot enemy units hard from ${unitTuning(tuning, UnitType.Archer).range} squares, but barely scratch buildings.`,
-  [Kind.SpearHall]: `Keeps ${cap(Kind.SpearHall)} spearmen alive. The line-breakers: their spears pierce every building in a straight line. Poor against other units.`,
-  [Kind.Stable]: `Keeps ${cap(Kind.Stable)} knights alive. The hunters: they spot enemy units from far off and ride them down, a charge hitting three times as hard. Poor against buildings.`,
-  [Kind.Workshop]: `Keeps ${cap(Kind.Workshop)} catapults alive. The artillery: boulders at buildings from ${unitTuning(tuning, UnitType.Catapult).range} squares. They never fight units.`,
-  [Kind.Monastery]: `Keeps ${cap(Kind.Monastery)} monks alive. The healers: they walk with your army and mend it. They never fight.`,
-  [Kind.PowderHouse]: `Keeps ${cap(Kind.PowderHouse)} sappers alive. The demolishers: they run at enemy walls and blow them apart, themselves included. The only unit that can blast a way through mountains.`,
-  [Kind.Plaza]: `Your city grows ${U.plaza.boost} times as fast within ${U.plaza.radius} squares of it: steer where it spreads.`,
-  [Kind.Thorns]: `A tough wall (${U.thorns.health} health) that cuts every enemy who strikes it for ${U.thorns.thorns} damage.`,
-  [Kind.MusketRange]: `Keeps ${cap(Kind.MusketRange)} musketeers alive. Slow, huge shots that pierce armour: ${unitTuning(tuning, UnitType.Musketeer).antiHeavy}x damage to heavy units (knights, shields, giants, tanks).`,
-  [Kind.PrintingPress]: `Every press makes each future discovery ${Math.round((U.press.discount ?? 0) * 100)}% cheaper, up to ${Math.round((U.press.cap ?? 0) * 100)}%.`,
-  [Kind.Factory]: `Army buildings within ${U.factory.radius} squares raise their units ${Math.round((U.factory.boost ?? 0) * 100)}% faster.`,
-  [Kind.MachineGun]: 'A hail of light bullets at long range: shreds unarmoured swarms. Armour (tanks, giants) shrugs it off.',
-  [Kind.ArtilleryWorks]: `Keeps ${cap(Kind.ArtilleryWorks)} artillery guns alive. They outrange every tower (${unitTuning(tuning, UnitType.Artillery).range} squares) and shell only towers.`,
-  [Kind.TankFactory]: `Keeps ${cap(Kind.TankFactory)} tanks alive: armoured, they shell units and buildings in an area and shrug off small arms.`,
-  [Kind.Airfield]: `Keeps ${cap(Kind.Airfield)} bombers alive. They fly over walls and water to bomb the most valuable building of the colony you attack. Only anti-air and Center Towers can hit them.`,
-  [Kind.AABattery]: 'The only tower that can shoot down aircraft. It shoots at nothing else.',
-  [Kind.MissileSilo]: `Every ${U.silo.cooldownSeconds} seconds it fires a missile at a random building (never a house) of the colony you are attacking, or of the nearest rival while you hold. Any range: it lands ${U.silo.flightSeconds} seconds later and blasts everything within ${U.silo.splash} squares.`,
-  [Kind.NukeSilo]: `Every ${U.nuke.cooldownSeconds} seconds a nuclear warhead flies at a random building of the colony you are attacking. It lands ${U.nuke.flightSeconds} seconds later and flattens everything within ${U.nuke.splash} squares, armies included.`,
-  [Kind.Hex]: `Shoots nothing. Every enemy killed by a tower within ${U.hex.range} squares of it rises again, bewitched, at full health, and fights for you from then on (aircraft excepted). Dear, with a short reach: build it among your strongest towers.`,
-  [Kind.Teleport]: `Every ${U.teleport.cooldownSeconds} seconds it grabs the nearest group of attackers (everyone within ${U.teleport.splash} squares of the first) and flings them ${U.teleport.jumpMin} to ${U.teleport.jumpMax} squares away from your city, dazed for 3 seconds. Always onto ground they can walk back from.`,
-  [Kind.Marksman]: `Range ${U.marksman.range}. Armour-piercing shots that pick off the back line first: monks, bearers, sappers, mages, catapults and artillery.`,
-  [Kind.Railgun]: `Range ${U.railgun.range}. A slug that tears through every enemy unit in a straight line, armour and all.`,
-  [Kind.Radar]: `Every tower within ${U.radar.radius} squares of it reaches ${U.radar.boost} squares further. SPOTTER: assassins near it are seen by all your towers.`,
-  [Kind.Granary]: `Earns gold for every farm of yours within ${U.granary.radius} squares.`,
-  [Kind.Exchange]: `Earns gold for every money building of yours within ${U.exchange.radius} squares: build it in the middle of a trading quarter.`,
-  [Kind.Alchemist]: `Turns gold into science: burns ${U.alchemist.upkeep} gold a second for ${U.alchemist.science} science. Stops when your treasury is empty.`,
-  [Kind.University]: `Makes science for every house of yours within ${U.university.radius} squares.`,
-  [Kind.SpyDen]: 'Steals science from every rival still standing: worth most early, in a crowded game.',
-  [Kind.RamWorks]: `Keeps ${cap(Kind.RamWorks)} rams alive. The wall-breakers: armoured, they smash buildings three times as hard. They never fight units.`,
-  [Kind.Arcanum]: `Keeps ${cap(Kind.Arcanum)} mages alive. Fireballs from ${unitTuning(tuning, UnitType.Mage).range} squares that burst over a whole group of enemy units. Fragile.`,
-  [Kind.Guild]: `Keeps ${cap(Kind.Guild)} assassins alive. Enemy towers cannot see them until they are ${unitTuning(tuning, UnitType.Assassin).stealth} squares away: they slip past defences. Fast and deadly up close.`,
-  [Kind.Helipad]: `Keeps ${cap(Kind.Helipad)} gunships alive. They fly over everything and rake enemy units with fire; they never touch buildings. Only anti-air and Center Towers can hit them.`,
-  [Kind.BannerHall]: `Keeps ${cap(Kind.BannerHall)} standard bearers alive. They never fight, but every unit near a banner hits ${Math.round((unitTuning(tuning, UnitType.Bearer).auraDamage ?? 0) * 100)}% harder and moves ${Math.round((unitTuning(tuning, UnitType.Bearer).auraSpeed ?? 0) * 100)}% faster.`,
-  [Kind.GiantLair]: 'Keeps one giant alive. The juggernaut: its stomp hits every enemy around it and crushes the buildings too.',
-  [Kind.Watchtower]: `Range ${U.watchtower.range}. Fires a burning flare at the nearest enemy not yet lit: for ${U.watchtower.markSeconds} seconds every tower of yours hits it ${Math.round((U.watchtower.markBonus ?? 0) * 100)}% harder, and a lit assassin can be seen. Weak on its own; makes the towers around it deadly.`,
-  [Kind.TradingPost]: `A small, steady ${((U.tradingpost.gold ?? 0) * 60).toFixed(1)} gold a minute wherever it stands. Easy to place, so it earns little: terrain buildings pay far more in the right spot.`,
-  [Kind.Mortar]: `Range ${U.mortar.range}, but nothing closer than ${U.mortar.minRange}. Lobs heavy shells onto the thickest crowd it can see. SHATTER: frozen enemies take +50%.`,
-  [Kind.Tesla]: `Zaps every enemy within ${U.tesla.range} squares through any armour, stunning them. TESLA ARC: coils within ${U.tesla.arcRange} squares of each other fry everything between them.`,
-  [Kind.Napalm]: `Range ${U.napalm.range}. Sets the ground ablaze for ${U.napalm.burnSeconds} seconds where attackers walk. WILDFIRE: twice as hot near a Flame Tower.`,
-  [Kind.Bunker]: `A wall that shoots back: ${U.bunker.health} health and a machine gun reaching ${U.bunker.range} squares.`,
-  [Kind.SAM]: `Range ${U.sam.range}. Homing missiles: aircraft first (${U.sam.vsAir}x damage), then anything on the ground.`,
-  [Kind.EMP]: `Every ${U.emp.cooldownSeconds} seconds a pulse stuns every attacker within ${U.emp.range} squares for ${U.emp.stunSeconds} seconds, aircraft too. Machines (tanks, aircraft, drones, rams, artillery) stay down ${U.emp.mechStunSeconds} seconds.`,
-  [Kind.Laser]: `Range ${U.laser.range}. A beam that never misses: ${U.laser.damage} damage a second through any armour, at aircraft too.`,
-  [Kind.ShieldGen]: `Shoots nothing. Everything of yours within ${U.shieldgen.radius} squares takes ${Math.round((1 - (U.shieldgen.shield ?? 1)) * 100)}% less damage, the Center Tower included.`,
-  [Kind.DroneBay]: `Keeps ${cap(Kind.DroneBay)} drones alive. Cheap and fast, each flies into one enemy tower and blows itself up on it: ${unitTuning(tuning, UnitType.Drone).damage} damage to that one building, nothing around it.`,
-  [Kind.RocketRange]: `Keeps ${cap(Kind.RocketRange)} rocket troopers alive. Rockets from ${unitTuning(tuning, UnitType.Rocketeer).range} squares wreck tanks, giants and buildings. Swarms overrun them.`,
-  [Kind.OilDerrick]: `Pumps ${U.oil.gold} gold a second anywhere, but has only ${U.oil.health} health: guard it well.`,
-  [Kind.Mall]: `Earns gold for every house of yours within ${U.mall.radius} squares: put it in the heart of the city.`,
-  [Kind.DataCenter]: `Makes ${U.datacenter.science} science a second, half as much again on a Power Plant's grid.`,
-  [Kind.GolemForge]: `Keeps ${cap(Kind.GolemForge)} stone golem alive: ${unitTuning(tuning, UnitType.Golem).hp} health, takes half of every blow, and mends ${unitTuning(tuning, UnitType.Golem).regen} health a second even in battle. Very slow.`,
-  [Kind.ElephantPen]: `Keeps ${cap(Kind.ElephantPen)} war elephants alive: armoured, and they trample every enemy they walk through.`,
-  [Kind.Armory]: `Keeps ${cap(Kind.Armory)} juggernauts alive: plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it.`,
-  [Kind.MechBay]: `Keeps ${cap(Kind.MechBay)} mechs alive: walking war machines, heavily armoured, that burn everything round their target.`,
-  [Kind.DragonRoost]: `PREMIUM. Keeps one dragon alive: ${unitTuning(tuning, UnitType.Dragon).hp} health, flies over walls, water and mountains, and breathes fire that scorches every enemy and building where it lands, leaving the ground burning.`,
-  [Kind.IonCannon]: `PREMIUM. Range ${U.ion.range}. Every ${U.ion.cooldownSeconds} seconds a beam from orbit strikes the toughest enemy in reach for ${U.ion.damage}, and everything within ${U.ion.splash} squares of it.`,
-  [Kind.GreatLibrary]: `PREMIUM. A wonder of learning: makes ${U.greatlibrary.science} science a second, wherever it stands.`,
-  [Kind.TitanVault]: `PREMIUM. Keeps one titan alive: ${unitTuning(tuning, UnitType.Titan).hp} health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to ${unitTuning(tuning, UnitType.Titan).mountains} squares of mountain rise (never closing off any path).`,
-  [Kind.Decoy]: `A tough dummy fort (${U.decoy.health} health). Enemy troops attacking you go for any decoy within ${U.decoy.lure} squares of them first, away from your real buildings.`,
-  [Kind.DreadTotem]: `Every ${U.totem.cooldownSeconds} seconds every attacker within ${U.totem.range} squares turns and runs for ${U.totem.fearSeconds} seconds.`,
-  [Kind.Causeway]: `Earns ${U.causeway.gold} gold a second in tolls, and every ${U.causeway.cooldownSeconds} seconds fills in a square of water within ${U.causeway.radius} (from the shore out) and sells the land for ${U.causeway.yield} gold: new ground to grow on and new ways across.`,
-  [Kind.Terraformer]: `Earns ${U.terraformer.gold} gold a second, and every ${U.terraformer.cooldownSeconds} seconds levels a mountain square within ${U.terraformer.radius} into open land and sells the stone for ${U.terraformer.yield} gold.`,
-  [Kind.Volley]: `Range ${U.volley.range}. Looses ${U.volley.jumps} arrows at once, each at a different enemy: thins out a charging crowd.`,
-  [Kind.Harbor]: `Earns ${U.harbor.gold} gold a second, +${U.harbor.per} for every square of water within ${U.harbor.radius} of it.`,
-  [Kind.Archive]: `Makes ${U.archive.science} science a second, +${U.archive.per} for every discovery you have made.`,
-  [Kind.FlameCorps]: `Keeps ${cap(Kind.FlameCorps)} flamethrower troops alive. They burn the target and everyone huddled round it from ${unitTuning(tuning, UnitType.Flamer).range} squares. Little use against walls.`,
-  [Kind.SniperSchool]: `Keeps ${cap(Kind.SniperSchool)} snipers alive. From ${unitTuning(tuning, UnitType.Sniper).range} squares they pick off healers, banners and siege crews first. Fragile up close.`,
-  [Kind.EngineerCorps]: `Keeps ${cap(Kind.EngineerCorps)} engineers alive. At home they mend whatever of yours is damaged; in the field they repair tanks, rams and guns. They never fight.`,
-  [Kind.PowerPlant]: `Money buildings within ${U.power.radius} squares earn ${Math.round((U.power.boost ?? 0) * 100)}% more. POWER GRID: Tesla Coils, Lasers, SAM Sites, EMP Towers and Shield Generators near it work 30% faster, and Data Centers compute 50% more.`,
+  // Walls
+  [Kind.Wall]: 'Blocks enemies until they break it. Your own troops walk over it.',
+  [Kind.Bastion]: 'A wall about twice as tough.',
+  [Kind.Thorns]: `A tough wall that cuts anyone who hits it for ${U.thorns.thorns} damage.`,
+  [Kind.Bunker]: 'A tough wall with a machine gun on top.',
+  [Kind.Decoy]: 'A fake fort. Nearby attackers hit it first instead of your real buildings.',
+  // Money
+  [Kind.Farm]: 'Free. Earns more for every farm touching it: plant them in big blocks.',
+  [Kind.Mine]: 'Earns gold for each mountain around it. Build it in the hills.',
+  [Kind.Fishery]: 'Earns gold for each water square around it. Build it on the shore.',
+  [Kind.Market]: 'Earns gold for each of your houses nearby.',
+  [Kind.Bank]: 'Earns interest on the gold you have saved.',
+  [Kind.Granary]: 'Earns gold for each of your farms nearby.',
+  [Kind.Exchange]: 'Earns gold for each money building nearby. Put it in the middle of them.',
+  [Kind.TradingPost]: 'A little gold, anywhere.',
+  [Kind.OilDerrick]: 'Lots of gold anywhere, but very fragile. Guard it.',
+  [Kind.Mall]: 'Earns gold for each of your houses nearby. Put it in the heart of the city.',
+  [Kind.Harbor]: 'Earns gold, plus more for each water square nearby.',
+  [Kind.Causeway]: 'Earns tolls, and slowly fills in nearby water to make new land.',
+  [Kind.Terraformer]: 'Earns gold, and slowly flattens nearby mountains into open land.',
+  [Kind.PowerPlant]: 'Money buildings nearby earn more. Also speeds up nearby high-tech towers and Data Centers.',
+  // Science
+  [Kind.Research]: 'Makes science, which pays for discoveries.',
+  [Kind.Library]: 'Makes science, more for each science building touching it.',
+  [Kind.Observatory]: 'Makes science, more for each mountain around it.',
+  [Kind.Academy]: 'Makes a steady stream of science, anywhere.',
+  [Kind.Alchemist]: 'Turns gold into science every second. Stops when you run out of gold.',
+  [Kind.University]: 'Makes science for each of your houses nearby.',
+  [Kind.SpyDen]: 'Steals science from every rival still alive. Best early.',
+  [Kind.PrintingPress]: 'Makes every future discovery a bit cheaper.',
+  [Kind.Archive]: 'Makes science, more for each discovery you have made.',
+  [Kind.DataCenter]: 'Makes lots of science. Next to a Power Plant (a modern money building) it makes 50% more.',
+  [Kind.GreatLibrary]: 'PREMIUM. A wonder: makes a flood of science.',
+  // Towers
+  [Kind.Crossbow]: 'Shoots the nearest enemy.',
+  [Kind.Ballista]: 'Long range. Big bolts at the toughest enemy in reach.',
+  [Kind.Volley]: 'Fires many arrows at once, each at a different enemy.',
+  [Kind.Flame]: 'Burns every enemy close around it.',
+  [Kind.Frost]: 'Slows every enemy close around it. Frozen enemies take extra damage from Cannons and Mortars.',
+  [Kind.Lightning]: 'A bolt that jumps from enemy to enemy.',
+  [Kind.Cannon]: 'Shells that blast a small area.',
+  [Kind.Mortar]: 'Very long range, but cannot hit enemies right next to it. Shells the biggest crowd it sees.',
+  [Kind.Obelisk]: 'A beam that gets hotter the longer it holds one target.',
+  [Kind.Marksman]: 'Long range. Picks off healers, banners and siege crews first.',
+  [Kind.Watchtower]: 'Marks enemies with a flare so your other towers hit them harder. Reveals hidden assassins.',
+  [Kind.MachineGun]: 'Fast bullets that shred crowds. Weak against armour.',
+  [Kind.Napalm]: 'Sets the ground on fire where attackers walk.',
+  [Kind.Tesla]: 'Zaps and stuns every enemy close around it. Two coils near each other fry everything between them.',
+  [Kind.Railgun]: 'A slug that pierces every enemy in a line.',
+  [Kind.Laser]: 'A beam that never misses, even at aircraft.',
+  [Kind.AABattery]: 'Only shoots aircraft, but shoots them hard.',
+  [Kind.SAM]: 'Homing missiles. Aircraft first, then ground troops.',
+  [Kind.EMP]: 'Every so often, stuns every nearby attacker. Machines stay down longer.',
+  [Kind.IonCannon]: 'PREMIUM. A beam from orbit hits the toughest enemy and everything near it.',
+  // Tower helpers
+  [Kind.Bell]: 'Nearby towers reload 40% faster.',
+  [Kind.Shrine]: 'Heals your buildings and troops nearby.',
+  [Kind.Radar]: 'Nearby towers reach further and can see hidden assassins.',
+  [Kind.ShieldGen]: 'Everything of yours nearby takes less damage.',
+  [Kind.Hex]: 'Enemies killed by nearby towers come back to life and fight for you. Short reach.',
+  [Kind.Teleport]: 'Every so often, grabs a group of attackers and flings them far from your city.',
+  [Kind.DreadTotem]: 'Every so often, scares nearby attackers into running away for a while.',
+  // Long-range strikes
+  [Kind.MissileSilo]: 'Fires a missile at the rival you are attacking (or the nearest one). Any range.',
+  [Kind.NukeSilo]: 'Now and then, a nuke on the rival you are attacking. Flattens a huge area.',
+  // City
+  [Kind.Plaza]: 'Your city grows much faster near it. Use it to steer where houses spread.',
+  [Kind.Factory]: 'Army buildings nearby train their troops faster.',
+  // Army
+  [Kind.Camp]: `${cap(Kind.Camp)} warriors. Cheap, and stronger in a crowd.`,
+  [Kind.Barracks]: `${cap(Kind.Barracks)} shields. Towers aim at them first and do half damage. They hit weakly.`,
+  [Kind.Kennel]: `${cap(Kind.Kennel)} hounds. Fast raiders that avoid fights and loot houses.`,
+  [Kind.Archery]: `${cap(Kind.Archery)} archers. Shoot troops from range; weak against buildings.`,
+  [Kind.SpearHall]: `${cap(Kind.SpearHall)} spearmen. Their spears go through whole rows of buildings.`,
+  [Kind.Stable]: `${cap(Kind.Stable)} knights. Hunt down enemy troops with a hard charge.`,
+  [Kind.Workshop]: `${cap(Kind.Workshop)} catapults. Hit buildings from far away. Never fight troops.`,
+  [Kind.Monastery]: `${cap(Kind.Monastery)} monks. Follow your army and heal it. Never fight.`,
+  [Kind.PowderHouse]: `${cap(Kind.PowderHouse)} sappers. Blow up walls (and themselves). Can blast through mountains.`,
+  [Kind.MusketRange]: `${cap(Kind.MusketRange)} musketeers. Slow, huge shots that wreck armoured troops.`,
+  [Kind.ArtilleryWorks]: `${cap(Kind.ArtilleryWorks)} artillery guns. Outrange every tower, and shoot only towers.`,
+  [Kind.TankFactory]: `${cap(Kind.TankFactory)} tanks. Armoured; their shells hit an area.`,
+  [Kind.Airfield]: `${cap(Kind.Airfield)} bombers. Fly over everything and bomb the enemy's best buildings.`,
+  [Kind.RamWorks]: `${cap(Kind.RamWorks)} rams. Armoured; smash buildings hard. Never fight troops.`,
+  [Kind.Arcanum]: `${cap(Kind.Arcanum)} mages. Fireballs that hit whole groups. Fragile.`,
+  [Kind.Guild]: `${cap(Kind.Guild)} assassins. Towers can't see them until they're close.`,
+  [Kind.Helipad]: `${cap(Kind.Helipad)} gunships. Fly, and gun down enemy troops.`,
+  [Kind.BannerHall]: `${cap(Kind.BannerHall)} standard bearers. Troops near a banner hit harder and move faster.`,
+  [Kind.GiantLair]: 'One giant. Its stomp hits everything around it.',
+  [Kind.DroneBay]: `${cap(Kind.DroneBay)} drones. Each flies into an enemy tower and explodes.`,
+  [Kind.RocketRange]: `${cap(Kind.RocketRange)} rocket troopers. Wreck tanks, giants and buildings. Weak against crowds.`,
+  [Kind.FlameCorps]: `${cap(Kind.FlameCorps)} flamethrowers. Burn whole crowds up close.`,
+  [Kind.SniperSchool]: `${cap(Kind.SniperSchool)} snipers. Pick off healers and siege crews from far away.`,
+  [Kind.EngineerCorps]: `${cap(Kind.EngineerCorps)} engineers. Repair your buildings and machines. Never fight.`,
+  [Kind.GolemForge]: `${cap(Kind.GolemForge)} stone golem. Very slow, very tough, and heals as it fights.`,
+  [Kind.ElephantPen]: `${cap(Kind.ElephantPen)} war elephants. Trample every enemy they walk through.`,
+  [Kind.Armory]: `${cap(Kind.Armory)} juggernauts. Heavy armour; nothing slows or stuns them.`,
+  [Kind.MechBay]: `${cap(Kind.MechBay)} mechs. Armoured war machines that burn everything around their target.`,
+  [Kind.DragonRoost]: 'PREMIUM. One dragon. Flies anywhere and sets crowds and buildings on fire.',
+  [Kind.TitanVault]: 'PREMIUM. One titan. Its stomp crushes everything; mountains rise where it falls.',
 };
 
 /** The research option that unlocks a building, for the hotbar's locked buttons. */
@@ -841,9 +849,23 @@ function noteEvents(): void {
     }
     if (e.type === 'disaster') {
       const where = e.near === PLAYER ? 'NEAR YOUR CITY' : e.near > 0 ? `NEAR ${colonyName(e.near).toUpperCase()}` : '';
-      const what = { volcano: 'A VOLCANO ERUPTS', tornado: 'A TORNADO TOUCHES DOWN', hail: 'A HAILSTORM BREAKS', fog: 'A THICK FOG ROLLS IN' }[e.kind];
+      const what = { volcano: 'A VOLCANO ERUPTS', tornado: 'A TORNADO IS FORMING', hail: 'A HAILSTORM IS GATHERING', fog: 'A THICK FOG ROLLS IN' }[e.kind];
       showToast(`${what} ${where}!`, e.near === PLAYER, [e.x, e.y]);
       sound.play('warn', e.near === PLAYER ? 1 : 0.5);
+      continue;
+    }
+    if (e.type === 'coalition') {
+      const names = e.members.map((id) => colonyName(id)).join(', ');
+      const first = state.colonies[e.members[0] - 1];
+      const look: [number, number] | null = first ? [(first.tower % state.width) + 1, ((first.tower / state.width) | 0) + 1] : null;
+      const secs = Math.round((e.launch - state.tick) / tuning.tickRate);
+      if (e.target === PLAYER) {
+        if (e.phase === 'gather') showToast(`YOU'RE TOO STRONG: ${names.toUpperCase()} UNITE AGAINST YOU! THEY MARCH IN ${secs}s. MAN THE WALLS!`, true, look);
+        else showToast('THE COALITION MARCHES ON YOUR CITY! HOLD THEM OFF!', true, look);
+        sound.play('warn');
+      } else if (e.phase === 'gather') {
+        showToast(`${names.toUpperCase()} UNITE AGAINST ${colonyName(e.target).toUpperCase()}, THE LEADER`, false, look);
+      }
       continue;
     }
     if (e.type === 'wave') {
@@ -1179,11 +1201,11 @@ const menu = $<HTMLDivElement>('menu');
 /** True while the game is paused because the menu is open: closing it resumes. */
 let menuPause = false;
 const LEVEL_NOTES = [
-  'Easy: rivals earn 25% less and take their time before attacking. Learn the ropes.',
-  'Normal: rivals play fair and wait a little longer before their first attack.',
-  'Hard: rivals earn 25% more gold and science.',
-  'Brutal: rivals earn 50% more, start with extra gold and attack sooner. Good luck.',
-  'Nightmare: rivals earn double, start rich and strike almost at once. You were warned.',
+  'Easy: rivals earn less, attack late, and rarely gang up on you. Learn the ropes.',
+  'Normal: rivals play fair. Pull far ahead and they band together against you.',
+  'Hard: rivals earn 30% more and team up against the leader every few minutes.',
+  'Brutal: rivals earn 70% more, field tougher troops, attack sooner and gang up often.',
+  'Nightmare: rivals earn 2.6x, start rich, field far tougher troops, and up to four of them hit you at once every few minutes. You were warned.',
 ];
 
 function setMenuOpen(open: boolean): void {
@@ -1479,7 +1501,13 @@ function refreshHud(): void {
     b.classList.toggle('on', Number(b.dataset.target) === colony.order);
   });
 
-  setText('clock', clock(state.tick));
+  // A coalition against the player: a countdown to the march, then the siege.
+  const k = state.coalition;
+  let siege = '';
+  if (k && k.target === PLAYER) {
+    siege = state.tick < k.launch ? ` · COALITION IN ${Math.ceil((k.launch - state.tick) / tuning.tickRate)}s` : ' · UNDER SIEGE';
+  }
+  setText('clock', clock(state.tick) + siege);
   updateMusic();
   setText('age-name', tuning.ages[me().age - 1].name.toUpperCase());
   // A clear PAUSED badge, unless a card on screen already explains the pause.
@@ -1597,7 +1625,11 @@ function describe(cell: number): string {
       `<div class="info"><div class="info-head"><b>${KIND_NAMES[toolHover].toUpperCase()}</b>` +
       `<span class="tag ${categoryOf(toolHover)}">${categoryOf(toolHover).toUpperCase()}</span>` +
       `<span class="info-cost${poor}">${cost === 0 ? 'FREE' : `${cost} GOLD`}</span></div>` +
-      `<div class="info-text">${KIND_NOTES[toolHover]}</div>` +
+      `<div class="info-text">${KIND_NOTES[toolHover]}${
+        (ECONOMY.includes(toolHover) || SCIENCE.includes(toolHover)) && crowds(toolHover)
+          ? ' <i>Each extra one you own earns a little less.</i>'
+          : ''
+      }</div>` +
       (chips ? `<div class="chips">${chips}</div>` : '') +
       `</div>`
     );

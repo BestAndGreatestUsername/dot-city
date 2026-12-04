@@ -146,7 +146,8 @@ describe('disasters', () => {
 
   it('a tornado moves across the land; fog shortens towers\' sight', () => {
     const s = board();
-    s.disasters.push({ kind: 'tornado', x: 20.5, y: 5.5, vx: 1, vy: 0, start: 0, until: 100, radius: 1.3 });
+    // Already formed (a tornado spends its first seconds forming, harmless).
+    s.disasters.push({ kind: 'tornado', x: 20.5, y: 5.5, vx: 1, vy: 0, start: -1000, until: 100, radius: 1.3 });
     s.disasters.push({ kind: 'fog', x: 10.5, y: 5.5, start: 0, until: 100, radius: 6 });
     s.disastersOn = true;
     s.nextDisaster = 1e9;

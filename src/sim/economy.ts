@@ -149,9 +149,32 @@ function scienceNeighbours(s: GameState, cell: number, owner: number): number {
  */
 export function buildingYield(s: GameState, t: Tuning, cell: number, owner: number, kind: number): { gold: number; science: number } {
   const raw = rawYield(s, t, cell, owner, kind);
-  const m = s.colonies[owner - 1].mods;
+  const colony = s.colonies[owner - 1];
+  const m = colony.mods;
+  // Spamming one kind pays less and less (a building being previewed counts as one more).
+  const copies = colony.counts[kind] + (s.kind[cell] === kind && s.owner[cell] === owner ? 0 : 1);
+  const crowd = sameKindShare(t, kind, copies);
   // Research modifiers scale all gold and all science.
-  return { gold: raw.gold * m.gold, science: raw.science * m.science };
+  return { gold: raw.gold * m.gold * (raw.gold > 0 ? crowd : 1), science: raw.science * m.science * crowd };
+}
+
+/** Kinds that pay in full however many you build: fields and markets reward a well-planned city. */
+const NO_CROWDING: number[] = [Kind.Market, Kind.Granary];
+
+/** Does each extra copy of this kind earn less? (Farms have their own rule and never crowd.) */
+export function crowds(kind: number): boolean {
+  return kind !== Kind.Farm && kind !== Kind.House && !NO_CROWDING.includes(kind);
+}
+
+/**
+ * Diminishing returns: the more copies of one money or science building a colony has, the less
+ * each one earns. With `decay` 0.82 the second earns 82% of the first, the third 67%, and so on,
+ * so twenty copies earn little more than six would. Returned as the share each copy earns.
+ */
+export function sameKindShare(t: Tuning, kind: number, copies: number): number {
+  const decay = t.economy.sameKindDecay ?? 1;
+  if (decay >= 1 || copies <= 1 || NO_CROWDING.includes(kind)) return 1;
+  return (1 - Math.pow(decay, copies)) / ((1 - decay) * copies);
 }
 
 function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: number): { gold: number; science: number } {
