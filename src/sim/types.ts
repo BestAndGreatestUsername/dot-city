@@ -818,6 +818,8 @@ export interface Unit {
   /** Warships roaming the coasts: the water they are making for (-1 none), and when to pick anew. */
   roam?: number;
   roamUntil?: number;
+  /** Warships: the enemy square they are shelling, kept until it falls or is out of reach. */
+  shellAt?: number;
   /** Cosmetic: the tick this unit last fired (for recoil). */
   firedAt?: number;
   /** Warlord's leap: where it lands, and the tick it lands. */

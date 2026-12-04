@@ -355,8 +355,31 @@ function keepApart(s: GameState, u: Unit, blocks: Blocks): void {
   wrapPoint(s, u);
 }
 
-/** The nearest square of colony `target` (any rival, if -1) within reach, an attacking tower before anything else. */
+/** Which squares warships are already shelling this tick, and how many on each. */
+const SHELLED = new WeakMap<GameState, { tick: number; count: Map<number, number> }>();
+
+function shelled(s: GameState): Map<number, number> {
+  let entry = SHELLED.get(s);
+  if (!entry || entry.tick !== s.tick) {
+    entry = { tick: s.tick, count: new Map() };
+    SHELLED.set(s, entry);
+  }
+  return entry.count;
+}
+
+/**
+ * The square of colony `target` (any rival, if -1) this warship shells: the one it was already
+ * shelling while that still stands in reach, else the nearest, an attacking tower first. Squares
+ * other ships are already on count as farther off, so a fleet spreads its fire over the city.
+ */
 function buildingInReach(s: GameState, u: Unit, target: number, range: number): number {
+  const counts = shelled(s);
+  const fits = (c: number) => c >= 0 && c < s.owner.length && (target < 0 ? s.owner[c] !== 0 && s.owner[c] !== u.owner : s.owner[c] === target);
+  const kept = u.shellAt ?? -1;
+  if (fits(kept) && dist(s, u.x, u.y, (kept % s.width) + 0.5, ((kept / s.width) | 0) + 0.5) <= range + 0.5) {
+    counts.set(kept, (counts.get(kept) ?? 0) + 1);
+    return kept;
+  }
   const r = Math.ceil(range);
   const ux = Math.floor(u.x);
   const uy = Math.floor(u.y);
@@ -369,13 +392,15 @@ function buildingInReach(s: GameState, u: Unit, target: number, range: number): 
       const d = Math.hypot(dx, dy);
       if (d > range) continue;
       const kind = s.kind[c];
-      const score = d - (isAttacking(kind) || kind === Kind.Tower ? 6 : kind === Kind.House ? 0 : 2);
+      const score = d - (isAttacking(kind) || kind === Kind.Tower ? 6 : kind === Kind.House ? 0 : 2) + (counts.get(c) ?? 0) * 3;
       if (score < bestScore) {
         bestScore = score;
         best = c;
       }
     }
   }
+  u.shellAt = best;
+  if (best >= 0) counts.set(best, (counts.get(best) ?? 0) + 1);
   return best;
 }
 

@@ -1151,6 +1151,26 @@ describe('warships', () => {
   });
 });
 
+describe('fleet fire', () => {
+  it('a fleet spreads its fire over the city instead of all shelling one house', () => {
+    const s = arena();
+    for (let y = 0; y < H; y++) for (let x = 11; x <= 13; x++) s.terrain[at(x, y)] = Terrain.Water;
+    for (let y = 0; y < H; y++) for (let x = 14; x <= 16; x++) placeHouse(s, x, y, 2);
+    const fleet: Unit[] = [];
+    for (let i = 0; i < 4; i++) {
+      const ship: Unit = { id: s.nextUnitId++, owner: 1, type: UnitType.Frigate, x: 12.5, y: 4.5, hp: calm.units.frigate.hp, home: -1, cooldown: 0, facing: 1 };
+      s.units.push(ship);
+      fleet.push(ship);
+    }
+    s.navDirty = true;
+    expect(order(s, 1, 2)).toBe(true);
+    run(s, 20);
+    const aims = new Set(fleet.map((u) => u.shellAt));
+    expect(aims.has(-1)).toBe(false);
+    expect(aims.size).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('anti-air', () => {
   function skyTest(type: number): number {
     const s = arena();
