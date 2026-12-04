@@ -536,8 +536,8 @@ describe('barbarian camps and champions', () => {
     const s = createGame({ seed: 9, model: 'local', colonies: 4, tuning, camps: true, mapType: 'wilds' });
     const me = s.colonies[0];
     const w = s.width;
-    for (let i = 0; i < 16; i++) {
-      s.units.push({ id: s.nextUnitId++, owner: 1, type: i % 4 === 0 ? UnitType.Knight : UnitType.Warrior, x: (me.tower % w) - 1 + (i % 4) * 0.3, y: ((me.tower / w) | 0) - 1 + ((i / 4) | 0) * 0.3, hp: 80, home: -1, cooldown: 0, facing: 1, target: -1 });
+    for (let i = 0; i < 24; i++) {
+      s.units.push({ id: s.nextUnitId++, owner: 1, type: i % 4 === 0 ? UnitType.Knight : UnitType.Warrior, x: (me.tower % w) - 1 + (i % 4) * 0.3, y: ((me.tower / w) | 0) - 1 + ((i / 4) | 0) * 0.3, hp: 200, home: -1, cooldown: 0, facing: 1, target: -1 });
     }
     return s;
   }

@@ -155,24 +155,33 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   // A second river now and then, and woods a little thicker or thinner than usual.
   const extraRiver = !direct && shape !== 'rivers' && shape !== 'archipelago' && hash2(seed, 37, 41) < 0.3;
   const woods = direct ? 1 : 0.75 + hash2(seed, 43, 47) * 0.5;
-  // The island's outline: a square now and then, otherwise round, three-lobed, a long oval or a
-  // diamond, turned any which way. (Looping maps have no coast; a shape asked for directly stays square.)
-  const outline = direct || wrap ? 0 : Math.floor(hash2(seed, 61, 67) * 5);
+  // The island's outline, grown from noise like a real coast: a warped blob with bays bitten out
+  // of it, peninsulas reaching off it and islets scattered offshore. Its build varies: one broad
+  // island, a long one, one curled round a great bay, or two big lobes joined by a neck.
+  // (Looping maps have no coast; a shape asked for directly keeps the plain square edge.)
+  const outline = direct || wrap ? 0 : 1 + Math.floor(hash2(seed, 61, 67) * 4);
   const turn = hash2(seed, 71, 73) * Math.PI * 2;
-  /** Squares from (x, y) in to the coast of the island's outline (negative: out at sea). */
+  const [ca, sa] = [Math.cos(turn), Math.sin(turn)];
+  const coastNoise = (k: number, x: number, y: number, cells: number) => fbm(seed ^ k, (x / w) * cells, (y / h) * cells, 3, 0) - 0.5;
+  /** Squares from (x, y) in to the island's coast (negative: out at sea). */
   const inland = (x: number, y: number): number => {
     const square = Math.min(x, y, w - 1 - x, h - 1 - y);
     if (outline === 0) return square;
-    const dx = (x + 0.5) / w - 0.5;
-    const dy = (y + 0.5) / h - 0.5;
-    const a = Math.atan2(dy, dx) + turn;
-    let reach: number;
-    if (outline === 4) reach = (0.62 - Math.abs(dx * Math.cos(turn / 4) - dy * Math.sin(turn / 4)) - Math.abs(dx * Math.sin(turn / 4) + dy * Math.cos(turn / 4))) * 0.8;
-    else {
-      const r = Math.hypot(dx, dy);
-      const edge = outline === 1 ? 0.52 + 0.025 * Math.cos(5 * a) : outline === 2 ? 0.48 + 0.085 * Math.cos(3 * a) : 0.47 + 0.1 * Math.cos(2 * a);
-      reach = edge - r;
-    }
+    // Warp the ground first, so no outline is ever a clean curve.
+    const px = (x + 0.5) / w - 0.5 + coastNoise(0x3d1f, x, y, 2.5) * 0.22;
+    const py = (y + 0.5) / h - 0.5 + coastNoise(0x6b27, x, y, 2.5) * 0.22;
+    // Turned any which way.
+    const u = px * ca - py * sa;
+    const v = px * sa + py * ca;
+    let r: number;
+    if (outline === 2) r = Math.hypot(u * 0.72, v * 1.35); // long
+    else if (outline === 4) r = Math.min(Math.hypot(u + 0.2, v * 1.1), Math.hypot(u - 0.2, v * 1.1)) + 0.07; // two lobes
+    else r = Math.hypot(u, v);
+    let reach = 0.53 - r;
+    // A great bay curling into one side.
+    if (outline === 3) reach = Math.min(reach, Math.hypot(u - 0.34, v) - 0.17);
+    // Bays and headlands, then coves and islets.
+    reach += coastNoise(0x51a9, x, y, 3.5) * 0.3 + coastNoise(0x2c4e, x, y, 9) * 0.12;
     return Math.min(square, reach * w);
   };
   const terrain = new Uint8Array(n);
