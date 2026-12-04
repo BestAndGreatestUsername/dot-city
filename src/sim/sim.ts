@@ -6,7 +6,8 @@ import { stepCamps, takeChampion } from './camps';
 import { stepDisasters } from './disasters';
 import { stepCoalition } from './coalition';
 import { buildingTuning, costOf, stepEconomy } from './economy';
-import { isLocked } from './catalog';
+import { isLocked, SHORE } from './catalog';
+import { stepWharves, touchesWater } from './sea';
 import { stepGrowth } from './growth';
 import { isMilitary, maxHealthAt, stepStructures } from './health';
 import { refreshLinks } from './link';
@@ -24,13 +25,18 @@ export function canConvert(s: GameState, owner: number, cell: number): boolean {
   return cell >= 0 && cell < s.kind.length && s.owner[cell] === owner && s.kind[cell] === Kind.House;
 }
 
+/** Whether this house may become this building: yards and Wharves must also touch water. */
+export function canConvertTo(s: GameState, owner: number, cell: number, to: number): boolean {
+  return canConvert(s, owner, cell) && (!SHORE.includes(to) || touchesWater(s, cell));
+}
+
 /** Returns true if the command was legal, affordable, and changed the state. */
 export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimEvent[]): boolean {
   const colony = s.colonies[cmd.owner - 1];
   if (!colony || !colony.alive) return false;
 
   if (cmd.type === 'convert') {
-    if (!buildingTuning(t, cmd.to) || !canConvert(s, cmd.owner, cmd.cell)) return false;
+    if (!buildingTuning(t, cmd.to) || !canConvertTo(s, cmd.owner, cmd.cell, cmd.to)) return false;
     // Buildings that research unlocks cannot be built before they are unlocked.
     if (isLocked(colony, cmd.to)) return false;
     const cost = costOf(s, t, cmd.owner, cmd.to);
@@ -137,6 +143,7 @@ export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   stepResearch(s, t);
   stepStructures(s, t, events);
   stepProduction(s, t);
+  stepWharves(s, t);
   stepCamps(s, t, events);
   refreshNav(s, t);
   stepUnits(s, t, events);

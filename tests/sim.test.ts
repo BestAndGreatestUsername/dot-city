@@ -5,6 +5,7 @@ import { chooseTarget } from '../src/sim/ai';
 import { generateMap, MAP_TYPES, SHAPES } from '../src/sim/mapgen';
 import { campCentre } from '../src/sim/camps';
 import { passableFor } from '../src/sim/nav';
+import { offerPool } from '../src/sim/research';
 import { deadField, setupMode } from '../src/sim/modes';
 import { nextInt } from '../src/sim/rng';
 import { applyCommand, step } from '../src/sim/sim';
@@ -694,5 +695,73 @@ describe('the map loops at its edges', () => {
     }
     expect(crossed).toBe(true);
     expect(dist(s, u.x, u.y, 35, 6)).toBeLessThan(start);
+  });
+});
+
+describe('boats', () => {
+  /**
+   * Two shores facing each other across a strait: colony 1's tower on the west bank, colony 2's
+   * on the east, water in columns 9 to 16. Nothing on land can cross.
+   */
+  function strait(): GameState {
+    const s = createEmptyState(26, 14, 7, 'local');
+    for (let y = 0; y < 14; y++) for (let x = 9; x <= 16; x++) s.terrain[y * 26 + x] = Terrain.Water;
+    addColony(s, 5 * 26 + 3, tuning);
+    addColony(s, 5 * 26 + 21, tuning);
+    for (const colony of s.colonies) colony.gold = 5000;
+    return s;
+  }
+
+  it('yards and wharves must touch water', () => {
+    const s = strait();
+    s.colonies[0].unlocked.push(Kind.Dock, Kind.Wharf);
+    const inland = placeHouse(s, 2, 9);
+    const shore = placeHouse(s, 8, 9);
+    expect(convert(s, inland, Kind.Dock)).toBe(false);
+    expect(convert(s, shore, Kind.Dock)).toBe(true);
+    const shore2 = placeHouse(s, 8, 3);
+    expect(convert(s, shore2, Kind.Wharf)).toBe(true);
+  });
+
+  it('longships sail to the enemy coast and set it burning, keeping to the water', () => {
+    const s = strait();
+    s.colonies[0].unlocked.push(Kind.Dock);
+    const dock = placeHouse(s, 8, 6);
+    expect(convert(s, dock, Kind.Dock)).toBe(true);
+    s.readyTick[dock] = 0;
+    const coast = [placeHouse(s, 17, 6, 2), placeHouse(s, 17, 7, 2), placeHouse(s, 18, 6, 2)];
+    applyCommand(s, tuning, { type: 'order', owner: 1, target: 2 }, []);
+    let dry = 0;
+    let hit = false;
+    for (let k = 0; k < 10 * 90; k++) {
+      const events = run(s, 1, []);
+      for (const u of s.units) if (u.type === UnitType.Longship && s.terrain[cellAt(s, Math.floor(u.x), Math.floor(u.y))] !== Terrain.Water) dry++;
+      if (events.some((e) => (e.type === 'hit' || e.type === 'destroy') && s.owner[e.cell] !== 1)) hit = true;
+    }
+    expect(s.units.filter((u) => u.owner === 1 && u.type === UnitType.Longship).length).toBeGreaterThan(0);
+    expect(dry).toBe(0);
+    expect(hit || coast.some((c) => s.owner[c] !== 2 || s.hp[c] < 1)).toBe(true);
+  });
+
+  it("a wharf's fishing boats bring gold home, and never count as army", () => {
+    const s = strait();
+    s.colonies[0].unlocked.push(Kind.Wharf);
+    const wharf = placeHouse(s, 8, 4);
+    expect(convert(s, wharf, Kind.Wharf)).toBe(true);
+    s.readyTick[wharf] = 0;
+    const events = run(s, 10 * 90, []);
+    const boats = s.units.filter((u) => u.type === UnitType.FishingBoat && u.owner === 1);
+    expect(boats.length).toBe(tuning.sea.fishBoats);
+    for (const b of boats) expect(s.terrain[cellAt(s, Math.floor(b.x), Math.floor(b.y))]).toBe(Terrain.Water);
+    const catches = events.filter((e) => e.type === 'loot' && e.owner === 1);
+    expect(catches.length).toBeGreaterThan(0);
+  });
+
+  it('only colonies near water are offered ships', () => {
+    const dry = createEmptyState(40, 40, 3, 'local');
+    addColony(dry, 20 * 40 + 20, tuning);
+    expect(offerPool(tuning, dry.colonies[0], dry).some((o) => o.id === 'dock' || o.id === 'wharf')).toBe(false);
+    const wet = strait();
+    expect(offerPool(tuning, wet.colonies[0], wet).some((o) => o.id === 'dock')).toBe(true);
   });
 });

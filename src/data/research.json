@@ -635,6 +635,50 @@
   {
     "tier": 1,
     "effects": [],
+    "id": "dock",
+    "age": 1,
+    "kind": "building",
+    "name": "Longships",
+    "text": "Unlocks the Dock (must touch water): fast longships that shoot fire arrows at the enemy's coast.",
+    "unlock": "dock",
+    "needsWater": true
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "shipyard",
+    "age": 2,
+    "kind": "building",
+    "name": "Frigates",
+    "text": "Unlocks the Shipyard (must touch water): frigates whose cannons pound buildings near the shore.",
+    "unlock": "shipyard",
+    "needsWater": true
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "drydock",
+    "age": 4,
+    "kind": "building",
+    "name": "Battleships",
+    "text": "Unlocks the Dry Dock (must touch water): one huge battleship that shells buildings 8 squares inland.",
+    "unlock": "drydock",
+    "needsWater": true
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "wharf",
+    "age": 1,
+    "kind": "building",
+    "name": "Fishing Fleet",
+    "text": "Unlocks the Wharf (must touch water): two fishing boats sail out and bring back gold. The farther out, the bigger the catch.",
+    "unlock": "wharf",
+    "needsWater": true
+  },
+  {
+    "tier": 1,
+    "effects": [],
     "id": "harbor",
     "age": 2,
     "kind": "building",

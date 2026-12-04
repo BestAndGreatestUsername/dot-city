@@ -212,6 +212,15 @@ const TITANVAULT = ['K.KKKK.K', 'KKSSSSKK', 'KSoSSoSK', 'KSSSSSSK', 'KRRRRRRK', 
 const DRAGONROOST = ['O.....O.', 'pp...pp.', 'SpSSSpS.', 'SSpppSS.', 'SSpOopSS', 'SSpoOpSS', 'SRRRRRRS', 'DDDDDDDD'];
 const IONCANNON = ['...ZZ...', '..AeeA..', '..AeeA..', '.MMAAMM.', '..MRRM..', '.SSMMSs.', 'SsRRRRsS', 'DDDDDDDD'];
 const GREATLIBRARY = ['...gg...', '..EEEE..', '.EEEEEE.', 'SSSSSSSS', 'SpSpSpSp', 'SpSpSpSp', 'SSSSSSSS', 'DDDDDDDD'];
+// On the coast: yards that launch warships, a fishing Wharf, and the boats themselves (facing right).
+const DOCK = ['...R....', '..RHR...', '...k....', 'kkkkkkk.', 'k.k.k.k.', 'QQkQQkQQ', 'QqQQqQQq', 'QQQQQQQQ'];
+const SHIPYARD = ['M.......', 'MMMMM...', 'M...p...', 'M.kkkkk.', 'M.kRRRk.', 'SSkkkkkS', 'SsSSsSSs', 'DDDDDDDD'];
+const DRYDOCK = ['.MM..MM.', '.M....M.', 'SSSSSSSS', 'SQMMMMQS', 'SQRRRRQS', 'SQQQQQQS', 'SSSSSSSS', 'DDDDDDDD'];
+const WHARF = ['..RRR...', '.RRRRR..', '.WWnWW..', '.WWdWW.I', 'kkkkkkkk', 'k.k.k.k.', 'QQkQQkQQ', 'QqQQqQQq'];
+const LONGSHIP_UNIT = ['....k...', '..RRRR..', '..RHHR..', '..RRRR.p', 'k...k..k', 'kSkSkSkk', '.kkkkkk.', '........'];
+const FRIGATE_UNIT = ['.R...R..', '.k...k..', 'WWW.WWW.', 'WWW.WWW.', '.k...k..', 'kkkkkkkk', 'kpkpkpkk', '.kkkkkk.'];
+const BATTLESHIP_UNIT = ['........', '...ss...', '..sMMs..', 'ppMMMMpp', 'MMMMMMMM', 'RRRRRRRR', 'DMMMMMMD', '.DDDDDD.'];
+const FISHINGBOAT_UNIT = ['........', '........', '...k....', '...kW...', '...kWW..', 'RRRRRRR.', '.rrrrr..', '........'];
 const DRAGON_UNIT = ['..p.....', '.pRp..pp', '.pRRp.Rp', '..pRRRRO', '.RRRRRro', 'Rr.RrRR.', 'r..p..p.', '........'];
 const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 'pDpOppDp', '.pp..pp.', 'Dpp..ppD'];
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
@@ -403,6 +412,10 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Behemoth]: BEHEMOTH_UNIT,
     [UnitType.Paladin]: PALADIN_UNIT,
     [UnitType.Wyrmknight]: WYRMKNIGHT_UNIT,
+    [UnitType.Longship]: LONGSHIP_UNIT,
+    [UnitType.Frigate]: FRIGATE_UNIT,
+    [UnitType.Battleship]: BATTLESHIP_UNIT,
+    [UnitType.FishingBoat]: FISHINGBOAT_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
@@ -411,6 +424,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
     unitsWalk[Number(type)] = both(walkFrame(rows));
     const [right, left] = both(rows);
     unitsFlash[Number(type)] = [silhouette(right, '#ffffff'), silhouette(left, '#ffffff')];
+    // Champions and boats are only ever drawn from here (they have no entry of their own below).
     if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
   }
   return {
@@ -509,6 +523,10 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.DragonRoost]: paint(DRAGONROOST, colors),
       [Kind.IonCannon]: paint(IONCANNON, colors),
       [Kind.GreatLibrary]: paint(GREATLIBRARY, colors),
+      [Kind.Dock]: paint(DOCK, colors),
+      [Kind.Shipyard]: paint(SHIPYARD, colors),
+      [Kind.DryDock]: paint(DRYDOCK, colors),
+      [Kind.Wharf]: paint(WHARF, colors),
     },
     units: {
       [UnitType.Shield]: both(SHIELD_UNIT),

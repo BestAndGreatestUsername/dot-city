@@ -37,7 +37,7 @@ import { buildingYield, canAfford, costOf, earningAt, rises, farmYieldAt, goldPe
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
 import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
-import { applyCommand, canConvert, step } from './sim/sim';
+import { applyCommand, canConvertTo, step } from './sim/sim';
 import { colonySize, createGame, isGrowable, isSource, ownFarmNeighbours } from './sim/state';
 import { guardMaxHp } from './sim/camps';
 import { Kind, Terrain, UnitType, type BlastStyle, type GameState, type GrowthModel, type ShotStyle, type SimEvent, type Tuning, type Unit } from './sim/types';
@@ -76,6 +76,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
       { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
       { kind: Kind.Harbor, name: 'HARBOR', label: 'Harbor' },
+      { kind: Kind.Wharf, name: 'WHARF', label: 'Wharf' },
       { kind: Kind.Causeway, name: 'CAUSEWAY', label: 'Causeway Works' },
       { kind: Kind.Terraformer, name: 'TERRAFORM', label: 'Terraformer' },
     ],
@@ -175,6 +176,9 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.MechBay, name: 'MECHS', label: 'Mech Bay' },
       { kind: Kind.TitanVault, name: 'TITAN', label: 'Titan Vault' },
       { kind: Kind.DragonRoost, name: 'DRAGON', label: 'Dragon Roost' },
+      { kind: Kind.Dock, name: 'LONGSHIPS', label: 'Dock' },
+      { kind: Kind.Shipyard, name: 'FRIGATES', label: 'Shipyard' },
+      { kind: Kind.DryDock, name: 'BATTLESHIP', label: 'Dry Dock' },
     ],
   },
 ];
@@ -204,6 +208,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.OilDerrick]: 'Lots of gold anywhere, but very fragile. Guard it.',
   [Kind.Mall]: 'Earns gold for each of your houses nearby. Put it in the heart of the city.',
   [Kind.Harbor]: 'Earns gold, plus more for each water square nearby.',
+  [Kind.Wharf]: `Must touch water. ${tuning.sea.fishBoats} fishing boats sail out and bring back gold. More open water, bigger catches.`,
   [Kind.Causeway]: 'Earns tolls, and slowly fills in nearby water to make new land.',
   [Kind.Terraformer]: 'Earns gold, and slowly flattens nearby mountains into open land.',
   [Kind.PowerPlant]: 'Money buildings nearby earn more. Also speeds up nearby high-tech towers and Data Centers.',
@@ -285,6 +290,9 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.MechBay]: `${cap(Kind.MechBay)} mechs. Armoured war machines that burn everything around their target.`,
   [Kind.DragonRoost]: 'PREMIUM. One dragon. Flies anywhere and sets crowds and buildings on fire.',
   [Kind.TitanVault]: 'PREMIUM. One titan. Its stomp crushes everything; mountains rise where it falls.',
+  [Kind.Dock]: `Must touch water. ${cap(Kind.Dock)} longships. Fast; fire arrows at the enemy's coast.`,
+  [Kind.Shipyard]: `Must touch water. ${cap(Kind.Shipyard)} frigates. Cannons that pound buildings near the shore.`,
+  [Kind.DryDock]: 'Must touch water. One battleship. Shells buildings 8 squares inland.',
 };
 
 /** The research option that unlocks a building, for the hotbar's locked buttons. */
@@ -334,6 +342,10 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Behemoth]: 'Huge and armoured. Its stomp hits everyone around it.',
   [UnitType.Paladin]: 'Fights, and heals your troops and your tower.',
   [UnitType.Wyrmknight]: 'Breathes fire over a whole group.',
+  [UnitType.Longship]: 'Sails fast and shoots fire arrows at the coast. Only towers, ships and aircraft can hit it.',
+  [UnitType.Frigate]: 'Cannon broadsides at buildings near the shore. Only towers, ships and aircraft can hit it.',
+  [UnitType.Battleship]: 'Huge guns that reach 8 squares inland. Only towers, ships and aircraft can hit it.',
+  [UnitType.FishingBoat]: 'Fishes out on the water and brings the catch home as gold. Never fights.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -392,6 +404,10 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Behemoth]: ['Behemoth', 'Behemoths'],
   [UnitType.Paladin]: ['Paladin', 'Paladins'],
   [UnitType.Wyrmknight]: ['Wyrm Knight', 'Wyrm Knights'],
+  [UnitType.Longship]: ['longship', 'longships'],
+  [UnitType.Frigate]: ['frigate', 'frigates'],
+  [UnitType.Battleship]: ['battleship', 'battleships'],
+  [UnitType.FishingBoat]: ['fishing boat', 'fishing boats'],
 };
 void UNIT_KEY;
 
@@ -1506,7 +1522,8 @@ function refreshHud(): void {
   const alive = new Map<number, number>();
   let total = 0;
   for (const u of state.units) {
-    if (u.owner !== PLAYER) continue;
+    // (Fishing boats are not soldiers.)
+    if (u.owner !== PLAYER || u.type === UnitType.FishingBoat) continue;
     alive.set(u.type, (alive.get(u.type) ?? 0) + 1);
     total++;
   }
@@ -1882,7 +1899,7 @@ function flashGold(): void {
 }
 
 function convert(cell: number): void {
-  if (!settings.tool || !canConvert(state, PLAYER, cell)) return;
+  if (!settings.tool || !canConvertTo(state, PLAYER, cell, settings.tool)) return;
   if (!canAfford(state, tuning, PLAYER, settings.tool)) {
     flashGold();
     return;
@@ -2543,7 +2560,7 @@ function frame(now: number): void {
     toolKind: settings.tool,
     showRanges: settings.showRanges,
     showIncome: settings.showIncome || (settings.tool !== 0 && (ECONOMY.includes(settings.tool) || SCIENCE.includes(settings.tool))),
-    canConvertHover: hover >= 0 && settings.tool !== 0 && canConvert(state, PLAYER, hover) && canAfford(state, tuning, PLAYER, settings.tool),
+    canConvertHover: hover >= 0 && settings.tool !== 0 && canConvertTo(state, PLAYER, hover, settings.tool) && canAfford(state, tuning, PLAYER, settings.tool),
   });
 
   if (now - lastHud > 150) {

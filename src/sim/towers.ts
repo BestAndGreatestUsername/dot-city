@@ -374,7 +374,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
 
   for (const c of s.military) {
     const kind = s.kind[c];
-    if (isProducer(kind) || kind === Kind.Bell || !isActive(s, c)) continue;
+    // (A Wharf's timer counts towards its next fishing boat: see sea.ts.)
+    if (isProducer(kind) || kind === Kind.Bell || kind === Kind.Wharf || !isActive(s, c)) continue;
     const spec = unlockTuning(t, kind);
     if (kind !== Kind.Crossbow && !spec) continue; // money and science buildings
     const owner = s.owner[c];

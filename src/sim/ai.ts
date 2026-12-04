@@ -26,7 +26,7 @@
 // falls back to regroup when beaten or when home is threatened. Under attack it builds its new
 // towers on the side the enemy is coming from.
 
-import { ATTACKING, ECONOMY, isAttacking, isLocked, isWall, PRODUCERS, PRODUCES, SCIENCE, towerRange, unitTuning, unlockTuning } from './catalog';
+import { ATTACKING, ECONOMY, isAttacking, isLocked, isWall, PRODUCERS, PRODUCES, SCIENCE, SHORE, towerRange, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning, buildingYield, canAfford, terrainAround, terrainWithin } from './economy';
 import { towerMaxHealth } from './health';
 import { researchOption } from './research';
@@ -35,6 +35,7 @@ import { colonySize, isGrowable, ownFarmNeighbours } from './state';
 import { inCoalition, massing } from './coalition';
 import { endCampaign, stepCampaign, War } from './campaign';
 import { campCentre, campStrength } from './camps';
+import { touchesWater } from './sea';
 import { cellAt, deltaX, deltaY, dist, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type Command, type GameState, type Tuning } from './types';
 
@@ -99,9 +100,13 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.MechBay]: 0.5,
   [Kind.TitanVault]: 0.25,
   [Kind.DragonRoost]: 0.25,
+  [Kind.Dock]: 0.5,
+  [Kind.Shipyard]: 0.5,
+  [Kind.DryDock]: 0.25,
 };
 
 const ECONOMY_MIX: Record<number, number> = {
+  [Kind.Wharf]: 0.7,
   [Kind.Mine]: 1,
   [Kind.Fishery]: 1,
   [Kind.Market]: 0.7,
@@ -437,6 +442,10 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Mech]: 9,
   [UnitType.Titan]: 20,
   [UnitType.Dragon]: 18,
+  [UnitType.Longship]: 3,
+  [UnitType.Frigate]: 6,
+  [UnitType.Battleship]: 14,
+  [UnitType.FishingBoat]: 0,
 };
 
 interface View {
@@ -650,6 +659,24 @@ function bestMilitaryCell(v: View): number {
   for (const c of v.houses) {
     if (!isInterior(v, c) || ringDistance(v, c) < 3) continue;
     const score = -0.5 * distance(s, c, v.ex, v.ey) + (v.covered[c] ? 3 : 0) - 4 * ownFarmNeighbours(s, c, colony.id);
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** Yards and Wharves: a house on the shore with open water beyond it, near the tower. -1 if none. */
+function bestShoreCell(v: View): number {
+  const { s } = v;
+  let best = -1;
+  let bestScore = -Infinity;
+  for (const c of sample(v, 250)) {
+    if (!touchesWater(s, c)) continue;
+    const water = terrainWithin(s, c, Terrain.Water, 3);
+    if (water < 8) continue;
+    const score = water - 0.15 * distance(s, c, v.tx, v.ty) + (v.covered[c] ? 3 : 0);
     if (score > bestScore) {
       bestScore = score;
       best = c;
@@ -976,14 +1003,14 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       ),
       have: sumCounts(colony, PRODUCERS),
       kinds: byShortage(t, colony, ARMY_MIX, siegeTaste(s, t, colony, style.army), surplus - 1),
-      place: () => bestMilitaryCell(v),
+      place: (k) => (SHORE.includes(k) ? bestShoreCell(v) : bestMilitaryCell(v)),
     },
     {
       weight: 0.75,
       want: unlockedEconomy.length > 0 ? Math.min(14, Math.floor((size / 70) * style.economyScale)) : 0,
       have: sumCounts(colony, ECONOMY),
       kinds: byShortage(t, colony, ECONOMY_MIX).filter((k) => k !== Kind.Bank || colony.counts[Kind.Bank] < 3),
-      place: (k) => (k === Kind.Bank ? bestInnerCell(v) : bestYieldCell(v, k)),
+      place: (k) => (k === Kind.Bank ? bestInnerCell(v) : k === Kind.Wharf ? bestShoreCell(v) : bestYieldCell(v, k)),
     },
     {
       weight: 0.55,

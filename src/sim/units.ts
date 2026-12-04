@@ -25,7 +25,7 @@
 //   Assassin  enemy towers only see it up close; fast and deadly
 //   Gunship   flies; rakes enemy units with fire; never touches buildings
 
-import { ECONOMY, isAttacking, isProducer, isTower, isWall, PRODUCES, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { ECONOMY, isAttacking, isProducer, isTower, isWall, offGround, PRODUCES, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning } from './economy';
 import { damageCell, healthAt, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { defaultMods } from './research';
@@ -37,6 +37,7 @@ import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
 import { campCentre, campGap, championPost, guardPost, hitCamp } from './camps';
+import { shoreWater, stepBoat } from './sea';
 
 /** D13: every finished army building keeps a fixed number of units alive, for free. */
 export function stepProduction(s: GameState, t: Tuning): void {
@@ -78,6 +79,9 @@ export function stepProduction(s: GameState, t: Tuning): void {
     }
     s.timer[c] += rate / t.tickRate;
     if (s.timer[c] < def.spawnSeconds * mods.spawnTime) continue;
+    // A warship is launched onto the water beside its yard.
+    const dock = def.naval ? shoreWater(s, c) : c;
+    if (dock < 0) continue;
     s.timer[c] = 0;
     const hp = unitMaxHp(t, colony, type);
     // Every field is set from the start, in the same order, so all units share one object
@@ -86,8 +90,8 @@ export function stepProduction(s: GameState, t: Tuning): void {
       id: s.nextUnitId++,
       owner: colony.id,
       type,
-      x: (c % s.width) + 0.5,
-      y: ((c / s.width) | 0) + 0.5,
+      x: (dock % s.width) + 0.5,
+      y: ((dock / s.width) | 0) + 0.5,
       hp,
       home: c,
       cooldown: 0,
@@ -102,8 +106,8 @@ export function stepProduction(s: GameState, t: Tuning): void {
       vy: 0,
       target: -1,
     });
-    // A colony's first unit needs its fields built.
-    if (!colony.nav.home) s.navDirty = true;
+    // A colony's first unit (and its first warship) needs its fields built.
+    if (!colony.nav.home || (def.naval && !colony.nav.seaHome)) s.navDirty = true;
   }
 }
 
@@ -593,7 +597,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
   const intruders = new Map<number, Unit[]>();
   const margin = t.combat.defendMargin;
   for (const v of s.units) {
-    if (v.hp <= 0 || unitTuning(t, v.type).flies) continue;
+    if (v.hp <= 0 || offGround(t, v.type)) continue;
     // Barbarians never leave their camp: they are nobody's intruders.
     if (v.owner === 0 && v.camp !== undefined && v.camp >= 0) continue;
     const vx = Math.floor(v.x);
@@ -628,12 +632,12 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     if (def.trample) {
       const hurtNow = def.trample / t.tickRate;
       forEachNearby(blocks, u.x, u.y, 0.9, (o) => {
-        if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, u.x, u.y, o.x, o.y) > 0.9) return;
+        if (o.owner === u.owner || o.hp <= 0 || offGround(t, o.type) || dist(s, u.x, u.y, o.x, o.y) > 0.9) return;
         o.hp -= hurtNow * (unitTuning(t, o.type).armor ?? 1);
       });
     }
     // Terrified by a Dread Totem: it runs straight away from it until the fear passes.
-    if ((u.fleeUntil ?? 0) > s.tick && u.owner !== 0 && !def.flies) {
+    if ((u.fleeUntil ?? 0) > s.tick && u.owner !== 0 && !def.flies && !def.naval) {
       const ax = deltaX(s, u.fleeX ?? u.x, u.x);
       const ay = deltaY(s, u.fleeY ?? u.y, u.y);
       const len = Math.hypot(ax, ay) || 1;
@@ -653,6 +657,12 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // Champions answer to nobody's orders: they guard their Center Tower.
     if (u.home <= -2) {
       stepChampion(s, t, u, def, colony, cooldownTicks, blocks, events);
+      continue;
+    }
+
+    // Boats keep to the water (sea.ts).
+    if (def.naval) {
+      stepBoat(s, t, u, def, colony, cooldownTicks, blocks, events);
       continue;
     }
 
@@ -764,7 +774,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         u.y,
         foeDist,
         (other) => {
-          if (other.owner === u.owner || other.hp <= 0 || unitTuning(t, other.type).flies) return;
+          if (other.owner === u.owner || other.hp <= 0 || offGround(t, other.type)) return;
           const d = dist(s, u.x, u.y, other.x, other.y);
           if (d < foeDist) {
             foeDist = d;
@@ -778,7 +788,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         let mark: Unit | null = null;
         let markD = def.range ?? 0;
         forEachNearby(blocks, u.x, u.y, markD, (o) => {
-          if (o.owner === u.owner || o.hp <= 0 || !BACK_LINE.includes(o.type) || unitTuning(t, o.type).flies) return;
+          if (o.owner === u.owner || o.hp <= 0 || !BACK_LINE.includes(o.type) || offGround(t, o.type)) return;
           const d = dist(s, u.x, u.y, o.x, o.y);
           if (d <= markD) {
             markD = d;
@@ -827,7 +837,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
               // A gout of flame over the target and everyone huddled round it.
               const splash = def.splash ?? 1;
               forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
-                if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, enemy.x, enemy.y, o.x, o.y) > splash) return;
+                if (o.owner === u.owner || o.hp <= 0 || offGround(t, o.type) || dist(s, enemy.x, enemy.y, o.x, o.y) > splash) return;
                 o.hp -= (damage / armor) * (unitTuning(t, o.type).armor ?? 1);
               });
               events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'flame' });
@@ -1455,7 +1465,7 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
     if (!lead) {
       let bestScore = -Infinity;
       for (const o of s.units) {
-        if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) continue;
+        if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || offGround(t, o.type)) continue;
         const score = out(o) - 0.3 * dist(s, u.x, u.y, o.x, o.y);
         if (score > bestScore) {
           bestScore = score;
@@ -1475,7 +1485,7 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
   let hurt: Unit | null = null;
   let worst = 0.95;
   forEachNearby(blocks, ax, ay, 12, (o) => {
-    if (o === u || o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) return;
+    if (o === u || o.owner !== u.owner || o.hp <= 0 || isSupport(o) || offGround(t, o.type)) return;
     const d = dist(s, ax, ay, o.x, o.y);
     if (d > 8 && (ax !== u.x || d > 12)) return;
     sx += deltaX(s, u.x, o.x);
@@ -1499,7 +1509,7 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
     let near: Unit | null = null;
     let best = Infinity;
     for (const o of s.units) {
-      if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || unitTuning(t, o.type).flies) continue;
+      if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || offGround(t, o.type)) continue;
       const d = dist(s, u.x, u.y, o.x, o.y);
       if (d < best) {
         best = d;
@@ -1669,7 +1679,7 @@ function stepBarbarian(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks
     cy,
     ct.sight + 1,
     (o) => {
-      if (o.owner === 0 || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, cx, cy, o.x, o.y) > ct.sight) return;
+      if (o.owner === 0 || o.hp <= 0 || offGround(t, o.type) || dist(s, cx, cy, o.x, o.y) > ct.sight) return;
       const d = dist(s, u.x, u.y, o.x, o.y);
       if (d < best) {
         best = d;
@@ -1688,13 +1698,13 @@ function stepBarbarian(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks
         if (u.type === UnitType.Giant) {
           const splash = def.splash ?? 1;
           forEachNearby(blocks, u.x, u.y, splash, (o) => {
-            if (o.owner !== 0 && o.hp > 0 && !unitTuning(t, o.type).flies && dist(s, u.x, u.y, o.x, o.y) <= splash) o.hp -= damage * (unitTuning(t, o.type).armor ?? 1);
+            if (o.owner !== 0 && o.hp > 0 && !offGround(t, o.type) && dist(s, u.x, u.y, o.x, o.y) <= splash) o.hp -= damage * (unitTuning(t, o.type).armor ?? 1);
           });
           events.push({ type: 'blast', x: u.x, y: u.y, radius: splash, style: 'cannon' });
         } else if (u.type === UnitType.Mage) {
           const splash = def.splash ?? 1;
           forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
-            if (o.owner !== 0 && o.hp > 0 && !unitTuning(t, o.type).flies && dist(s, enemy.x, enemy.y, o.x, o.y) <= splash) o.hp -= damage * (o === enemy ? 1 : 0.7);
+            if (o.owner !== 0 && o.hp > 0 && !offGround(t, o.type) && dist(s, enemy.x, enemy.y, o.x, o.y) <= splash) o.hp -= damage * (o === enemy ? 1 : 0.7);
           });
           events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: 0, style: 'magic' });
           events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'magic' });
@@ -1837,7 +1847,7 @@ function stepChampion(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
       if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
       return;
     }
-    if (!unitTuning(t, enemy.type).flies && walkTo(s, t, u, enemy.x, enemy.y, def.speed, separation(s, blocks, u), 12)) return;
+    if (!offGround(t, enemy.type) && walkTo(s, t, u, enemy.x, enemy.y, def.speed, separation(s, blocks, u), 12)) return;
   }
   const [px, py] = championPost(s, colony, -2 - u.home);
   if (dist(s, u.x, u.y, px, py) > 0.3) walkTo(s, t, u, px, py, def.speed * 0.8, separation(s, blocks, u), 14);

@@ -96,7 +96,14 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.DragonRoost]: 'dragons',
   [Kind.IonCannon]: 'ion',
   [Kind.GreatLibrary]: 'greatlibrary',
+  [Kind.Dock]: 'dock',
+  [Kind.Shipyard]: 'shipyard',
+  [Kind.DryDock]: 'drydock',
+  [Kind.Wharf]: 'wharf',
 };
+
+/** Buildings that must touch water: the yards that launch warships, and the Wharf. */
+export const SHORE: number[] = [Kind.Dock, Kind.Shipyard, Kind.DryDock, Kind.Wharf];
 
 /** Buildings everyone has from the start, beside Wall, Farm, Research and Crossbow Tower. */
 export const STARTERS: number[] = [Kind.Camp, Kind.TradingPost];
@@ -144,6 +151,9 @@ export const PRODUCES: Record<number, number> = {
   [Kind.MechBay]: UnitType.Mech,
   [Kind.TitanVault]: UnitType.Titan,
   [Kind.DragonRoost]: UnitType.Dragon,
+  [Kind.Dock]: UnitType.Longship,
+  [Kind.Shipyard]: UnitType.Frigate,
+  [Kind.DryDock]: UnitType.Battleship,
 };
 export const PRODUCERS: number[] = Object.keys(PRODUCES).map(Number);
 
@@ -187,10 +197,20 @@ export const UNIT_KEY: Record<number, string> = {
   [UnitType.Behemoth]: 'behemoth',
   [UnitType.Paladin]: 'paladin',
   [UnitType.Wyrmknight]: 'wyrmknight',
+  [UnitType.Longship]: 'longship',
+  [UnitType.Frigate]: 'frigate',
+  [UnitType.Battleship]: 'battleship',
+  [UnitType.FishingBoat]: 'fishingboat',
 };
 
 export function unitTuning(t: Tuning, type: number): UnitTuning {
   return t.units[UNIT_KEY[type]] ?? t.units.shield;
+}
+
+/** Out of reach of the ground battle: aircraft, and boats out on the water. */
+export function offGround(t: Tuning, type: number): boolean {
+  const def = unitTuning(t, type);
+  return def.flies === true || def.naval === true;
 }
 
 /** Full health of a unit, with its colony's research. */
@@ -229,7 +249,7 @@ export const ATTACKING: number[] = [
 ];
 /** Buildings that help their own side instead: towers that boost or heal, and the production and power boosters. */
 export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex, Kind.ShieldGen, Kind.Decoy];
-export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor, Kind.Causeway, Kind.Terraformer];
+export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor, Kind.Causeway, Kind.Terraformer, Kind.Wharf];
 export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen, Kind.DataCenter, Kind.Archive, Kind.GreatLibrary];
 /** Modern towers that run faster on a Power Plant's grid (the Power Grid combo). */
 export const GRID_TOWERS: number[] = [Kind.Tesla, Kind.Laser, Kind.SAM, Kind.EMP, Kind.ShieldGen];

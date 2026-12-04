@@ -181,11 +181,11 @@ describe('what a draw offers', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 3000; i++) for (const id of rollOffer(s, calm, colony)) seen.add(id);
     // In the Medieval age: every medieval building, and nothing from a later age.
-    for (const o of RESEARCH) if (o.kind === 'building' && !o.needsAir) expect(seen.has(o.id), o.id).toBe((o.age ?? 1) === 1);
+    for (const o of RESEARCH) if (o.kind === 'building' && !o.needsAir && !o.needsWater) expect(seen.has(o.id), o.id).toBe((o.age ?? 1) === 1);
     // In the Modern age: everything (Anti-Air only once someone has aircraft).
     colony.age = 4;
     for (let i = 0; i < 8000; i++) for (const id of rollOffer(s, calm, colony)) seen.add(id);
-    for (const o of RESEARCH) if (o.kind === 'building') expect(seen.has(o.id), o.id).toBe(!o.needsAir);
+    for (const o of RESEARCH) if (o.kind === 'building' && !o.needsWater) expect(seen.has(o.id), o.id).toBe(!o.needsAir);
     s.airborne = true;
     for (let i = 0; i < 200; i++) for (const id of rollOffer(s, calm, colony)) seen.add(id);
     expect(seen.has('aa')).toBe(true);

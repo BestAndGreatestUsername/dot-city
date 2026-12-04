@@ -298,8 +298,10 @@ describe('the army', () => {
   it('every army building raises its own unit type', () => {
     for (const kind of PRODUCERS) {
       const s = board();
-      place(s, 5, 5, 1, kind);
       const def = unitTuning(calm, PRODUCES[kind]);
+      // A warship needs water beside its yard.
+      if (def.naval) s.terrain[5 * s.width + 6] = 3; // Terrain.Water
+      place(s, 5, 5, 1, kind);
       run(s, Math.round((calm.combat.buildSeconds + def.spawnSeconds + 1) * calm.tickRate));
       expect(s.units.length, String(kind)).toBe(1);
       expect(s.units[0].type).toBe(PRODUCES[kind]);

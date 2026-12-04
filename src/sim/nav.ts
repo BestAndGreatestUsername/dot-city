@@ -7,7 +7,8 @@
 // "break through the wall" are compared by the same search.
 
 import { campRing } from './camps';
-import { isAttacking, isProducer, towerRange } from './catalog';
+import { isAttacking, isProducer, towerRange, unitTuning } from './catalog';
+import { coastGoals, seaField, yardWater } from './sea';
 import { healthAt, isActive } from './health';
 import { cellAt, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type GameState, type Tuning, type UnitTuning } from './types';
@@ -235,7 +236,11 @@ export function refreshNav(s: GameState, t: Tuning): void {
     // Sent against a barbarian camp: the way to the ground round its stockade.
     const camp = colony.order === 0 && colony.campOrder > 0 ? s.camps[colony.campOrder - 1] : undefined;
     colony.nav.camp = camp && camp.alive ? computeField(s, t, campRing(s, camp), { owner: colony.id, unit: t.units.shield, target: 0, roads }) : null;
+    // Warships sail by fields of their own, over water only: home to their yards, out to the target's coast.
+    const warships = s.units.some((u) => u.owner === colony.id && u.type !== UnitType.FishingBoat && unitTuning(t, u.type).naval === true);
+    colony.nav.seaHome = warships ? seaField(s, yardWater(s, colony.id)) : null;
     const target = colony.order > 0 ? s.colonies[colony.order - 1] : null;
+    colony.nav.sea = warships && target && target.alive ? seaField(s, coastGoals(s, target.id)) : null;
     if (!target || !target.alive) {
       colony.nav.tower = null;
       colony.nav.rock = null;
@@ -252,4 +257,4 @@ export function refreshNav(s: GameState, t: Tuning): void {
   }
 }
 
-export { unitTuning } from './catalog';
+export { unitTuning };

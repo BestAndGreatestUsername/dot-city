@@ -9,7 +9,8 @@
 import researchJson from '../data/research.json';
 import { ECONOMY, GROWTH, isWall, kindOfKey, SCIENCE } from './catalog';
 import { nextFloat } from './rng';
-import { Kind, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
+import { cellAt } from './topo';
+import { Kind, Terrain, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
 
 /** A new building, or (rarely) a modifier that touches a whole category. */
 export type ResearchKind = 'building' | 'modifier';
@@ -31,6 +32,8 @@ export interface ResearchOption {
   weight?: number;
   /** Only offered once someone, anywhere, has aircraft. */
   needsAir?: boolean;
+  /** Only offered to a colony with water near its tower. */
+  needsWater?: boolean;
 }
 
 export const RESEARCH: ResearchOption[] = researchJson as ResearchOption[];
@@ -73,7 +76,23 @@ export function ageFor(t: Tuning, discoveries: number): number {
 export function offerPool(t: Tuning, colony: Colony, s?: GameState): ResearchOption[] {
   const tier = openTier(t, colony);
   const age = s ? colony.age : 99;
-  return RESEARCH.filter((o) => !o.auto && (!o.needsAir || (s?.airborne ?? false)) && o.tier <= tier && (o.age ?? 1) <= age && !colony.picks.includes(o.id));
+  const wet = s ? coastal(s, colony) : true;
+  return RESEARCH.filter((o) => !o.auto && (!o.needsAir || (s?.airborne ?? false)) && (!o.needsWater || wet) && o.tier <= tier && (o.age ?? 1) <= age && !colony.picks.includes(o.id));
+}
+
+/** Is there a fair amount of water (12 squares or more) within 10 squares of this colony's tower? */
+export function coastal(s: GameState, colony: Colony): boolean {
+  const w = s.width;
+  const tx = colony.tower % w;
+  const ty = (colony.tower / w) | 0;
+  let water = 0;
+  for (let dy = -10; dy <= 11; dy++) {
+    for (let dx = -10; dx <= 11; dx++) {
+      const c = cellAt(s, tx + dx, ty + dy);
+      if (c >= 0 && s.terrain[c] === Terrain.Water && ++water >= 12) return true;
+    }
+  }
+  return false;
 }
 
 /** Options that add income: money and science buildings, and the modifiers that raise gold or science. */

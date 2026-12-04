@@ -113,8 +113,13 @@ export const Kind = {
   DragonRoost: 94,
   IonCannon: 95,
   GreatLibrary: 96,
+  // On the coast: they must touch water (sea.ts).
+  Dock: 97,
+  Shipyard: 98,
+  DryDock: 99,
+  Wharf: 100,
 } as const;
-export const KIND_COUNT = 97;
+export const KIND_COUNT = 101;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -163,6 +168,11 @@ export const UnitType = {
   Behemoth: 35,
   Paladin: 36,
   Wyrmknight: 37,
+  // Boats: they sail only on water (sea.ts).
+  Longship: 38,
+  Frigate: 39,
+  Battleship: 40,
+  FishingBoat: 41,
 } as const;
 
 /** Every champion a camp can offer. */
@@ -359,6 +369,8 @@ export interface UnitTuning {
   antiAir?: boolean;
   /** Warlord: every swing hits all foes this close. */
   cleave?: number;
+  /** Boats: sail only on water. Only towers, other boats and aircraft can hit them. */
+  naval?: boolean;
 }
 
 export interface Tuning {
@@ -552,6 +564,18 @@ export interface Tuning {
     /** Champions: how far from the Center Tower they fight, and seconds before a fallen one returns. */
     championReach: number;
     championBackSeconds: number;
+  };
+  /** Wharves and their fishing boats (sea.ts). */
+  sea: {
+    /** Fishing boats each Wharf keeps afloat, and seconds to build a new one. */
+    fishBoats: number;
+    boatSeconds: number;
+    /** Seconds spent fishing at the spot, and how far out (in squares) it may be. */
+    fishSeconds: number;
+    fishReach: number;
+    /** Gold a catch brings home: a base, plus this much for every square out from the Wharf. */
+    fishGold: number;
+    fishPerSquare: number;
   };
   /** Buildings that research unlocks, by catalog key. */
   unlockables: Record<string, UnlockTuning>;
@@ -758,6 +782,9 @@ export interface ColonyNav {
   home: Float32Array | null;
   /** To the ground around the barbarian camp it was sent against. */
   camp?: Float32Array | null;
+  /** Warships, over water only: to the target's coast, and back to the water by their own yards. */
+  sea?: Float32Array | null;
+  seaHome?: Float32Array | null;
   /** Tick at which `home` was last rebuilt. */
   homeTick?: number;
 }

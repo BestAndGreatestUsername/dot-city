@@ -1,0 +1,409 @@
+// Boats. They sail only on water, and only towers, other boats and aircraft can hit them.
+//
+//   Longship    fast; fire arrows at enemy units and at buildings near the shore
+//   Frigate     cannon broadsides that burst over buildings and crowds 5 squares inland
+//   Battleship  one huge, slow ship whose shells land 8 squares inland
+//   Fishing boat  from a Wharf: sails out, fishes for a while, and brings gold home. The farther
+//               out it fishes, the bigger the catch. Never fights; easy prey.
+//
+// Warships follow their colony's orders: on the attack they sail to the target's coast (over
+// water only) and shell whatever they can reach from there; on Hold they wait in the water by
+// their yards and shoot any enemy that comes close.
+
+import { isAttacking, unitMaxHp, unitTuning } from './catalog';
+import { isActive } from './health';
+import { nextInt } from './rng';
+import { fireShell } from './shells';
+import { forEachNearby, type Blocks } from './spatial';
+import { cellAt, cellOfPoint, deltaX, deltaY, dist, step, wrapPoint } from './topo';
+import { Kind, Terrain, UnitType, type Colony, type GameState, type ShotStyle, type BlastStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
+
+const AROUND = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/** Does this square touch water (the eight around it)? */
+export function touchesWater(s: GameState, cell: number): boolean {
+  return shoreWater(s, cell) >= 0;
+}
+
+/** The first square of water beside this one (straight neighbours first), or -1. */
+export function shoreWater(s: GameState, cell: number): number {
+  const w = s.width;
+  const x = cell % w;
+  const y = (cell / w) | 0;
+  for (const [dx, dy] of AROUND) {
+    const n = cellAt(s, x + dx, y + dy);
+    if (n >= 0 && s.terrain[n] === Terrain.Water) return n;
+  }
+  return -1;
+}
+
+/** Sailing time (in squares) to the nearest goal, over water only; Infinity where no boat can get. */
+export function seaField(s: GameState, goals: number[]): Float32Array {
+  const field = new Float32Array(s.kind.length).fill(Infinity);
+  const queue = new Int32Array(s.kind.length);
+  let head = 0;
+  let tail = 0;
+  for (const g of goals) {
+    if (s.terrain[g] !== Terrain.Water || field[g] === 0) continue;
+    field[g] = 0;
+    queue[tail++] = g;
+  }
+  while (head < tail) {
+    const c = queue[head++];
+    for (let dir = 0; dir < 4; dir++) {
+      const n = step(s, c, dir);
+      if (n < 0 || s.terrain[n] !== Terrain.Water || field[n] !== Infinity) continue;
+      field[n] = field[c] + 1;
+      queue[tail++] = n;
+    }
+  }
+  return field;
+}
+
+/** The water within two squares of the target colony's land: where its coast can be shelled from. */
+export function coastGoals(s: GameState, target: number): number[] {
+  const w = s.width;
+  const mark = new Uint8Array(s.kind.length);
+  const goals: number[] = [];
+  for (let c = 0; c < s.owner.length; c++) {
+    if (s.owner[c] !== target) continue;
+    const x = c % w;
+    const y = (c / w) | 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const n = cellAt(s, x + dx, y + dy);
+        if (n < 0 || mark[n] || s.terrain[n] !== Terrain.Water) continue;
+        mark[n] = 1;
+        goals.push(n);
+      }
+    }
+  }
+  return goals;
+}
+
+/** The water right beside a colony's finished yards, where its warships wait on Hold. */
+export function yardWater(s: GameState, owner: number): number[] {
+  const goals: number[] = [];
+  for (const c of s.military) {
+    if (s.owner[c] !== owner || !isActive(s, c) || unitYard(s.kind[c]) === 0) continue;
+    const w = s.width;
+    for (const [dx, dy] of AROUND) {
+      const n = cellAt(s, (c % w) + dx, ((c / w) | 0) + dy);
+      if (n >= 0 && s.terrain[n] === Terrain.Water) goals.push(n);
+    }
+  }
+  return goals;
+}
+
+/** 1 for a yard that launches warships, else 0. */
+function unitYard(kind: number): number {
+  return kind === Kind.Dock || kind === Kind.Shipyard || kind === Kind.DryDock ? 1 : 0;
+}
+
+/** A new unit with every field set, in the same order as everywhere else (see stepProduction). */
+function launch(s: GameState, owner: number, type: number, x: number, y: number, hp: number, home: number): Unit {
+  const u: Unit = {
+    id: s.nextUnitId++,
+    owner,
+    type,
+    x,
+    y,
+    hp,
+    home,
+    cooldown: 0,
+    facing: 1,
+    noChaseUntil: 0,
+    slowUntil: 0,
+    slowFactor: 1,
+    lastHp: hp,
+    spearReady: 0,
+    charge: 0,
+    vx: 0,
+    vy: 0,
+    target: -1,
+  };
+  s.units.push(u);
+  return u;
+}
+
+/** Sail toward a point, never onto land: slides along the shore if the straight way is blocked. */
+function sail(s: GameState, t: Tuning, u: Unit, tx: number, ty: number, speed: number): void {
+  const dx = deltaX(s, u.x, tx);
+  const dy = deltaY(s, u.y, ty);
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-4) return;
+  const slow = (u.slowUntil ?? 0) > s.tick ? (u.slowFactor ?? 1) : 1;
+  const stepLen = Math.min(len, (speed * slow) / t.tickRate);
+  const mx = (dx / len) * stepLen;
+  const my = (dy / len) * stepLen;
+  const wet = (x: number, y: number) => {
+    const c = cellOfPoint(s, x, y);
+    return c >= 0 && s.terrain[c] === Terrain.Water;
+  };
+  if (wet(u.x + mx, u.y + my)) {
+    u.x += mx;
+    u.y += my;
+  } else if (Math.abs(mx) > 1e-6 && wet(u.x + mx, u.y)) {
+    u.x += mx;
+  } else if (Math.abs(my) > 1e-6 && wet(u.x, u.y + my)) {
+    u.y += my;
+  }
+  u.vx = mx / Math.max(1e-6, stepLen);
+  u.vy = my / Math.max(1e-6, stepLen);
+  if (Math.abs(mx) > 0.002) u.facing = mx > 0 ? 1 : -1;
+  wrapPoint(s, u);
+}
+
+/** Each boat keeps to its own spot in a square, so a fleet spreads out instead of stacking. */
+function spread(u: Unit): [number, number] {
+  return [(((u.id * 37) % 7) / 7 - 0.43) * 0.5, (((u.id * 53) % 5) / 5 - 0.4) * 0.5];
+}
+
+/** Follow a sea field one square downhill. False if there is no way from here. */
+function follow(s: GameState, t: Tuning, u: Unit, field: Float32Array | null | undefined, speed: number): boolean {
+  if (!field) return false;
+  const cell = cellOfPoint(s, u.x, u.y);
+  if (cell < 0 || field[cell] === Infinity) return false;
+  if (field[cell] === 0) {
+    const [ox, oy] = spread(u);
+    sail(s, t, u, (cell % s.width) + 0.5 + ox, ((cell / s.width) | 0) + 0.5 + oy, speed * 0.4);
+    return true;
+  }
+  let best = -1;
+  let bestTime = field[cell];
+  for (let dir = 0; dir < 4; dir++) {
+    const n = step(s, cell, dir);
+    if (n >= 0 && field[n] < bestTime) {
+      bestTime = field[n];
+      best = n;
+    }
+  }
+  if (best < 0) return false;
+  const [ox, oy] = spread(u);
+  sail(s, t, u, (best % s.width) + 0.5 + ox, ((best / s.width) | 0) + 0.5 + oy, speed);
+  return true;
+}
+
+/** How each warship fires: the shot drawn, the burst where it lands. */
+const GUNS: Record<number, { shot: ShotStyle; blast: BlastStyle }> = {
+  [UnitType.Longship]: { shot: 'arrow', blast: 'fire' },
+  [UnitType.Frigate]: { shot: 'cannon', blast: 'cannon' },
+  [UnitType.Battleship]: { shot: 'mortar', blast: 'cannon' },
+};
+
+/** One warship's tick: shoot what it can reach, else sail where its orders say. */
+export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, cooldownTicks: number, blocks: Blocks, events: SimEvent[]): void {
+  if (u.type === UnitType.FishingBoat) {
+    stepFisher(s, t, u, def, colony, events);
+    return;
+  }
+  if (u.cooldown > 0) u.cooldown--;
+  const range = def.range ?? 4;
+  const gun = GUNS[u.type] ?? GUNS[UnitType.Longship];
+  const damage = def.damage * colony.mods.unitDamage;
+  const attacking = colony.order > 0 && s.colonies[colony.order - 1]?.alive;
+
+  // Enemy units first (boats above all, so fleets fight each other), never aircraft or barbarians.
+  let foe: Unit | null = null;
+  let foeScore = Infinity;
+  forEachNearby(blocks, u.x, u.y, range, (o) => {
+    if (o.owner === u.owner || o.hp <= 0 || (o.owner === 0 && o.camp !== undefined && o.camp >= 0)) return;
+    const odef = unitTuning(t, o.type);
+    if (odef.flies) return;
+    const d = dist(s, u.x, u.y, o.x, o.y);
+    if (d > range) return;
+    const score = d - (odef.naval ? 4 : 0);
+    if (score < foeScore) {
+      foeScore = score;
+      foe = o;
+    }
+  });
+  // Then, on the attack, the target's buildings within reach: towers that shoot back first.
+  let square = -1;
+  if (!foe && attacking) square = buildingInReach(s, u, colony.order, range);
+  const fighting = foe !== null || square >= 0;
+
+  if (fighting && u.cooldown === 0) {
+    const w = s.width;
+    const enemy = foe as Unit | null;
+    const tx = enemy ? enemy.x : (square % w) + 0.5;
+    const ty = enemy ? enemy.y : ((square / w) | 0) + 0.5;
+    const splash = def.splash ?? 0.45;
+    const siege = (def.siege ?? 1) * colony.mods.siege;
+    if (u.type === UnitType.Longship && enemy) {
+      // Arrows strike at once.
+      events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style: 'arrow' });
+      enemy.hp -= damage * (def.vsUnits ?? 1) * (unitTuning(t, enemy.type).armor ?? 1);
+    } else {
+      fireShell(s, { owner: u.owner, x0: u.x, y0: u.y, x: tx, y: ty, radius: splash, units: damage, squares: attacking ? damage * siege : 0, shot: gun.shot, blast: gun.blast }, events);
+    }
+    u.cooldown = cooldownTicks;
+    const toward = deltaX(s, u.x, tx);
+    if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+  }
+  // A ship in a fight holds its spot; otherwise it sails to the enemy's coast, or home.
+  if (fighting) return;
+  const speed = def.speed * colony.mods.unitSpeed;
+  if (attacking && follow(s, t, u, colony.nav.sea, speed)) return;
+  follow(s, t, u, colony.nav.seaHome, speed);
+}
+
+/** The nearest square of colony `target` within reach, an attacking tower before anything else. */
+function buildingInReach(s: GameState, u: Unit, target: number, range: number): number {
+  const r = Math.ceil(range);
+  const ux = Math.floor(u.x);
+  const uy = Math.floor(u.y);
+  let best = -1;
+  let bestScore = Infinity;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const c = cellAt(s, ux + dx, uy + dy);
+      if (c < 0 || s.owner[c] !== target) continue;
+      const d = Math.hypot(dx, dy);
+      if (d > range) continue;
+      const kind = s.kind[c];
+      const score = d - (isAttacking(kind) || kind === Kind.Tower ? 6 : kind === Kind.House ? 0 : 2);
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * A fishing boat: out to a spot (phase 0), fishing there (1), then home to its Wharf (2), where
+ * the catch is landed as gold. It sinks if its Wharf is lost.
+ */
+function stepFisher(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, events: SimEvent[]): void {
+  const wharf = u.home;
+  if (wharf < 0 || s.kind[wharf] !== Kind.Wharf || s.owner[wharf] !== u.owner) {
+    u.hp = 0;
+    return;
+  }
+  const dock = shoreWater(s, wharf);
+  if (dock < 0) {
+    u.hp = 0;
+    return;
+  }
+  const w = s.width;
+  const sea = t.sea;
+  if (u.charge === 0) {
+    if ((u.target ?? -1) < 0) u.target = fishingSpot(s, t, dock);
+    const spot = u.target ?? -1;
+    if (spot < 0) return;
+    if (dist(s, u.x, u.y, (spot % w) + 0.5, ((spot / w) | 0) + 0.5) < 0.4) {
+      u.charge = 1;
+      u.spearReady = s.tick + Math.round(sea.fishSeconds * t.tickRate);
+      return;
+    }
+    if (!steer(s, t, u, spot, def.speed)) u.target = -1;
+    return;
+  }
+  if (u.charge === 1) {
+    // Rocking at the spot while the nets are out.
+    if (s.tick >= (u.spearReady ?? 0)) u.charge = 2;
+    return;
+  }
+  if (dist(s, u.x, u.y, (dock % w) + 0.5, ((dock / w) | 0) + 0.5) < 0.5) {
+    // Home with the catch: more for a spot farther out.
+    const spot = u.target ?? dock;
+    const out = Math.hypot(deltaX(s, wharf % w, spot % w), deltaY(s, (wharf / w) | 0, (spot / w) | 0));
+    const gold = (sea.fishGold + sea.fishPerSquare * out) * colony.mods.gold;
+    colony.gold += gold;
+    events.push({ type: 'loot', x: (wharf % w) + 0.5, y: ((wharf / w) | 0) + 0.5, owner: u.owner, gold: Math.round(gold) });
+    u.charge = 0;
+    u.target = -1;
+    return;
+  }
+  steer(s, t, u, dock, def.speed);
+}
+
+/** A spot to fish: open water a few squares out from the Wharf, as far out as reach allows. */
+function fishingSpot(s: GameState, t: Tuning, dock: number): number {
+  const field = localField(s, dock, t.sea.fishReach);
+  const options: number[] = [];
+  for (const [c, d] of field) if (d >= Math.min(3, t.sea.fishReach) && d <= t.sea.fishReach) options.push(c);
+  if (options.length === 0) for (const [c, d] of field) if (d >= 1) options.push(c);
+  if (options.length === 0) return -1;
+  return options[nextInt(s, options.length)];
+}
+
+/** Sailing distances over water from `from`, out to `reach` squares. */
+function localField(s: GameState, from: number, reach: number): Map<number, number> {
+  const seen = new Map<number, number>([[from, 0]]);
+  const queue = [from];
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    const d = seen.get(c) as number;
+    if (d >= reach) continue;
+    for (let dir = 0; dir < 4; dir++) {
+      const n = step(s, c, dir);
+      if (n < 0 || s.terrain[n] !== Terrain.Water || seen.has(n)) continue;
+      seen.set(n, d + 1);
+      queue.push(n);
+    }
+  }
+  return seen;
+}
+
+/** Sail one step along the shortest way over water to `goal`. False if there is none nearby. */
+function steer(s: GameState, t: Tuning, u: Unit, goal: number, speed: number): boolean {
+  const w = s.width;
+  const here = cellOfPoint(s, u.x, u.y);
+  if (here === goal || here < 0) {
+    sail(s, t, u, (goal % w) + 0.5, ((goal / w) | 0) + 0.5, speed);
+    return true;
+  }
+  const field = localField(s, goal, t.sea.fishReach + 4);
+  const d = field.get(here);
+  if (d === undefined) return false;
+  let best = -1;
+  let bestD = d;
+  for (let dir = 0; dir < 4; dir++) {
+    const n = step(s, here, dir);
+    const nd = n >= 0 ? field.get(n) : undefined;
+    if (nd !== undefined && nd < bestD) {
+      bestD = nd;
+      best = n;
+    }
+  }
+  if (best < 0) return false;
+  sail(s, t, u, (best % w) + 0.5, ((best / w) | 0) + 0.5, speed);
+  return true;
+}
+
+/** Every finished Wharf keeps its fishing boats afloat, building a new one now and then. */
+export function stepWharves(s: GameState, t: Tuning): void {
+  let afloat: Map<number, number> | null = null;
+  for (const c of s.military) {
+    if (s.kind[c] !== Kind.Wharf || !isActive(s, c) || s.cutOff[c]) continue;
+    if (!afloat) {
+      afloat = new Map();
+      for (const u of s.units) if (u.type === UnitType.FishingBoat && u.hp > 0) afloat.set(u.home, (afloat.get(u.home) ?? 0) + 1);
+    }
+    if ((afloat.get(c) ?? 0) >= t.sea.fishBoats) {
+      s.timer[c] = 0;
+      continue;
+    }
+    s.timer[c] += 1 / t.tickRate;
+    if (s.timer[c] < t.sea.boatSeconds) continue;
+    const dock = shoreWater(s, c);
+    if (dock < 0) continue;
+    s.timer[c] = 0;
+    const colony = s.colonies[s.owner[c] - 1];
+    const w = s.width;
+    launch(s, colony.id, UnitType.FishingBoat, (dock % w) + 0.5, ((dock / w) | 0) + 0.5, unitMaxHp(t, colony, UnitType.FishingBoat), c);
+    afloat.set(c, (afloat.get(c) ?? 0) + 1);
+  }
+}

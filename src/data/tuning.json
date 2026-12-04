@@ -559,7 +559,64 @@
       "range": 2.6,
       "shoots": true,
       "splash": 1.6
+    },
+    "longship": {
+      "hp": 260,
+      "speed": 1.5,
+      "damage": 9,
+      "cooldownSeconds": 1.2,
+      "cap": 3,
+      "spawnSeconds": 16,
+      "range": 4,
+      "siege": 0.9,
+      "naval": true
+    },
+    "frigate": {
+      "hp": 620,
+      "speed": 0.9,
+      "damage": 30,
+      "cooldownSeconds": 3,
+      "cap": 2,
+      "spawnSeconds": 28,
+      "range": 5.5,
+      "splash": 1,
+      "siege": 1.4,
+      "armor": 0.8,
+      "naval": true,
+      "mech": true
+    },
+    "battleship": {
+      "hp": 1500,
+      "speed": 0.6,
+      "damage": 70,
+      "cooldownSeconds": 4.5,
+      "cap": 1,
+      "spawnSeconds": 50,
+      "range": 8,
+      "splash": 1.6,
+      "siege": 1.5,
+      "armor": 0.6,
+      "naval": true,
+      "mech": true
+    },
+    "fishingboat": {
+      "hp": 60,
+      "speed": 1.1,
+      "damage": 0,
+      "cooldownSeconds": 1,
+      "cap": 0,
+      "spawnSeconds": 0,
+      "noFight": true,
+      "naval": true
     }
+  },
+  "sea": {
+    "fishBoats": 2,
+    "boatSeconds": 12,
+    "fishSeconds": 6,
+    "fishReach": 7,
+    "fishGold": 2,
+    "fishPerSquare": 0.5
   },
   "camps": {
     "hp": [600, 1100, 1800],
@@ -1192,6 +1249,22 @@
       "cost": 900,
       "health": 220,
       "science": 1.4
+    },
+    "dock": {
+      "cost": 110,
+      "health": 90
+    },
+    "shipyard": {
+      "cost": 200,
+      "health": 130
+    },
+    "drydock": {
+      "cost": 420,
+      "health": 200
+    },
+    "wharf": {
+      "cost": 90,
+      "health": 70
     }
   },
   "ages": [

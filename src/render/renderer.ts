@@ -1509,9 +1509,10 @@ export class Renderer {
       let facing = u.facing >= 0 ? 0 : 1;
       const walking = now - seen.movedAt < 160;
       const flying = unitTuning(this.tuning, u.type).flies === true;
+      const naval = unitTuning(this.tuning, u.type).naval === true;
       // Hounds and knights run at a quicker gait; the heavies plod.
       const gait = u.type === UnitType.Hound || u.type === UnitType.Knight ? 85 : HEAVY_GAIT.includes(u.type) ? 210 : 130;
-      const step = walking && (Math.floor(now / gait) + u.id) % 2 === 1;
+      const step = walking && !naval && (Math.floor(now / gait) + u.id) % 2 === 1;
       // Standing about, foot soldiers glance over their shoulder now and then.
       const idle = now - seen.movedAt > 1400 && now - seen.lungeStart > 1400;
       if (idle && !flying && LOOKERS.includes(u.type) && Math.floor((now + u.id * 731) / 1900) % 3 === 2) facing = 1 - facing;
@@ -1519,7 +1520,22 @@ export class Renderer {
       const giant = u.type === UnitType.Giant || u.type === UnitType.Brute;
       // Assassins: barely visible, to their enemies most of all.
       const sneaky = u.type === UnitType.Assassin ? (u.owner === this.player ? 0.7 : 0.45) : 1;
-      const unitSize = sprite.width * z * (u.type === UnitType.Titan ? 2 : u.type === UnitType.Dragon ? 1.8 : giant ? 1.5 : u.type === UnitType.Behemoth ? 1.45 : champion ? 1.2 : u.type === UnitType.Tank ? 1.2 : 1);
+      const unitSize =
+        sprite.width *
+        z *
+        (u.type === UnitType.Titan
+          ? 2
+          : u.type === UnitType.Dragon
+            ? 1.8
+            : giant || u.type === UnitType.Battleship
+              ? 1.5
+              : u.type === UnitType.Behemoth
+                ? 1.45
+                : u.type === UnitType.Frigate
+                  ? 1.25
+                  : champion || u.type === UnitType.Tank
+                    ? 1.2
+                    : 1);
       // Aircraft fly high above their shadow.
       let lift = flying ? Math.round(size * 0.9 + Math.sin(now / 240 + u.id) * z) : 0;
       // Crossing a mountain (with Roads, or a mountain-walker): it bounds from crag to crag,
@@ -1548,7 +1564,27 @@ export class Renderer {
       const x = Math.round(cx - unitSize / 2);
       const y = Math.round(feet - unitSize);
       if (!onScreen(x, y)) continue;
-      if (walking && !flying && !climbing && under >= 0) {
+      if (naval) {
+        // On the water: a white wake trailing behind while it sails, and ripples when it rests.
+        const behind = facing === 0 ? -1 : 1;
+        const line = Math.round(feet - z);
+        if (walking) {
+          for (let k = 0; k < 4; k++) {
+            const p = ((now / 600 + k / 4 + u.id * 0.13) % 1);
+            g.globalAlpha = 0.75 * (1 - p);
+            g.fillStyle = k % 2 ? PAL.waterLight : '#ffffff';
+            const dx = Math.round(cx + behind * (unitSize * 0.45 + p * unitSize * 0.6));
+            g.fillRect(dx, line - Math.round(p * z), z, z);
+            g.fillRect(dx, line + Math.round(p * z), z, z);
+          }
+        } else if (Math.floor(now / 700 + u.id) % 3 === 0) {
+          g.globalAlpha = 0.45;
+          g.fillStyle = PAL.waterLight;
+          g.fillRect(Math.round(cx - unitSize * 0.6), line, z, z);
+          g.fillRect(Math.round(cx + unitSize * 0.6 - z), line, z, z);
+        }
+        g.globalAlpha = 1;
+      } else if (walking && !flying && !climbing && under >= 0) {
         // Dust kicked up at the heels: sand in the desert, powder in the snow, mud in the marsh.
         const biome = s.biome[under];
         const p = (now % (gait * 2)) / (gait * 2);
@@ -1562,6 +1598,8 @@ export class Renderer {
       // A knight's horse bounds at the gallop; an idle warrior hops, itching for a fight.
       let bob = walking && step && !climbing ? (u.type === UnitType.Knight ? 2 * z : z) : 0;
       if (idle && u.type === UnitType.Warrior && (now + u.id * 977) % 2600 < 160) bob = 2 * z;
+      // Boats rock on the swell, a pixel up and down.
+      if (naval) bob = (Math.floor(now / 520 + u.id * 0.7) % 2) * z;
 
       // A standard bearer's banner reaches the friends around it: show how far.
       if (u.type === UnitType.Bearer) {
@@ -1570,9 +1608,9 @@ export class Renderer {
         this.ring(cx, feet - z, aura * size, z, COLONY[(u.owner - 1) % COLONY.length].light, pulse);
       }
 
-      // Shadow on the ground.
-      g.fillStyle = 'rgba(18, 19, 31, 0.32)';
-      g.fillRect(Math.round(cx - unitSize * 0.35), Math.round(feet - z), Math.round(unitSize * 0.7), z * (giant ? 2 : 1));
+      // Shadow on the ground (a boat's is its dark reflection in the water).
+      g.fillStyle = naval ? 'rgba(18, 19, 31, 0.22)' : 'rgba(18, 19, 31, 0.32)';
+      g.fillRect(Math.round(cx - unitSize * 0.35), Math.round(feet - z), Math.round(unitSize * 0.7), z * (giant || naval ? 2 : 1));
       // A champion stands in a slow-breathing ring of gold.
       if (champion) {
         const pulse = 0.25 + 0.15 * Math.sin(now / 420 + u.id);
