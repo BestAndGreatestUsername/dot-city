@@ -899,7 +899,7 @@ kbd {
 
 .end-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
   margin: 14px 0 4px;
 }
@@ -1267,6 +1267,19 @@ h2 .h2-note {
 
 .legend-row em {
   margin-left: auto;
+}
+
+.legend-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  min-width: 34px;
+}
+
+.legend-nums small {
+  font-size: 9px;
+  color: var(--dim);
 }
 
 .legend-row.threat {

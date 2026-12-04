@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { chooseTarget, doctrineOf, militaryOrder } from '../src/sim/ai';
+import { stepCampaign } from '../src/sim/campaign';
 import { ATTACKING, PRODUCERS } from '../src/sim/catalog';
 import { countFarmLinks } from '../src/sim/economy';
 import { growInto } from '../src/sim/growth';
@@ -728,6 +729,76 @@ describe('the AI at war', () => {
     // 15 of 24, short of ready, but the target has no towers and no army at all.
     for (let i = 0; i < 5; i++) spawn(s, 2, UnitType.Shield, 22.5, 2.5);
     expect(militaryOrder(s, calm, colony)).toEqual({ type: 'order', owner: 2, target: 1 });
+  });
+
+  it('goes to war of its own accord: arms and holds its army at home, then marches with all of it and keeps pressing', () => {
+    const s = arena();
+    s.bots = [2];
+    const colony = s.colonies[1];
+    const k = calm.ai.campaign!;
+    const rate = calm.tickRate;
+    stepCampaign(s, calm, colony);
+    // The first campaign is scheduled, not started at once.
+    expect(colony.nextCampaign).toBeGreaterThan(0);
+    expect(colony.campaign).toBe(0);
+    s.tick = colony.nextCampaign;
+    stepCampaign(s, calm, colony);
+    expect(colony.campaign).toBe(1);
+    expect(colony.campaignTarget).toBe(1);
+    // Arming: even out on an attack, its army is called home to mass.
+    for (let i = 0; i < 8; i++) spawn(s, 2, UnitType.Shield, 22.5, 2.5);
+    colony.order = 1;
+    expect(militaryOrder(s, calm, colony)).toEqual({ type: 'order', owner: 2, target: 0 });
+    colony.order = 0;
+    expect(militaryOrder(s, calm, colony)).toBeNull();
+    // Then it marches with the lot.
+    s.tick = colony.campaignUntil;
+    stepCampaign(s, calm, colony);
+    expect(colony.campaign).toBe(2);
+    expect(militaryOrder(s, calm, colony)).toEqual({ type: 'order', owner: 2, target: 1 });
+    colony.order = 1;
+    // Far past the usual retreat point (30% of what set out), it presses on.
+    s.units.splice(0, 6);
+    expect(militaryOrder(s, calm, colony)).toBeNull();
+    // Down to its last few, it falls back, and the next campaign is a few minutes away.
+    s.units.splice(0, 1);
+    expect(militaryOrder(s, calm, colony)).toEqual({ type: 'order', owner: 2, target: 0 });
+    expect(colony.campaign).toBe(0);
+    expect(colony.nextCampaign).toBeGreaterThanOrEqual(s.tick + k.everySeconds[s.aiLevel] * 0.8 * rate);
+  });
+
+  it('builds more army buildings while arming, from its own gold', () => {
+    const s = arena();
+    s.bots = [2];
+    const colony = s.colonies[1];
+    for (let x = 17; x <= 28; x++) for (let y = 0; y < 10; y++) if (s.kind[at(x, y)] === Kind.Empty) placeHouse(s, x, y, 2);
+    colony.gold = 2000;
+    const producers = () => PRODUCERS.reduce((n, k) => n + colony.counts[k], 0);
+    const quiet = structuredClone(s);
+    run(quiet, 300);
+    colony.campaign = 1;
+    colony.campaignTarget = 1;
+    colony.campaignUntil = 1_000_000;
+    colony.nextCampaign = 1_000_000;
+    run(s, 300);
+    const peace = PRODUCERS.reduce((n, k) => n + quiet.colonies[1].counts[k], 0);
+    expect(producers()).toBeGreaterThan(peace);
+  });
+
+  it('picks on whoever has been left alone longest, so nobody is spared for long', () => {
+    // Three colonies in a row: 2 in the middle, the same distance from 1 and 3.
+    const s = createEmptyState(W, H, 11, 'local');
+    addColony(s, at(1, 4), calm);
+    addColony(s, at(13, 4), calm);
+    addColony(s, at(25, 4), calm);
+    s.bots = [2];
+    const colony = s.colonies[1];
+    s.tick = 50_000;
+    s.colonies[0].targetedAt = 49_900; // just attacked
+    colony.nextCampaign = 1;
+    stepCampaign(s, calm, colony);
+    expect(colony.campaignTarget).toBe(3);
+    expect(s.colonies[2].targetedAt).toBe(s.tick);
   });
 
   it('prefers a weakly defended neighbour, and turns on whoever is attacking it', () => {

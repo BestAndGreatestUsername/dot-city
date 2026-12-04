@@ -1593,7 +1593,7 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
   const victim = prey as Unit | null;
   if (victim && best <= t.combat.meleeRange + 0.15) {
     if (u.cooldown === 0) {
-      victim.hp -= def.damage * Math.sqrt(u.might ?? 1) * (unitTuning(t, victim.type).armor ?? 1);
+      victim.hp -= def.damage * (unitTuning(t, victim.type).armor ?? 1);
       events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: victim.x, ty: victim.y, owner: 0, heavy: u.type === UnitType.Brute });
       u.cooldown = cooldownTicks;
     }
@@ -1609,7 +1609,7 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
       if (n < 0 || s.owner[n] === 0) continue;
       if (u.cooldown === 0) {
         if (s.kind[n] === Kind.Thorns) u.hp -= unlockTuning(t, Kind.Thorns)?.thorns ?? 0;
-        damageCell(s, t, n, def.damage * Math.sqrt(u.might ?? 1) * (def.siege ?? 1), events);
+        damageCell(s, t, n, def.damage * (def.siege ?? 1), events);
         events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: (n % w) + 0.5, ty: ((n / w) | 0) + 0.5, owner: 0, heavy: u.type === UnitType.Brute });
         u.cooldown = cooldownTicks;
       }

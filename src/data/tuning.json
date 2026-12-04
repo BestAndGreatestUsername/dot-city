@@ -582,46 +582,38 @@
         4
       ]
     },
-    "hordes": {
+    "campaign": {
       "firstSeconds": [
-        600,
         480,
-        390,
-        330,
-        270
-      ],
-      "everySeconds": [
-        330,
+        360,
         290,
-        250,
-        220,
+        230,
         180
       ],
-      "base": [
-        3,
-        4,
-        5,
-        6,
-        8
+      "everySeconds": [
+        360,
+        290,
+        240,
+        200,
+        160
       ],
-      "perSize": [
-        0.012,
-        0.018,
-        0.025,
-        0.032,
-        0.04
+      "armSeconds": 60,
+      "marchSeconds": 110,
+      "armyBoost": [
+        1.3,
+        1.5,
+        1.7,
+        1.9,
+        2.2
       ],
-      "growth": 0.25,
-      "bruteShare": [
-        0.08,
-        0.12,
-        0.16,
-        0.2,
-        0.25
-      ],
-      "mightPerMinute": 0.12,
-      "mightPerHorde": 0.15,
-      "maxDead": 220
+      "retreatShare": 0.2,
+      "joinChance": [
+        0,
+        0.15,
+        0.3,
+        0.45,
+        0.6
+      ]
     }
   },
   "unlockables": {

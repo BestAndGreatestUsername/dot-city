@@ -546,21 +546,6 @@ export interface Tuning {
     fortifiedTowers: number;
     /** By difficulty: rivals' units' health and damage. */
     levelArmy?: number[];
-    /** Hordes of the restless dead rising round every city (hordes.ts). Arrays are by difficulty. */
-    hordes?: {
-      firstSeconds: number[];
-      everySeconds: number[];
-      /** The dead per city: base + perSize × the city's size, then × (1 + growth × earlier hordes). */
-      base: number[];
-      perSize: number[];
-      growth: number;
-      /** Share of brutes in each horde. */
-      bruteShare: number[];
-      /** Health multiplier: (1 + mightPerMinute × minutes) × (1 + mightPerHorde × earlier hordes). */
-      mightPerMinute: number;
-      mightPerHorde: number;
-      maxDead: number;
-    };
     /** Coalitions against the leader (coalition.ts). Arrays are by difficulty. */
     coalition?: {
       /** The leader's size against the average of the rest before the others band together. */
@@ -572,6 +557,23 @@ export interface Tuning {
       firstSeconds: number[];
       everySeconds: number[];
       maxMembers: number[];
+    };
+    /** War campaigns (campaign.ts). Arrays are by difficulty. */
+    campaign?: {
+      /** Seconds before a rival's first campaign. */
+      firstSeconds: number[];
+      /** Seconds between one campaign's end and the next. */
+      everySeconds: number[];
+      /** Seconds spent arming (army buildings first, troops held at home). */
+      armSeconds: number;
+      /** Seconds the march lasts at most. */
+      marchSeconds: number;
+      /** While arming, it wants this many times its usual army buildings. */
+      armyBoost: number[];
+      /** On the march it only falls back once below this share of the army it set out with. */
+      retreatShare: number;
+      /** Chance that a second rival joins the campaign. */
+      joinChance: number[];
     };
   };
 }
@@ -680,8 +682,6 @@ export interface Unit {
   pathGoal?: number;
   pathStep?: number;
   pathTick?: number;
-  /** One of the restless dead from a horde: its health is this many times normal, its bite sqrt of it. */
-  might?: number;
   /** Healers and bearers on the attack: the id of the front-line fighter they keep with. */
   buddy?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
@@ -733,6 +733,16 @@ export interface Colony {
   /** AI: the colony that last attacked this one, and the tick until which it holds the grudge. */
   grudge: number;
   grudgeUntil: number;
+  /** AI: its war campaign (campaign.ts): 0 none, 1 arming (building army, holding it at home), 2 marching. */
+  campaign: number;
+  /** AI: the colony the campaign is against. */
+  campaignTarget: number;
+  /** AI: the tick the campaign's current stage ends. */
+  campaignUntil: number;
+  /** AI: the tick its next campaign begins (0 = not yet scheduled). */
+  nextCampaign: number;
+  /** The last tick some rival began a campaign against this colony. */
+  targetedAt: number;
   /** AI only: the playstyle this rival follows (an index into DOCTRINES in ai.ts), or -1. */
   doctrine: number;
   mods: Mods;
@@ -831,10 +841,6 @@ export interface GameState {
   /** Rivals banding together against the leader (see coalition.ts), and when the next one may form. */
   coalition: { target: number; members: number[]; launch: number; until: number; band: number } | null;
   nextCoalition: number;
-  /** Hordes of the restless dead risen so far (hordes.ts), when the next rises, and until when one walks. */
-  hordes: number;
-  nextHorde: number;
-  hordeUntil: number;
   /** The game mode (see modes.ts). */
   mode: 'conquest' | 'laststand' | 'goldrush' | 'apocalypse' | 'blitz' | 'sandbox';
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
@@ -1001,7 +1007,6 @@ export type SimEvent =
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
   /** Rivals band together against `target`: they gather (marching at `launch`), then march. */
   | { type: 'coalition'; phase: 'gather' | 'march'; target: number; members: number[]; launch: number }
-  | { type: 'horde'; n: number; target: number; count: number }
   /** A natural disaster begins, near colony `near` (0 if none). */
   | { type: 'disaster'; kind: DisasterKind; x: number; y: number; near: number }
   /** Napalm set the ground burning here (`wild`: twice as hot, next to a Flame Tower). */

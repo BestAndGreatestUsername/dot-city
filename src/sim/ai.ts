@@ -33,6 +33,7 @@ import { researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
 import { colonySize, isGrowable, ownFarmNeighbours } from './state';
 import { inCoalition, massing } from './coalition';
+import { endCampaign, stepCampaign, War } from './campaign';
 import { cellAt, deltaX, deltaY, dist, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type Command, type GameState, type Tuning } from './types';
 
@@ -917,6 +918,8 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   };
   // Gold piling up is wasted: a rich colony raises its sights for towers and army buildings.
   const surplus = 1 + Math.min(2, Math.max(0, (colony.gold - 200) / 300));
+  // Arming for a war campaign: army buildings come first, and more of them than usual.
+  const war = colony.campaign !== War.None ? (a.campaign?.armyBoost[s.aiLevel] ?? 1.5) : 1;
 
   // Enemy units near home. New towers go up on the side they are coming from.
   let threat = 0;
@@ -957,17 +960,18 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       place: (k) => bestDefenceCell(v, towerRange(t, colony, k), style.cluster === true),
     },
     {
-      weight: 0.85,
+      weight: war > 1 ? 1.4 : 0.85,
       // Spare gold grows the army too (towers are capped above), but never past the cap, so no
       // rival drowns the map in units.
       want: Math.min(
         // A rich colony may keep more army buildings than usual.
-        Math.round((a.maxBarracks + a.maxKennels) * (1 + 0.5 * (surplus - 1))),
+        Math.round((a.maxBarracks + a.maxKennels) * (1 + 0.5 * (surplus - 1)) * war),
         Math.round(
           Math.max(size >= 30 ? 1 : 0, Math.floor(size / a.squaresPerBarracks) + Math.floor(size / a.squaresPerKennel)) *
             style.armyScale *
-            surplus,
-        ),
+            surplus *
+            war,
+        ) + (war > 1 ? 2 : 0),
       ),
       have: sumCounts(colony, PRODUCERS),
       kinds: byShortage(t, colony, ARMY_MIX, siegeTaste(s, t, colony, style.army), surplus - 1),
@@ -1102,7 +1106,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   let wallKind: number = isLocked(colony, Kind.Bastion) ? Kind.Wall : Kind.Bastion;
   if (!isLocked(colony, Kind.Thorns) && (wallKind === Kind.Wall || colony.counts[Kind.Thorns] < colony.counts[Kind.Bastion])) wallKind = Kind.Thorns;
   const ranked: Array<{ need: number; kinds: number[]; place: (k: number) => number }> = slots.map((slot, i) => ({
-    need: stretched && !(i === 1 && threat > 0) ? 0 : (slot.weight * (slot.want - slot.have)) / Math.max(1, slot.want),
+    need: stretched && !(i === 1 && threat > 0) && !(i === 2 && war > 1) ? 0 : (slot.weight * (slot.want - slot.have)) / Math.max(1, slot.want),
     kinds: slot.kinds,
     place: slot.place,
   }));
@@ -1288,6 +1292,27 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
   // Massing for a coalition: hold everyone back so they all march at once.
   if (massing(s, colony)) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
 
+  // A war campaign: arm and hold everyone at home, then march with the lot and keep pressing.
+  if (colony.campaign === War.Arming) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
+  if (colony.campaign === War.Marching) {
+    const target = colony.campaignTarget;
+    if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
+    if (colony.order !== target) {
+      if (colony.order !== 0 || strength < a.attackMinStrength / 2) {
+        // Called home (or nothing to march with): the campaign is over.
+        endCampaign(s, t, colony);
+        return null;
+      }
+      colony.launchStrength = strength;
+      return { type: 'order', owner: colony.id, target };
+    }
+    if (strength < colony.launchStrength * (a.campaign?.retreatShare ?? 0.2)) {
+      endCampaign(s, t, colony);
+      return { type: 'order', owner: colony.id, target: 0 };
+    }
+    return null;
+  }
+
   const style = doctrineOf(colony);
   if (colony.order > 0) {
     const victim = s.colonies[colony.order - 1];
@@ -1326,6 +1351,7 @@ export function aiCommands(s: GameState, t: Tuning): Command[] {
   for (const id of s.bots) {
     const colony = s.colonies[id - 1];
     if (!colony.alive) continue;
+    stepCampaign(s, t, colony);
     // D19: the AI drafts from the same pool by the same rules. It takes an offer as soon as it has one.
     if (colony.offer) commands.push({ type: 'research', owner: id, choice: pickResearch(colony.offer, colony) });
     if ((s.tick + id * 7) % interval === 0) {

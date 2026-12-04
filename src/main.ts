@@ -587,6 +587,7 @@ function newGame(): void {
   conquered = 0;
   record = freshRecord();
   lastTowerAlarm = -Infinity;
+  attackers.clear();
   buildLegend();
   buildOrders();
   syncControls();
@@ -695,12 +696,15 @@ function towerSpot(id: number): [number, number] {
 /** Towers the player has taken, for the end screen. */
 let conquered = 0;
 /** The rest of the game's record, for the end screen. */
-const freshRecord = () => ({ built: 0, lost: 0, razed: 0, peakArmy: 0, gold: 0, falls: [] as Array<{ id: number; tick: number; by: number[] }> });
+const freshRecord = () => ({ built: 0, lost: 0, razed: 0, peakArmy: 0, gold: 0, held: 0, falls: [] as Array<{ id: number; tick: number; by: number[] }> });
 let record = freshRecord();
 /** When the player was last warned that their tower is being hit. */
 let lastTowerAlarm = -Infinity;
 let lastMissileWarning = 0;
 let lastCharmNote = 0;
+/** Rivals attacking the player right now, with how many troops they had when they set out. */
+const attackers = new Map<number, number>();
+const armyOf = (owner: number) => state.units.reduce((n, u) => n + (u.owner === owner ? 1 : 0), 0);
 
 function clock(ticks: number): string {
   const seconds = Math.floor(ticks / tuning.tickRate);
@@ -740,7 +744,7 @@ function showEnd(won: boolean, headline?: string, line?: string): void {
   banner.innerHTML =
     `<div class="end-head ${won ? 'won' : 'lost'}"><h1>${title}</h1><p>${text}</p><p class="note">${modeInfo(tuning, state.mode).name} &middot; ${LEVELS[settings.level]} &middot; ${MAP_NAMES[state.mapType as MapType] ?? ''} &middot; ${settings.seedName}</p></div>` +
     `<div class="end-stats">${stat(clock(state.tick), 'TIME')}${stat(peak, 'PEAK SIZE')}${stat(conquered, 'TOWERS TAKEN')}${stat(colony.picks.length, 'DISCOVERIES')}` +
-    `${stat(k(record.gold), 'GOLD EARNED')}${stat(record.built, 'BUILDINGS BUILT')}${stat(record.peakArmy, 'BIGGEST ARMY')}${stat(record.razed, 'ENEMY BUILDINGS DOWN')}</div>` +
+    `${stat(k(record.gold), 'GOLD EARNED')}${stat(record.built, 'BUILDINGS BUILT')}${stat(record.peakArmy, 'BIGGEST ARMY')}${stat(record.razed, 'ENEMY BUILDINGS DOWN')}${stat(record.held, 'ATTACKS HELD')}${stat(record.lost, 'TROOPS LOST')}</div>` +
     `<div class="end-body"><div class="end-graph"><h2>CITY SIZE OVER TIME</h2><canvas id="end-graph" width="360" height="190"></canvas></div>` +
     `<div class="end-standings"><h2>STANDINGS</h2><ol>${rows}</ol></div></div>` +
     `<div class="end-picks"><h2>YOUR DISCOVERIES</h2><div>${picks}</div></div>` +
@@ -856,14 +860,6 @@ function noteEvents(): void {
     }
     // Coalitions come without warning: the rivals simply mass and strike together.
     if (e.type === 'coalition') continue;
-    if (e.type === 'horde') {
-      // The dead rise round every city at once; only yours gets a message.
-      if (e.target === PLAYER) {
-        showToast(`THE DEAD RISE AROUND EVERY CITY, AND ${e.count} COME FOR YOURS!`, true);
-        sound.play('warn');
-      }
-      continue;
-    }
     if (e.type === 'wave') {
       showToast(e.wave === 1 ? 'THE DEAD RISE! DEFEND YOUR CITY' : `WAVE ${e.wave}: THE DEAD RISE AGAIN (${e.count})`, true);
       sound.play('warn');
@@ -929,8 +925,27 @@ function noteEvents(): void {
     }
     if (e.type === 'order' && e.owner !== PLAYER && me().alive) {
       // Only wars that involve the player are announced; the legend shows the rest.
-      const style = doctrineOf(state.colonies[e.owner - 1]).name.toUpperCase();
-      if (e.target === PLAYER) showToast(`${colonyName(e.owner).toUpperCase()} (${style}) IS ATTACKING YOU!`, true, towerSpot(PLAYER));
+      const rival = state.colonies[e.owner - 1];
+      const style = doctrineOf(rival).name.toUpperCase();
+      const name = colonyName(e.owner).toUpperCase();
+      if (e.target === PLAYER) {
+        // A war campaign brings the whole army it spent a minute building.
+        const allIn = rival.campaign === 2 && rival.campaignTarget === PLAYER;
+        attackers.set(e.owner, armyOf(e.owner));
+        showToast(allIn ? `${name} (${style}) MARCHES ON YOU WITH ITS WHOLE ARMY!` : `${name} (${style}) IS ATTACKING YOU!`, true, towerSpot(PLAYER));
+        sound.play(allIn ? 'horn' : 'warn');
+        if (allIn) renderer.flashAlarm();
+      } else if (attackers.has(e.owner)) {
+        // The attack on you is over: they fell back (or turned elsewhere) and you are still standing.
+        const before = attackers.get(e.owner) ?? 0;
+        attackers.delete(e.owner);
+        const lost = Math.max(0, before - armyOf(e.owner));
+        if (rival.alive) {
+          record.held++;
+          showToast(lost > 0 ? `YOU HELD! ${name} FALLS BACK, ${lost} OF ITS TROOPS LOST` : `YOU HELD! ${name} FALLS BACK`, false, towerSpot(PLAYER));
+          sound.play('treasure', 0.7);
+        }
+      }
       continue;
     }
     if (e.type !== 'defeat') continue;
@@ -1058,11 +1073,18 @@ function buildLegend(): void {
     main.append(name, sub);
     const war = document.createElement('em');
     war.id = `legend-war-${i}`;
+    // Size, with the army under it: a rival massing troops is there for all to see.
+    const nums = document.createElement('span');
+    nums.className = 'legend-nums';
     const count = document.createElement('b');
     count.id = `legend-${i}`;
+    const army = document.createElement('small');
+    army.id = `legend-army-${i}`;
+    army.title = 'Troops in the field';
+    nums.append(count, army);
     row.id = `legend-row-${i}`;
     if (colony.id === PLAYER) row.classList.add('you');
-    row.append(swatch, main, war, count);
+    row.append(swatch, main, war, nums);
     // Click a colony to look at it.
     row.addEventListener('click', () => {
       const c = state.colonies[i];
@@ -1198,10 +1220,10 @@ const menu = $<HTMLDivElement>('menu');
 let menuPause = false;
 const LEVEL_NOTES = [
   'Easy: rivals earn less, attack late, and rarely gang up on you. Learn the ropes.',
-  'Normal: rivals play fair. Pull far ahead and they band together against you.',
+  'Normal: rivals play fair, but each goes to war every few minutes. Pull far ahead and they band together.',
   'Hard: rivals earn 30% more and team up against the leader every few minutes.',
   'Brutal: rivals earn 70% more, start richer, attack sooner and gang up often.',
-  'Nightmare: rivals earn 2.6x, start rich, up to four of them hit you at once, and the dead rise often and in force.',
+  'Nightmare: rivals earn 2.6x, start rich, and up to four of them hit you at once every few minutes.',
 ];
 
 function setMenuOpen(open: boolean): void {
@@ -1503,14 +1525,20 @@ function refreshHud(): void {
   // A clear PAUSED badge, unless a card on screen already explains the pause.
   const card = ['intro', 'research', 'menu', 'banner'].some((id) => !$(id).classList.contains('hidden'));
   $('paused-badge').classList.toggle('hidden', !settings.paused || card);
+  // Everyone's army, counted once: big armies are there for all to see.
+  const armies = new Map<number, number>();
+  for (const u of state.units) armies.set(u.owner, (armies.get(u.owner) ?? 0) + 1);
   state.colonies.forEach((c, i) => {
     setText(`legend-${i}`, c.alive ? colonySize(c) : 'FALLEN');
     // Who each colony is at war with, so alliances of convenience are visible at a glance.
-    const war = c.alive && c.order > 0 ? `→ ${c.order === PLAYER ? 'YOU' : colonyName(c.order).toUpperCase()}` : '';
+    // An all-out march (a war campaign) says WAR.
+    const allOut = c.campaign === 2 && c.order === c.campaignTarget ? 'WAR ' : '';
+    const war = c.alive && c.order > 0 ? `${allOut}→ ${c.order === PLAYER ? 'YOU' : colonyName(c.order).toUpperCase()}` : '';
     setText(`legend-war-${i}`, war);
-    // Playstyle and discoveries on the second line; hover the row for the full list.
+    // Playstyle, age and army on the second line; hover the row for the discoveries.
     const style = c.id === PLAYER ? 'YOU' : c.doctrine >= 0 ? doctrineOf(c).name.toUpperCase() : 'RIVAL';
     setText(`legend-sub-${i}`, c.alive ? `${style} · ${tuning.ages[c.age - 1].name.toUpperCase()}` : style);
+    setText(`legend-army-${i}`, c.alive ? `ARMY ${armies.get(c.id) ?? 0}` : '');
     const row = document.getElementById(`legend-row-${i}`);
     if (row) {
       row.classList.toggle('fallen', !c.alive);
@@ -2188,6 +2216,7 @@ function setupTitle(): void {
     'Tip: every discovery card can be traded for faster growth instead.',
     'Tip: mountains stop armies on foot. Sappers blast through; aircraft fly over.',
     'Tip: rivals remember who attacked them, and hit back.',
+    "Tip: a rival whose army count suddenly jumps is arming for war. Get your towers up.",
     'Tip: walls repair themselves when left alone. Build them thick.',
     'Tip: you only get a handful of discoveries a game. Specialise.',
     'Tip: a Hex Tower turns light enemies to your side.',

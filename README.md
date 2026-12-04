@@ -59,9 +59,11 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 
 Getting ahead is never safe for long. Whoever leads the map (usually you) draws a coalition: the nearest rivals quietly hold their armies back for half a minute to mass them, then all march on the leader at once, with no warning, and keep pressing for over a minute before they give up. They get no free troops: only the armies they built, aimed together. This is when towers, walls and Shield Generators earn their keep. Coalitions never happen in Last Stand, Apocalypse or Sandbox.
 
-### The restless dead
+### War campaigns
 
-So that every city, however strong, has to hold its walls now and then: every few minutes (first after 4½ to 10 minutes, depending on difficulty, then every 3 to 5½) the dead claw out of the open ground just outside **every** living city at once, the same rule for you and every rival. Bigger cities draw bigger hordes, each horde is bigger than the last, and the dead get tougher as the game goes on (brutes among them), so a huge army in the field does not protect a city with no towers. They belong to nobody, bite anyone in reach and chew through whatever they touch. A message tells you how many are coming for you when they rise. Off when AI ATTACKS is off, and in Last Stand, Apocalypse and Sandbox.
+Even when nobody is ahead, rivals go to war of their own accord. Every few minutes (sooner on harder levels) each rival picks a fight with whoever has been left alone longest, nearer cities first, so sooner or later that is you. For a minute it **arms**: it spends its own gold on army buildings first (well past its usual number) and keeps its troops at home so they mass. Then it **marches with the whole army** and keeps pressing until most of it is gone. Sometimes a second rival joins in and the two march together. Nothing is free: it is just a rival spending its gold on an army and using all of it at once, which you can do too.
+
+What you see: the rivals list shows every colony's army size, so a rival suddenly fielding twice its usual army is worth watching. When it marches, war banners go up over its tower, a war horn sounds and the message says it **marches on you with its whole army**; the list shows **WAR → YOU**. Beat it off and you get a **YOU HELD!** message with how many troops it lost, and the end screen counts the attacks you held.
 
 ## How it plays
 

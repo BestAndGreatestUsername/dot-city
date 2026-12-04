@@ -163,7 +163,7 @@ export class Renderer {
   private effects: Effect[] = [];
   private shots: Shot[] = [];
   /** Little scenes of their own: souls rising, buildings collapsing in dust, fireworks... */
-  private fx: { kind: 'soul' | 'dust' | 'pop' | 'firework'; x: number; y: number; start: number; life: number; color: string; color2: string; seed: number }[] = [];
+  private fx: { kind: 'soul' | 'dust' | 'pop' | 'firework' | 'banner'; x: number; y: number; start: number; life: number; color: string; color2: string; seed: number }[] = [];
   /** A flock crossing high over the map, in screen space. */
   private flock: { x: number; y: number; vx: number; vy: number; start: number; n: number } | null = null;
   private nextFlock = 0;
@@ -591,6 +591,19 @@ export class Renderer {
           } else {
             // Its spirit drifts up and away.
             this.fx.push({ kind: 'soul', x: e.x, y: e.y, start: now + 120, life: 1100, color: team.light, color2: PAL.paper, seed: Math.floor(e.x * 13 + e.y * 7) });
+          }
+          break;
+        }
+        case 'order': {
+          // A rival marching to war with its whole army raises war banners over its tower.
+          const c = this.state.colonies[e.owner - 1];
+          if (e.target > 0 && c && c.campaign === 2 && c.campaignTarget === e.target) {
+            const tx = (c.tower % this.state.width) + 1;
+            const ty = ((c.tower / this.state.width) | 0) + 1;
+            const team = COLONY[(e.owner - 1) % COLONY.length];
+            for (let i = 0; i < 3; i++) {
+              this.fx.push({ kind: 'banner', x: tx + (i - 1) * 1.3, y: ty + (i === 1 ? -0.4 : 0.2), start: now + i * 150, life: 6000, color: team.main, color2: team.light, seed: i * 17 + e.owner });
+            }
           }
           break;
         }
@@ -1296,7 +1309,7 @@ export class Renderer {
         g.fillRect(x + ((u.id * 3) % 4) * z, y - bob, z, z);
       }
       // Health, once it has been hurt.
-      const full = unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type) * (u.might ?? 1);
+      const full = unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type);
       const share = Math.max(0, u.hp / full);
       seen.trail = Math.max(share, seen.trail - 0.012);
       if (u.hp < full - 0.01) {
@@ -1529,6 +1542,35 @@ export class Renderer {
           block(x, y, w, i % 2 ? f.color : f.color2, 0.8 * (1 - p));
           block(x, y + w / 2, Math.max(1, Math.round(w / 2)), PAL.stoneDark, 0.5 * (1 - p));
         }
+      } else if (f.kind === 'banner') {
+        // A war banner: a pole that springs up, a flag that waves, then it sinks away.
+        const rise = Math.min(1, p / 0.08);
+        const fade = p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1;
+        // Blocks a little bigger than a pixel, so the banner reads at any zoom.
+        const u = Math.max(z, Math.round(size / 7));
+        const pole = Math.round(size * 2.2 * rise);
+        const bx = Math.round(cx);
+        const by = Math.round(cy);
+        g.globalAlpha = fade;
+        g.fillStyle = PAL.ink;
+        g.fillRect(bx, by - pole, u, pole);
+        g.fillStyle = PAL.gold;
+        g.fillRect(bx - u, by - pole - u, u * 3, u);
+        if (rise >= 1) {
+          // The flag: columns of blocks, each lifted by a travelling wave, with a stripe across.
+          const cols = 6;
+          for (let i = 0; i < cols; i++) {
+            const lift = Math.round(Math.sin(now / 140 - i * 0.9 + f.seed) * u * (i / cols) * 1.5);
+            const top = by - pole + u + lift;
+            g.fillStyle = PAL.ink;
+            g.fillRect(bx + u + i * u, top - Math.max(1, z), u, u * 4 + 2 * Math.max(1, z));
+            g.fillStyle = f.color;
+            g.fillRect(bx + u + i * u, top, u, u * 4);
+            g.fillStyle = f.color2;
+            g.fillRect(bx + u + i * u, top + u + Math.floor(u / 2), u, u);
+          }
+        }
+        g.globalAlpha = 1;
       } else if (f.kind === 'pop') {
         // Finished building: a ring of light and twinkling corners.
         this.ring(cx, cy, (0.2 + 0.55 * p) * size, z, f.color, 1 - p);
