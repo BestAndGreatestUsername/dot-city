@@ -446,11 +446,10 @@ function colonySprites(c: ColonyColors): ColonySprites {
     // Champions and boats are only ever drawn from here (they have no entry of their own below).
     if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
     if (CHAMPIONS.includes(Number(type))) {
-      // Half red (the shadowed sides), half the team's own colour (the lit sides).
+      // A clean one-pixel outline round the outside: the team's colour on top, red below.
       const ring = (r: Sprite, l: Sprite): ChampionRing => ({
-        dark: [silhouette(r, '#c81e28'), silhouette(l, '#c81e28')],
-        rim: [silhouette(r, c.main), silhouette(l, c.main)],
-        glint: [silhouette(r, c.light), silhouette(l, c.light)],
+        plain: [outline(r, c.light, CHAMPION_RED), outline(l, c.light, CHAMPION_RED)],
+        shine: [outline(r, '#ffffff', '#ffb09a'), outline(l, '#ffffff', '#ffb09a')],
       });
       const [walkR, walkL] = unitsWalk[Number(type)];
       unitsOutline[Number(type)] = [ring(right, left), ring(walkR, walkL)];
@@ -600,11 +599,61 @@ function colonySprites(c: ColonyColors): ColonySprites {
 }
 
 /** The second step of a walk: the feet swap places. */
-/** A champion's outline in three tones, each facing right then left. */
+/**
+ * A champion's outline, facing right then left: one pixel bigger than the sprite on every side,
+ * so it is drawn one art pixel up and left of it. shine is the brief glint.
+ */
 export interface ChampionRing {
-  dark: [Sprite, Sprite];
-  rim: [Sprite, Sprite];
-  glint: [Sprite, Sprite];
+  plain: [Sprite, Sprite];
+  shine: [Sprite, Sprite];
+}
+
+/** The red half of a champion's outline. */
+export const CHAMPION_RED = '#e0242c';
+
+/**
+ * A one-pixel outline hugging the outside of a sprite (never in the gaps inside it, between an
+ * arm and a body, say): colour 	op on the upper half, ottom on the lower.
+ */
+export function outline(sprite: Sprite, top: string, bottom: string): Sprite {
+  const w = sprite.width;
+  const h = sprite.height;
+  const W = w + 2;
+  const H = h + 2;
+  const alpha = sprite.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const solid = (x: number, y: number) => x >= 1 && y >= 1 && x <= w && y <= h && alpha[((y - 1) * w + (x - 1)) * 4 + 3] > 0;
+  // Everything clear that can be reached from the edge without crossing the sprite is outside.
+  const outside = new Uint8Array(W * H);
+  const queue: number[] = [];
+  for (let x = 0; x < W; x++) queue.push(x, (H - 1) * W + x);
+  for (let y = 1; y < H - 1; y++) queue.push(y * W, y * W + W - 1);
+  for (const c of queue) outside[c] = 1;
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    const x = c % W;
+    const y = (c / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || outside[ny * W + nx] || solid(nx, ny)) continue;
+      outside[ny * W + nx] = 1;
+      queue.push(ny * W + nx);
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const split = Math.round(H / 2);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!outside[y * W + x]) continue;
+      if (!(solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) continue;
+      g.fillStyle = y < split ? top : bottom;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  return canvas;
 }
 
 function walkFrame(rows: string[]): string[] {

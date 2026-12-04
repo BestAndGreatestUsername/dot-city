@@ -1737,7 +1737,7 @@ body.on-title #view {
   color: var(--gold);
 }
 
-/* The champion pick: two cards side by side, the champion big in its red outline. */
+/* The champion pick: two cards side by side, the champion big in its outline (the border is set to your colour). */
 #champion-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;

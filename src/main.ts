@@ -1924,7 +1924,8 @@ function checkChampion(): boolean {
   offer.forEach((type, index) => {
     const card = document.createElement('button');
     card.className = 'btn card champion';
-    // The champion itself, big, in its red outline.
+    // In your colour, the champion itself big, in its outline.
+    card.style.borderColor = COLONY[(PLAYER - 1) % COLONY.length].main;
     const team = renderer.sprites.colonies[PLAYER - 1];
     const body = team.units[type][0];
     const icon = document.createElement('canvas');
@@ -1933,12 +1934,7 @@ function checkChampion(): boolean {
     icon.className = 'champ-icon';
     const g = icon.getContext('2d') as CanvasRenderingContext2D;
     const ring = team.unitsOutline[type]?.[0];
-    if (ring) {
-      g.drawImage(ring.dark[0], 2, 1);
-      g.drawImage(ring.dark[0], 1, 2);
-      g.drawImage(ring.rim[0], 0, 1);
-      g.drawImage(ring.rim[0], 1, 0);
-    }
+    if (ring) g.drawImage(ring.plain[0], 0, 0);
     g.drawImage(body, 1, 1);
     const name = document.createElement('span');
     name.className = 'card-name';

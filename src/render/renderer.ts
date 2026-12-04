@@ -143,9 +143,6 @@ const SHOT_MS: Record<ShotStyle, number> = {
   ion: 600,
   meteor: 1100,
 };
-/** The four directions a champion's outline is drawn in. */
-/** A champion outline's four sides, in drawing order: shadowed (right, bottom) then lit (left, top). */
-const RING_SIDES: Array<[number, number, boolean]> = [[1, 0, false], [0, 1, false], [-1, 0, true], [0, -1, true]];
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
 
@@ -1785,19 +1782,13 @@ export class Renderer {
         const show = Math.max(1, Math.round(sprite.height * risen));
         g.drawImage(sprite, 0, 0, sprite.width, show, x, y - bob + unitSize - (unitSize * show) / sprite.height, unitSize, (unitSize * show) / sprite.height);
       } else {
-        // Champions wear a red outline, so they stand out from any crowd: lit bright along the top
-        // and left, deep crimson below and right, with a glint that runs round it now and then.
+        // Champions wear an outline so they stand out from any crowd: their team's colour on
+        // top, red below, with a brief glint now and then.
         const ring = champion ? team.unitsOutline[u.type]?.[step ? 1 : 0] : undefined;
         if (ring) {
-          const px = Math.max(1, Math.round(unitSize / sprite.width));
-          const oy = y - bob - lift;
-          const beat = (now + u.id * 397) % 2200;
-          // Shadowed sides first, so the lit rim wins the corners; the glint goes round clockwise.
-          RING_SIDES.forEach(([dx, dy, lit], k) => {
-            const glint = beat < 480 && Math.floor(beat / 120) === k;
-            const tone = glint ? ring.glint : lit ? ring.rim : ring.dark;
-            g.drawImage(tone[facing], x + dx * px, oy + dy * px, unitSize, unitSize);
-          });
+          const px = unitSize / sprite.width;
+          const glint = (now + u.id * 397) % 2600 < 140;
+          g.drawImage((glint ? ring.shine : ring.plain)[facing], x - px, y - bob - lift - px, unitSize + 2 * px, unitSize + 2 * px);
         }
         g.drawImage(sprite, x, y - bob - lift, unitSize, unitSize);
       }
