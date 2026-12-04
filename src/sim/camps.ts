@@ -1,10 +1,10 @@
-// Barbarian camps: stockades out in the wild, each guarded by a war band that never leaves it.
-// Barbarians never raid: they only fight whoever comes close. Any colony may send its army
+// Barbarian camps: stockades out in the wild, each guarded by a war band. They fight whoever
+// comes close, and now and then a few go on a little raid against the nearest city. Any colony may send its army
 // against a camp (the 'raid' order). Whoever lands the last blow chooses one of two champions:
 // a mighty unit that stands guard beside its Center Tower for the rest of the game, and comes
 // back a while after it falls.
 
-import { unitMaxHp, unitTuning } from './catalog';
+import { NATIVE, unitMaxHp, unitTuning } from './catalog';
 import { nextInt } from './rng';
 import { refreshAround } from './state';
 import { cellAt, cellOfPoint, deltaX, deltaY } from './topo';
@@ -102,7 +102,8 @@ function standable(s: GameState, x: number, y: number): boolean {
 function spawnGuard(s: GameState, t: Tuning, campIndex: number, slot: number): void {
   const camp = s.camps[campIndex];
   const band = BANDS[camp.tier - 1];
-  const type = band[slot % band.length];
+  // Every fourth guard is a beast of the land round the camp: yetis in the snow, bears in autumn woods.
+  const type = slot % 4 === 3 ? (NATIVE[s.biome[camp.cell]] ?? band[slot % band.length]) : band[slot % band.length];
   const id = s.nextUnitId++;
   let [x, y] = guardPost(s, camp, id);
   if (!standable(s, x, y)) {
@@ -284,6 +285,7 @@ export function stepCamps(s: GameState, t: Tuning, events: SimEvent[]): void {
         spawnGuard(s, t, i, standing[i]);
         camp.nextGuard = s.tick + Math.round(ct.respawnSeconds * t.tickRate);
       }
+      stepRaids(s, t, camp, i, standing[i]);
     });
   }
   let any = false;
@@ -302,6 +304,53 @@ export function stepCamps(s: GameState, t: Tuning, events: SimEvent[]): void {
         spawnChampion(s, t, colony, i, events);
       }
     });
+  }
+}
+
+/**
+ * Now and then a camp sends a few of its guards on a little raid against the nearest city: they
+ * break some of its outer squares and go home. Not in the first minutes, and never in Sandbox.
+ */
+function stepRaids(s: GameState, t: Tuning, camp: Camp, index: number, standing: number): void {
+  const ct = t.camps;
+  const every = ct.raidEverySeconds;
+  if (!every || s.mode === 'sandbox' || s.mapType === 'custom') return;
+  const rate = t.tickRate;
+  const gap = () => Math.round((every[0] + nextInt(s, Math.max(1, every[1] - every[0] + 1))) * rate);
+  if (!camp.nextRaid) {
+    camp.nextRaid = Math.round((ct.raidGraceSeconds ?? 0) * rate) + gap();
+    return;
+  }
+  if (s.tick < camp.nextRaid) return;
+  camp.nextRaid = s.tick + gap();
+  if (standing < 3) return;
+  // The nearest city within reach, measured to its outermost squares.
+  const [cx, cy] = campCentre(s, camp);
+  const reach = ct.raidReach ?? 24;
+  let victim = 0;
+  let best = reach;
+  for (const colony of s.colonies) {
+    if (!colony.alive) continue;
+    for (const c of colony.edge) {
+      const d = Math.hypot(deltaX(s, cx, (c % s.width) + 0.5), deltaY(s, cy, ((c / s.width) | 0) + 0.5));
+      if (d < best) {
+        best = d;
+        victim = colony.id;
+      }
+    }
+  }
+  if (victim === 0) return;
+  // A small band: one more than the camp's tier, from the guards still at their posts.
+  let sent = 0;
+  const band = camp.tier + 1;
+  const until = s.tick + Math.round((ct.raidSeconds ?? 30) * rate);
+  for (const u of s.units) {
+    if (sent >= band) break;
+    if (u.owner !== 0 || u.camp !== index || u.hp <= 0 || u.raid || u.type === UnitType.Giant) continue;
+    u.raid = victim;
+    u.raidUntil = until;
+    u.target = -1;
+    sent++;
   }
 }
 

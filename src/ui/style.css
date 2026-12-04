@@ -1736,3 +1736,41 @@ body.on-title #view {
 .earning {
   color: var(--gold);
 }
+
+/* The champion pick: two cards side by side, the champion big in its red outline. */
+#champion-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.btn.card.champion {
+  align-items: center;
+  text-align: center;
+  border-color: #e0242c;
+  gap: 8px;
+}
+
+.champ-icon {
+  width: 84px;
+  height: 84px;
+  image-rendering: pixelated;
+}
+
+.champ-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.champ-moves b {
+  display: block;
+  font-family: var(--label);
+  font-size: 9px;
+  color: #ff8b8b;
+}

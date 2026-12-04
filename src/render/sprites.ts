@@ -2,7 +2,7 @@
 // the Center Tower, which is one single 16x16 sprite covering its four cells.
 // "." is transparent; each other letter is looked up in a colour map.
 
-import { Kind, UnitType } from '../sim/types';
+import { CHAMPIONS, Kind, UnitType } from '../sim/types';
 import { COLONY, PAL, type ColonyColors } from './palette';
 
 export const TILE = 8;
@@ -226,14 +226,23 @@ const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
-// Champions: bigger than the rank and file, each with a touch of gold.
-const WARLORD_UNIT = ['..gSg...', '..SffS..', 'W.Sff...', 'WRRRRRr.', 'WRRgRRr.', '.RRRRRr.', '..rr.rr.', '..pp.pp.'];
-const STORMCALLER_UNIT = ['.Z..gg..', '.Z.RRRR.', 'Zp.RffR.', '.pRRffR.', '.pRRRRR.', '.pRRgRR.', '.pRRRRRr', '.p.pp.p.'];
-const RANGER_UNIT = ['...GGg..', '..GGff.k', '..Gffk.k', '.GRRRk.k', 'GRRRRkk.', '.RRgR.k.', '..rr.r..', '..pp.p..'];
-const BEHEMOTH_UNIT = ['.MgggM..', 'MbbbbbM.', 'bbpbpbbb', 'bbbbbbbb', 'bRRRRRRb', 'bRRgRRRb', 'bbb..bbb', 'pp....pp'];
-const PALADIN_UNIT = ['..eEe...', '..SSSS..', '..SffS.E', 'SSRRRR.E', 'SEERRRSE', 'SSEgRR.E', '..rr.rr.', '..pp.pp.'];
-const WYRMKNIGHT_UNIT = ['......Op', '.gg..RRp', '.Sf.RRRo', 'RRRRRRR.', 'bRRRRRb.', 'bbbbbbb.', '.b...b..', '.p...p..'];
-// A barbarian stockade (16x16): sharpened stakes round a straw hut and a campfire, skulls over the gate.
+// Champions (12x12): twice the size of a soldier, each with its own unmistakable outline.
+// Warlord: horned helm and a great axe. Stormcaller: a tall hat and a crackling staff.
+// Ranger: a green hood and a longbow. Behemoth: a tusked, horned beast in plate.
+// Necromancer: a dark hood with glowing eyes and a skull staff. Wyrm Knight: a rider on a wyvern.
+const WARLORD_UNIT = ['S........MM.', 'SS.ggg..MMMM', '.SMMMMS.MMMM', '..MffM...kM.', '..MfpM...k..', '.RRMMRR..k..', 'RRRgRRRRfk..', 'rRRRRRRR.k..', 'rRRMMRR..k..', '.RRRRRR.....', '.MM..MM.....', '.pp..pp.....'];
+const STORMCALLER_UNIT = ['.....V....Z.', '....VV...ZeZ', '...VVVV...Z.', '..VVgVVV..k.', '...fff....k.', '...fpf....k.', '..RAAAR..fk.', '.RAAAAARR.k.', '.RAAgAAR..k.', '.RAAAAAR..k.', 'RRAAAAARR.k.', '.rrr.rrr..k.'];
+const RANGER_UNIT = ['...GGG...k..', '..GGGGG...k.', '..GGffG...pk', '..GfpfG...pk', '..RGGGR...pk', '.kRRRRRRffpk', '.kRRgRR...pk', '.kRRRRR...pk', '..GGGGG...k.', '..GG.GG..k..', '..kk.kk.....', '..pp.pp.....'];
+const BEHEMOTH_UNIT = ['.S........S.', '.SS.bbbb.SS.', '..SbbbbbbS..', '.bbbpbbpbbb.', 'bbbbbbbbbbbb', 'bbIbbbbbbIbb', 'bRRRRRRRRRRb', 'bRRMMRRMMRRb', 'bRRRRgRRRRRb', 'bbbbbbbbbbbb', 'bbbb....bbbb', 'pppp....pppp'];
+const NECROMANCER_UNIT = ['...vvv....S.', '..vvvvv..SpS', '..vVVVv..SSS', '..vLVLVv..k.', '..vVVVVv..k.', '.vvRRRRvv.k.', 'vvRRgRRRvfk.', 'vRRRRRRRv.k.', 'vvRRRRRRv.k.', 'vvvRRRRvv.k.', 'vvvvvvvvv.k.', '.v.v.v.v..k.'];
+const WYRMKNIGHT_UNIT = ['GG...MM.....', '.GG.MffM...M', '..GGMRRM..M.', '..GGGRRMMM..', '...GRRRGGpG.', '..GGGGGGGGGO', '.GLLLLLLGG.o', 'GGLLLLLLG...', 'G.GGGGGGG...', '..GG...GG...', '..Gp...Gp...', '............'];
+const SKELETON_UNIT = ['.SSSS.', '.pSpS.', '..SS..', 'SSSSSM', '..SS.M', '.S..S.'];// Beasts of the wild, and the Wild Lodge that trains them.
+const LODGE = ['.k....k.', 'kk.RR.kk', '..RRRR..', '.RRRRRR.', '.kkbbkk.', '.kbddbk.', '.kbddbk.', 'kkkkkkkk'];
+const BOAR_UNIT = ['...RR...', '...fR...', '..RRRR..', '.bbRRbb.', 'bbbbbbbb', 'bbbbbbpb', '.bbbbbbI', '.p.p.p.p'];
+const YETI_UNIT = ['..SSSS..', '.SiSSiS.', '.SSppSS.', 'SSSSSSSS', 'SISSSSIS', 'S.SSSS.S', '..SS.SS.', '..ii.ii.'];
+const CAMEL_UNIT = ['...RR...', '..kfR...', '.k.RR.yy', '..yRRy.y', '.yyyyyyy', '.yyyyyy.', '.y.y.y..', '.y.y.y..'];
+const LURKER_UNIT = ['........', '..GGGG..', '.GyGGyG.', 'GGGGGGGG', 'GLGppGLG', 'GGGGGGGG', '.G.GG.G.', 'G..G..G.'];
+const BEAR_UNIT = ['.bb..bb.', '.bbbbbb.', 'bbpbbpbb', 'bbbbkbbb', 'bbbbbbbb', 'bRRRRRRb', 'bbbbbbbb', '.bb..bb.'];// A barbarian stockade (16x16): sharpened stakes round a straw hut and a campfire, skulls over the gate.
 const STOCKADE = [
   '................',
   '................',
@@ -302,6 +311,8 @@ export interface ColonySprites {
   unitsWalk: Record<number, [Sprite, Sprite]>;
   /** A white silhouette of each unit, flashed when it is hit. */
   unitsFlash: Record<number, [Sprite, Sprite]>;
+  /** Champions: a red silhouette, drawn round them as an outline. */
+  unitsOutline: Record<number, [Sprite, Sprite]>;
 }
 
 export interface SpriteSet {
@@ -410,22 +421,30 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Stormcaller]: STORMCALLER_UNIT,
     [UnitType.Ranger]: RANGER_UNIT,
     [UnitType.Behemoth]: BEHEMOTH_UNIT,
-    [UnitType.Paladin]: PALADIN_UNIT,
+    [UnitType.Necromancer]: NECROMANCER_UNIT,
     [UnitType.Wyrmknight]: WYRMKNIGHT_UNIT,
     [UnitType.Longship]: LONGSHIP_UNIT,
     [UnitType.Frigate]: FRIGATE_UNIT,
     [UnitType.Battleship]: BATTLESHIP_UNIT,
     [UnitType.FishingBoat]: FISHINGBOAT_UNIT,
+    [UnitType.Skeleton]: SKELETON_UNIT,
+    [UnitType.BoarRider]: BOAR_UNIT,
+    [UnitType.Yeti]: YETI_UNIT,
+    [UnitType.CamelArcher]: CAMEL_UNIT,
+    [UnitType.BogLurker]: LURKER_UNIT,
+    [UnitType.Bear]: BEAR_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
   const champions: Record<number, [Sprite, Sprite]> = {};
+  const unitsOutline: Record<number, [Sprite, Sprite]> = {};
   for (const [type, rows] of Object.entries(unitRows)) {
     unitsWalk[Number(type)] = both(walkFrame(rows));
     const [right, left] = both(rows);
     unitsFlash[Number(type)] = [silhouette(right, '#ffffff'), silhouette(left, '#ffffff')];
     // Champions and boats are only ever drawn from here (they have no entry of their own below).
     if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
+    if (CHAMPIONS.includes(Number(type))) unitsOutline[Number(type)] = [silhouette(right, '#e0242c'), silhouette(left, '#e0242c')];
   }
   return {
     houses: HOUSES.map((rows) => paint(rows, colors)),
@@ -524,6 +543,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.IonCannon]: paint(IONCANNON, colors),
       [Kind.GreatLibrary]: paint(GREATLIBRARY, colors),
       [Kind.Dock]: paint(DOCK, colors),
+      [Kind.Lodge]: paint(LODGE, colors),
       [Kind.Shipyard]: paint(SHIPYARD, colors),
       [Kind.DryDock]: paint(DRYDOCK, colors),
       [Kind.Wharf]: paint(WHARF, colors),
@@ -565,6 +585,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
     },
     unitsWalk,
     unitsFlash,
+    unitsOutline,
   };
 }
 

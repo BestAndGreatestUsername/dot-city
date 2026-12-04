@@ -155,6 +155,26 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   // A second river now and then, and woods a little thicker or thinner than usual.
   const extraRiver = !direct && shape !== 'rivers' && shape !== 'archipelago' && hash2(seed, 37, 41) < 0.3;
   const woods = direct ? 1 : 0.75 + hash2(seed, 43, 47) * 0.5;
+  // The island's outline: a square now and then, otherwise round, three-lobed, a long oval or a
+  // diamond, turned any which way. (Looping maps have no coast; a shape asked for directly stays square.)
+  const outline = direct || wrap ? 0 : Math.floor(hash2(seed, 61, 67) * 5);
+  const turn = hash2(seed, 71, 73) * Math.PI * 2;
+  /** Squares from (x, y) in to the coast of the island's outline (negative: out at sea). */
+  const inland = (x: number, y: number): number => {
+    const square = Math.min(x, y, w - 1 - x, h - 1 - y);
+    if (outline === 0) return square;
+    const dx = (x + 0.5) / w - 0.5;
+    const dy = (y + 0.5) / h - 0.5;
+    const a = Math.atan2(dy, dx) + turn;
+    let reach: number;
+    if (outline === 4) reach = (0.62 - Math.abs(dx * Math.cos(turn / 4) - dy * Math.sin(turn / 4)) - Math.abs(dx * Math.sin(turn / 4) + dy * Math.cos(turn / 4))) * 0.8;
+    else {
+      const r = Math.hypot(dx, dy);
+      const edge = outline === 1 ? 0.52 + 0.025 * Math.cos(5 * a) : outline === 2 ? 0.48 + 0.085 * Math.cos(3 * a) : 0.47 + 0.1 * Math.cos(2 * a);
+      reach = edge - r;
+    }
+    return Math.min(square, reach * w);
+  };
   const terrain = new Uint8Array(n);
   const elev = new Float32Array(n);
   const moist = new Float32Array(n);
@@ -266,7 +286,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   if (!wrap) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const ragged = shore(x, y) + (fbm(seed ^ 0x1c0a57, x / 6, y / 6, 2, 0) - 0.5) * 7;
+        const ragged = inland(x, y) + (fbm(seed ^ 0x1c0a57, x / 6, y / 6, 2, 0) - 0.5) * 7;
         const sink = Math.max(0, Math.min(1, 1 - (ragged - 2) / 6));
         elev[y * w + x] -= 0.7 * sink ** 1.5;
       }
@@ -348,7 +368,13 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   // On a looping map anywhere will do; on a flat one, keep clear of the edges.
   // A continent's edges are ocean, so its colonies start further in.
   const margin = wrap ? 0.03 : shape === 'continent' || shape === 'valleys' ? 0.2 : 0.13;
-  for (let i = 0; i < 600; i++) candidates.push([margin + nextFloat(rng) * (1 - 2 * margin), margin + nextFloat(rng) * (1 - 2 * margin)]);
+  for (let tries = 0; candidates.length < 600 && tries < 6000; tries++) {
+    const p: [number, number] = [margin + nextFloat(rng) * (1 - 2 * margin), margin + nextFloat(rng) * (1 - 2 * margin)];
+    // Off a round or lobed island's coast is open sea: start well inside its outline.
+    if (outline !== 0 && inland(p[0] * w, p[1] * h) < 12) continue;
+    candidates.push(p);
+  }
+  while (candidates.length < 600) candidates.push([0.5, 0.5]);
   const gapBetween = (p: [number, number], q: [number, number]) => Math.hypot(span(p[0], q[0], 1), span(p[1], q[1], 1));
   /** Greedy spread from one starting candidate; returns the layout and its closest pair. */
   const spread = (first: [number, number]): [Array<[number, number]>, number] => {
@@ -399,6 +425,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
         // Clear of the ocean rim, with room for the open ground around the tower.
         const edge = wrap ? 2 : 7;
         if (x < edge || y < edge || x >= w - edge - 1 || y >= h - edge - 1) continue;
+        if (!wrap && inland(x, y) < edge) continue;
         const c = y * w + x;
         // The tower is 2x2 with this cell as its top-left corner: all four must be open land.
         if (!open(c) || !open(c + 1) || !open(c + w) || !open(c + w + 1)) continue;

@@ -6,9 +6,10 @@ import { stepCamps, takeChampion } from './camps';
 import { stepDisasters } from './disasters';
 import { stepCoalition } from './coalition';
 import { buildingTuning, costOf, stepEconomy } from './economy';
-import { isLocked, SHORE } from './catalog';
+import { buildSecondsFor, isLocked, SHORE } from './catalog';
 import { stepWharves, touchesWater } from './sea';
 import { stepGrowth } from './growth';
+import { startHaul, stepHauls } from './hauls';
 import { isMilitary, maxHealthAt, stepStructures } from './health';
 import { refreshLinks } from './link';
 import { stepRegen } from './health';
@@ -54,7 +55,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
 
     // D9: the building appears at once but starts weak and does nothing until it is finished.
     s.hp[cmd.cell] = maxHealthAt(s, t, cmd.cell) * t.combat.buildStartHealth;
-    s.readyTick[cmd.cell] = s.tick + Math.round(t.combat.buildSeconds * t.tickRate * colony.mods.buildTime);
+    s.readyTick[cmd.cell] = s.tick + Math.round(buildSecondsFor(t, cmd.to) * t.tickRate * colony.mods.buildTime);
     // What a cut-off district contains has changed.
     if (colony.dormant.cells > 0) colony.linkDirty = true;
     s.timer[cmd.cell] = 0;
@@ -79,6 +80,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     if (colony.order === cmd.target && !(cmd.target === 0 && colony.campOrder > 0)) return false;
     colony.order = cmd.target;
     colony.campOrder = 0;
+    colony.orderTick = s.tick;
     if (cmd.target === 0) colony.launchStrength = 0;
     events.push({ type: 'order', owner: colony.id, target: cmd.target });
     // Units should react at once, not at the next scheduled path refresh.
@@ -107,6 +109,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     if (colony.campOrder === cmd.camp && colony.order === 0) return false;
     colony.campOrder = cmd.camp;
     colony.order = 0;
+    colony.orderTick = s.tick;
     events.push({ type: 'order', owner: colony.id, target: 0 });
     s.navDirty = true;
     s.navTick = -1000000;
@@ -114,6 +117,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
   }
 
   if (cmd.type === 'champion') return takeChampion(s, t, colony, cmd.choice, events);
+  if (cmd.type === 'haul') return startHaul(s, colony.id, cmd.cell, events);
 
   if (cmd.type === 'reroll') {
     // D18: pay gold for a fresh set of options.
@@ -147,6 +151,7 @@ export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   stepCamps(s, t, events);
   refreshNav(s, t);
   stepUnits(s, t, events);
+  stepHauls(s, t, events);
   stepDefences(s, t, events);
   stepDisasters(s, t, events);
   stepCoalition(s, t, events);

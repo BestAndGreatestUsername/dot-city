@@ -118,8 +118,10 @@ export const Kind = {
   Shipyard: 98,
   DryDock: 99,
   Wharf: 100,
+  /** Trains the beast native to the ground it stands on (see NATIVE in catalog.ts). */
+  Lodge: 101,
 } as const;
-export const KIND_COUNT = 101;
+export const KIND_COUNT = 102;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -166,13 +168,21 @@ export const UnitType = {
   Stormcaller: 33,
   Ranger: 34,
   Behemoth: 35,
-  Paladin: 36,
+  Necromancer: 36,
   Wyrmknight: 37,
   // Boats: they sail only on water (sea.ts).
   Longship: 38,
   Frigate: 39,
   Battleship: 40,
   FishingBoat: 41,
+  /** Raised by a Necromancer champion: a short-lived guard. */
+  Skeleton: 42,
+  // Beasts of the wild: a Wild Lodge trains the one native to the ground it stands on.
+  BoarRider: 43,
+  Yeti: 44,
+  CamelArcher: 45,
+  BogLurker: 46,
+  Bear: 47,
 } as const;
 
 /** Every champion a camp can offer. */
@@ -195,6 +205,8 @@ export interface Camp {
   lastHit: number;
   /** Tick the next missing guard comes out. */
   nextGuard: number;
+  /** Tick it next sends a few guards raiding (0: not yet scheduled). */
+  nextRaid?: number;
 }
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
@@ -367,6 +379,12 @@ export interface UnitTuning {
   jumps?: number;
   /** Ranger: also shoots aircraft. */
   antiAir?: boolean;
+  /** Yeti: each blow chills its target to this share of its speed for two seconds. */
+  chill?: number;
+  /** Bear: hits this much harder once below half health. */
+  rage?: number;
+  /** Champions: a second, special attack, every `seconds`, at foes up to `range` from it. */
+  special?: { seconds: number; range: number; damage: number; radius: number };
   /** Warlord: every swing hits all foes this close. */
   cleave?: number;
   /** Boats: sail only on water. Only towers, other boats and aircraft can hit them. */
@@ -383,6 +401,11 @@ export interface Tuning {
     volcano: { seconds: number; eruptEvery: number; reach: number; damage: number; radius: number; unitDamage: number; flightSeconds: number };
     tornado: { seconds: number; speed: number; radius: number; damage: number; unitDamage: number };
     hail: { seconds: number; radius: number; damage: number; unitDamage: number; slow: number };
+    /** Biome storms: snow brings blizzards, desert sandstorms, marsh a poison miasma, autumn wildfires. */
+    blizzard?: { seconds: number; radius: number; unitDamage: number; slow: number; rangeShare: number };
+    sandstorm?: { seconds: number; radius: number; speed: number; unitDamage: number; rangeShare: number };
+    miasma?: { seconds: number; radius: number; unitDamage: number };
+    wildfire?: { seconds: number; spread: number; burnSeconds: number; damage: number; unitDamage: number; maxCells: number };
     fog: { seconds: number; radius: number; rangeShare: number };
   };
   /** Game modes (see modes.ts). */
@@ -507,6 +530,8 @@ export interface Tuning {
     buildStartHealth: number;
     /** ...and takes this long to finish. It does nothing until then. */
     buildSeconds: number;
+    /** Army buildings take much longer to finish. */
+    armyBuildSeconds?: number;
     /** D4: how long a destroyed square stays rubble. */
     rubbleSeconds: number;
     /** D16: how long a fallen colony's squares stay rubble. */
@@ -527,6 +552,8 @@ export interface Tuning {
     farmDetour: number;
     /** On Hold, how far a unit goes to hunt down an intruder on its colony's land. */
     defendRange: number;
+    /** Whatever the order, a unit on home ground turns on intruders this close. */
+    guardRange: number;
     /** On Hold, enemies this many squares from the colony's land already count as intruders. */
     defendMargin: number;
     /** Share of an ordinary soldier's damage that reaches a tower (siege does full damage). */
@@ -561,6 +588,12 @@ export interface Tuning {
     quietSeconds: number;
     /** Share of its health a camp left alone mends per second. */
     regenPerSecond: number;
+    /** Raids: none before this many seconds; then one every so often (min, max), against a city this near. */
+    raidGraceSeconds?: number;
+    raidEverySeconds?: number[];
+    raidReach?: number;
+    /** How long a raid lasts before the band heads home. */
+    raidSeconds?: number;
     /** Champions: how far from the Center Tower they fight, and seconds before a fallen one returns. */
     championReach: number;
     championBackSeconds: number;
@@ -768,6 +801,21 @@ export interface Unit {
   vy?: number;
   /** Barbarians: the camp (index into s.camps) this unit guards. Champions have home -2 - slot. */
   camp?: number;
+  /** Barbarians out on a raid: the colony they are raiding (0 / undefined: at their post). */
+  raid?: number;
+  raidUntil?: number;
+  /** Dragging a landmark home: the cell it was found on (-1 / undefined: not dragging). */
+  drag?: number;
+  /** Bombers and drones: the colony they were last sent at, which they keep striking on Hold. */
+  strikeAt?: number;
+  /** Cosmetic: the tick this unit last fired (for recoil). */
+  firedAt?: number;
+  /** Warlord's leap: where it lands, and the tick it lands. */
+  leapX?: number;
+  leapY?: number;
+  leapUntil?: number;
+  /** Skeletons: the tick they crumble. */
+  expires?: number;
 }
 
 /** Shortest-time fields for one colony's units. Derived data: rebuilt whenever the map changes. */
@@ -814,6 +862,10 @@ export interface Colony {
   order: number;
   /** While holding: the barbarian camp the army is sent against (index + 1), or 0. */
   campOrder: number;
+  /** The landmark load (its id) this colony's haulers are dragging home, or 0. */
+  haul?: number;
+  /** The tick the last order was given: units pick it up one by one over the next second. */
+  orderTick?: number;
   /** Champions won from camps: each one's type, and the tick a fallen one returns (0 = standing). */
   champions: Array<{ type: number; back: number }>;
   /** Two champions to choose from, after destroying a camp (null: none on offer). */
@@ -933,6 +985,9 @@ export interface GameState {
   strikes: Strike[];
   /** Shells, boulders and fireballs in flight. */
   shells: Shell[];
+  /** Landmarks being dragged home (see hauls.ts), and the next load's id. */
+  loads: Load[];
+  nextLoadId: number;
   /** Napalm: patches of burning ground. */
   fires: Fire[];
   /** Natural disasters under way, whether they happen at all, and when the next one comes. */
@@ -968,6 +1023,8 @@ export type Command =
   | { type: 'reroll'; owner: number }
   /** Send the army against a barbarian camp (index + 1; 0 calls it off). */
   | { type: 'raid'; owner: number; camp: number }
+  /** Send a few troops to drag the landmark on this cell home (again: call them back). */
+  | { type: 'haul'; owner: number; cell: number }
   /** Take champion `choice` (0 or 1) of the current offer. */
   | { type: 'champion'; owner: number; choice: number };
 
@@ -1020,7 +1077,7 @@ export interface Shell {
   fire?: { seconds: number; dps: number };
 }
 
-export type DisasterKind = 'volcano' | 'tornado' | 'hail' | 'fog';
+export type DisasterKind = 'volcano' | 'tornado' | 'hail' | 'fog' | 'blizzard' | 'sandstorm' | 'miasma' | 'wildfire';
 
 /**
  * A rare natural disaster, owned by nobody, hurting everybody:
@@ -1038,10 +1095,26 @@ export interface Disaster {
   /** Volcano: its mountain square, and the tick of its next eruption. */
   cell?: number;
   next?: number;
+  /** Wildfire: the squares burning now, and the tick each caught fire; and how many have burnt. */
+  cells?: number[];
+  lit?: number[];
+  burnt?: number;
   /** Tornado: which way it is heading. */
   vx?: number;
   vy?: number;
   radius: number;
+}
+
+/** A landmark (1 Ancient Ruins, 2 Treasure) being dragged across the land by some colony's troops. */
+export interface Load {
+  id: number;
+  feature: number;
+  x: number;
+  y: number;
+  /** The colony pulling it now (0: nobody). */
+  owner: number;
+  /** Walks the way a unit would, so the load goes round water and rock. */
+  body: Unit;
 }
 
 /** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */
@@ -1076,7 +1149,8 @@ export type ShotStyle =
   | 'laser'
   | 'flame'
   | 'flare'
-  | 'ion';
+  | 'ion'
+  | 'meteor';
 export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
 
 export type SimEvent =

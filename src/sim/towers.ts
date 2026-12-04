@@ -312,8 +312,8 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
   stepFires(s, t, blocks);
 
   /**
-   * Enemy units in range. Towers see only ground units, AA Batteries only aircraft, Center
-   * Towers both.
+   * Enemy units in range. Shells and flames see only ground units, AA Batteries only aircraft;
+   * towers that shoot bolts, arrows and bullets see both.
    */
   const enemiesIn = (x: number, y: number, owner: number, range: number, visit: (u: Unit, d: number) => void, air: 'ground' | 'air' | 'both' = 'ground') => {
     if (!blocks) return;
@@ -359,7 +359,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     return found;
   };
   /** The enemy with the most health left: the one worth a huge bolt. */
-  const toughest = (x: number, y: number, owner: number, range: number): Unit | null => {
+  const toughest = (x: number, y: number, owner: number, range: number, air: 'ground' | 'air' | 'both' = 'ground'): Unit | null => {
     let found: Unit | null = null;
     let best = -Infinity;
     enemiesIn(x, y, owner, range, (u, d) => {
@@ -368,7 +368,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         best = score;
         found = u;
       }
-    });
+    }, air);
     return found;
   };
 
@@ -412,7 +412,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     let reload = 0;
     switch (kind) {
       case Kind.Crossbow: {
-        const target = nearest(x, y, owner, range);
+        const target = nearest(x, y, owner, range, 'both');
         if (!target) break;
         hurt(t, target, t.defence.crossbow.damage * m.towerDamage);
         events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: 'bolt' });
@@ -420,7 +420,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         break;
       }
       case Kind.Ballista: {
-        const target = toughest(x, y, owner, range);
+        const target = toughest(x, y, owner, range, 'both');
         if (!target || !spec) break;
         // A ballista bolt goes straight through armour.
         hurt(t, target, (spec.damage ?? 0) * m.towerDamage, true);
@@ -462,7 +462,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
       }
       case Kind.Lightning: {
         if (!spec) break;
-        let target = nearest(x, y, owner, range);
+        let target = nearest(x, y, owner, range, 'both');
         if (!target) break;
         const struck = new Set<number>();
         let damage = (spec.damage ?? 0) * m.towerDamage;
@@ -483,7 +483,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
               best = d;
               next = u;
             }
-          });
+          }, 'both');
           target = next;
         }
         reload = spec.cooldownSeconds ?? 1;
@@ -541,7 +541,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         // Three arrows at once, each at a different enemy: the nearest ones first.
         if (!spec) break;
         const marks: Array<[Unit, number]> = [];
-        enemiesIn(x, y, owner, range, (u, d) => marks.push([u, d]));
+        enemiesIn(x, y, owner, range, (u, d) => marks.push([u, d]), 'both');
         if (marks.length === 0) break;
         marks.sort((a, b) => a[1] - b[1]);
         for (const [u] of marks.slice(0, spec.jumps ?? 3)) {
@@ -564,7 +564,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
             best = score;
             target = u;
           }
-        });
+        }, 'both');
         if (!target) break;
         const lit: Unit = target;
         hurt(t, lit, (spec.damage ?? 0) * m.towerDamage);
@@ -576,7 +576,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
       }
       case Kind.Bunker: {
         // Light, steady fire: a bunker's machine gun.
-        const target = nearest(x, y, owner, range);
+        const target = nearest(x, y, owner, range, 'both');
         if (!target || !spec) break;
         hurt(t, target, (spec.damage ?? 0) * m.towerDamage);
         events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: kind === Kind.Bunker ? 'gun' : 'bolt' });
@@ -738,7 +738,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
       }
       case Kind.MachineGun: {
         // A hail of light bullets: very fast, very little each. Armour shrugs it off.
-        const target = nearest(x, y, owner, range);
+        const target = nearest(x, y, owner, range, 'both');
         if (!target || !spec) break;
         hurt(t, target, (spec.damage ?? 0) * m.towerDamage);
         if (s.tick % 2 === 0) events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: 'bolt' });
@@ -746,11 +746,15 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         break;
       }
       case Kind.AABattery: {
-        // Anti-air: the only tower that can hit aircraft, and it shoots at nothing else.
+        // Anti-air: the far-reaching specialist. It shoots only aircraft, and its flak bursts
+        // hurt every other aircraft close to the one it hits.
         const target = nearest(x, y, owner, range, 'air');
         if (!target || !spec) break;
-        hurt(t, target, (spec.damage ?? 0) * m.towerDamage, true);
+        const flak = (spec.damage ?? 0) * m.towerDamage;
+        hurt(t, target, flak, true);
+        enemiesIn(target.x, target.y, owner, 1.4, (u) => { if (u !== target) hurt(t, u, flak * 0.5, true); }, 'air');
         events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: 'ballista' });
+        events.push({ type: 'blast', x: target.x, y: target.y, radius: 0.8, style: 'cannon' });
         reload = spec.cooldownSeconds ?? 1;
         break;
       }

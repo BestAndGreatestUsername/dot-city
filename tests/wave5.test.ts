@@ -69,15 +69,15 @@ function defend(s: GameState, ticks: number): SimEvent[] {
 }
 
 describe('growth instead of a discovery', () => {
-  it('also moves out the size at which the city slows down', () => {
+  it('is just faster growth: the size at which the city slows down stays put', () => {
     const s = board();
     const colony = s.colonies[0];
     const base = sprawlSizeOf(colony, calm);
     colony.houses = 300;
     const before = sprawlFactor(colony, calm);
     colony.boosts = 2;
-    expect(sprawlSizeOf(colony, calm)).toBeCloseTo(base * (1 + 2 * calm.research.growthSprawl!), 5);
-    expect(sprawlFactor(colony, calm)).toBeGreaterThan(before);
+    expect(sprawlSizeOf(colony, calm)).toBeCloseTo(base, 5);
+    expect(sprawlFactor(colony, calm)).toBeCloseTo(before, 5);
   });
 });
 

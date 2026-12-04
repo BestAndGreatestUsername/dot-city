@@ -6,6 +6,10 @@
 //   Hail     a storm cloud pounds the squares beneath it and slows everyone under it
 //   Fog      a thick fog rolls in: towers inside it see only half as far
 //
+// And each climate has its own: a blizzard in the snow (slows everyone, blinds towers), a sandstorm
+// in the desert (wanders, scours, blinds), a poison miasma over the marsh, and in autumn woods a
+// wildfire that spreads through the trees and into any city beside them.
+//
 // They are rare (the first after a few minutes, then one every four to seven minutes) and
 // they belong to nobody: they hurt every colony alike.
 
@@ -48,6 +52,8 @@ export function stepDisasters(s: GameState, t: Tuning, events: SimEvent[]): void
     if (d.kind === 'volcano') stepVolcano(s, t, d);
     else if (d.kind === 'tornado') stepTornado(s, t, d, events);
     else if (d.kind === 'hail') stepHail(s, t, d, events);
+    else if (d.kind === 'blizzard' || d.kind === 'sandstorm' || d.kind === 'miasma') stepStorm(s, t, d);
+    else if (d.kind === 'wildfire') stepWildfire(s, t, d, events);
   }
   s.disasters.length = keep;
 }
@@ -57,6 +63,8 @@ export function fogFactor(s: GameState, t: Tuning, x: number, y: number): number
   for (const d of s.disasters) {
     // Fog rolls in from its edge to its heart as it forms.
     if (d.kind === 'fog' && dist(s, x, y, d.x, d.y) <= d.radius * formed(s, t, d)) return t.disasters.fog.rangeShare;
+    // Blizzards and sandstorms blind towers too.
+    if ((d.kind === 'blizzard' || d.kind === 'sandstorm') && dist(s, x, y, d.x, d.y) <= d.radius * formed(s, t, d)) return t.disasters[d.kind]?.rangeShare ?? 1;
   }
   return 1;
 }
@@ -75,7 +83,11 @@ function startDisaster(s: GameState, t: Tuning, events: SimEvent[]): void {
   let kind = kinds[nextInt(s, kinds.length)];
   const d = t.disasters;
   let disaster: Disaster | null = null;
-  if (kind === 'volcano') {
+  // Each climate has a storm of its own, and most often that is what comes.
+  const here = cellAt(s, Math.floor(p.x), Math.floor(p.y));
+  const native = here >= 0 ? BIOME_DISASTER[s.biome[here]] : undefined;
+  if (native && nextFloat(s) < 0.65) disaster = biomeDisaster(s, t, native, p.x, p.y);
+  if (!disaster && kind === 'volcano') {
     const cell = nearestMountain(s, p.x, p.y, 22);
     if (cell >= 0) {
       disaster = { kind, x: (cell % w) + 0.5, y: ((cell / w) | 0) + 0.5, cell, start: s.tick, until: s.tick + Math.round(d.volcano.seconds * t.tickRate), next: s.tick + 2 * t.tickRate, radius: d.volcano.reach };
@@ -92,6 +104,139 @@ function startDisaster(s: GameState, t: Tuning, events: SimEvent[]): void {
   if (!disaster) disaster = { kind: 'fog', x: p.x, y: p.y, start: s.tick, until: s.tick + Math.round(d.fog.seconds * t.tickRate), radius: d.fog.radius };
   s.disasters.push(disaster);
   events.push({ type: 'disaster', kind: disaster.kind, x: disaster.x, y: disaster.y, near: near.id });
+}
+
+/** Snow: blizzards. Desert: sandstorms. Marsh: poison miasma. Autumn: wildfires. */
+const BIOME_DISASTER: Array<DisasterKind | undefined> = [undefined, 'blizzard', 'sandstorm', 'miasma', 'wildfire'];
+
+function biomeDisaster(s: GameState, t: Tuning, kind: DisasterKind, x: number, y: number): Disaster | null {
+  const d = t.disasters;
+  const rate = t.tickRate;
+  if (kind === 'blizzard' && d.blizzard) return { kind, x, y, start: s.tick, until: s.tick + Math.round((d.blizzard.seconds + FORM_SECONDS) * rate), radius: d.blizzard.radius };
+  if (kind === 'sandstorm' && d.sandstorm) {
+    const heading = nextFloat(s) * Math.PI * 2;
+    return { kind, x, y, vx: Math.cos(heading), vy: Math.sin(heading), start: s.tick, until: s.tick + Math.round((d.sandstorm.seconds + FORM_SECONDS) * rate), radius: d.sandstorm.radius };
+  }
+  if (kind === 'miasma' && d.miasma) return { kind, x, y, start: s.tick, until: s.tick + Math.round((d.miasma.seconds + FORM_SECONDS) * rate), radius: d.miasma.radius };
+  if (kind === 'wildfire' && d.wildfire) {
+    // It starts in the woods: the nearest forest square.
+    const cell = nearestTerrain(s, x, y, 12, Terrain.Forest);
+    if (cell < 0) return null;
+    return { kind, x: (cell % s.width) + 0.5, y: ((cell / s.width) | 0) + 0.5, start: s.tick, until: s.tick + Math.round(d.wildfire.seconds * rate), radius: 1, cells: [cell], lit: [s.tick], burnt: 0 };
+  }
+  return null;
+}
+
+/**
+ * Blizzard, sandstorm or miasma: everyone inside is hurt a little every second (a blizzard also
+ * slows them; a sandstorm wanders across the land).
+ */
+function stepStorm(s: GameState, t: Tuning, d: Disaster): void {
+  const spec = t.disasters[d.kind as 'blizzard' | 'sandstorm' | 'miasma'];
+  if (!spec) return;
+  if (d.kind === 'sandstorm' && t.disasters.sandstorm) {
+    const turn = (nextFloat(s) - 0.5) * 0.15;
+    const vx = d.vx ?? 1;
+    const vy = d.vy ?? 0;
+    d.vx = vx * Math.cos(turn) - vy * Math.sin(turn);
+    d.vy = vx * Math.sin(turn) + vy * Math.cos(turn);
+    const p = { x: d.x + (d.vx * t.disasters.sandstorm.speed) / t.tickRate, y: d.y + (d.vy * t.disasters.sandstorm.speed) / t.tickRate };
+    if (!s.wrap && (p.x < 1 || p.y < 1 || p.x > s.width - 1 || p.y > s.height - 1)) {
+      d.vx = -d.vx;
+      d.vy = -d.vy;
+    }
+    wrapPoint(s, p);
+    d.x = p.x;
+    d.y = p.y;
+  }
+  const chill = d.kind === 'blizzard' ? t.disasters.blizzard?.slow : undefined;
+  for (const u of s.units) {
+    if (u.hp <= 0 || dist(s, u.x, u.y, d.x, d.y) > d.radius) continue;
+    if (chill !== undefined) {
+      u.slowFactor = Math.min(u.slowFactor ?? 1, chill);
+      u.slowUntil = s.tick + 5;
+    }
+    if (s.tick % t.tickRate === 0) u.hp -= spec.unitDamage;
+  }
+}
+
+/**
+ * Wildfire: it spreads from burning squares to the forest and buildings beside them, burns each
+ * square for a few seconds (hurting what stands there), and leaves the woods as open ground.
+ */
+function stepWildfire(s: GameState, t: Tuning, d: Disaster, events: SimEvent[]): void {
+  const wf = t.disasters.wildfire;
+  const cells = d.cells;
+  const lit = d.lit;
+  if (!wf || !cells || !lit) return;
+  const burn = Math.round(wf.burnSeconds * t.tickRate);
+  const w = s.width;
+  // Everyone standing in the flames is scorched.
+  for (const u of s.units) {
+    if (u.hp <= 0) continue;
+    const c = cellAt(s, Math.floor(u.x), Math.floor(u.y));
+    if (c >= 0 && cells.includes(c)) u.hp -= wf.unitDamage / t.tickRate;
+  }
+  if (s.tick % t.tickRate !== 0) return;
+  const next: number[] = [];
+  const nextLit: number[] = [];
+  const spreading = s.tick < d.until - 6 * t.tickRate;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (s.owner[c] !== 0 && s.kind[c] !== Kind.Tower) damageCell(s, t, c, wf.damage, events);
+    // Catch the neighbours: forest readily, a city's squares now and then.
+    if (spreading && (d.burnt ?? 0) + cells.length + next.length < wf.maxCells) {
+      const x = c % w;
+      const y = (c / w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = cellAt(s, x + dx, y + dy);
+        if (n < 0 || cells.includes(n) || next.includes(n)) continue;
+        const fuel = s.terrain[n] === Terrain.Forest ? wf.spread : s.owner[n] !== 0 && s.kind[n] !== Kind.Tower ? wf.spread * 0.4 : 0;
+        if (fuel > 0 && nextFloat(s) < fuel) {
+          next.push(n);
+          nextLit.push(s.tick);
+        }
+      }
+    }
+    if (s.tick - lit[i] >= burn) {
+      // Burnt out: the trees are gone.
+      if (s.terrain[c] === Terrain.Forest) {
+        s.terrain[c] = Terrain.Grass;
+        events.push({ type: 'terrain', cell: c });
+        s.navDirty = true;
+      }
+      d.burnt = (d.burnt ?? 0) + 1;
+    } else {
+      next.push(c);
+      nextLit.push(lit[i]);
+    }
+  }
+  d.cells = next;
+  d.lit = nextLit;
+  // Nothing left alight: the fire is out.
+  if (next.length === 0) d.until = s.tick;
+  else {
+    d.x = (next[0] % w) + 0.5;
+    d.y = ((next[0] / w) | 0) + 0.5;
+  }
+}
+
+function nearestTerrain(s: GameState, x: number, y: number, reach: number, terrain: number): number {
+  let best = -1;
+  let bestD = reach;
+  const r = Math.ceil(reach);
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const c = cellAt(s, Math.floor(x) + dx, Math.floor(y) + dy);
+      if (c < 0 || s.terrain[c] !== terrain) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+  }
+  return best;
 }
 
 function nearestMountain(s: GameState, x: number, y: number, reach: number): number {

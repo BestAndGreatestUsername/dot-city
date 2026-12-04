@@ -1,6 +1,6 @@
 // Health, damage, destruction, rubble, build-up time and defeat (D4, D9, D16).
 
-import { acts, isWall, unitMaxHp, unitTuning, unlockTuning } from './catalog';
+import { acts, buildSecondsFor, isWall, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { addPending, ownFarmNeighbours, refreshAround, removeEdge } from './state';
 import { deltaX, deltaY } from './topo';
 import { Kind, type Colony, type GameState, type SimEvent, type Tuning } from './types';
@@ -229,7 +229,6 @@ export function damageCell(s: GameState, t: Tuning, c: number, amount: number, e
 /** Advance everything that changes with time: construction finishes, rubble clears. */
 export function stepStructures(s: GameState, t: Tuning, events: SimEvent[]): void {
   if (s.pending.length === 0) return;
-  const buildTicks = Math.max(1, Math.round(t.combat.buildSeconds * t.tickRate));
   let keep = 0;
   for (const c of s.pending) {
     const kind = s.kind[c];
@@ -250,7 +249,7 @@ export function stepStructures(s: GameState, t: Tuning, events: SimEvent[]): voi
         continue;
       }
       // D9: health climbs from the starting share to full over the build-up time.
-      const ticks = Math.max(1, buildTicks * s.colonies[s.owner[c] - 1].mods.buildTime);
+      const ticks = Math.max(1, Math.round(buildSecondsFor(t, kind) * t.tickRate) * s.colonies[s.owner[c] - 1].mods.buildTime);
       s.hp[c] = Math.min(full, s.hp[c] + (full * (1 - t.combat.buildStartHealth)) / ticks);
     } else {
       s.inPending[c] = 0;

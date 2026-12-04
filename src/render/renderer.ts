@@ -13,7 +13,7 @@ import { COLONY, PAL } from './palette';
 import { BARBARIAN, buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
-import { ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
+import { buildSecondsFor, ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
 import { cellAt, deltaX, deltaY, step as neighbour } from '../sim/topo';
 
 export interface ViewOptions {
@@ -92,9 +92,26 @@ interface Seen {
   lungeStart: number;
   lungeX: number;
   lungeY: number;
+  /** How far a lunge reaches, in squares: negative for a gun's recoil, which kicks backwards. */
+  lungeK?: number;
   /** The health bar's fading "just lost" chunk, as a share of full health. */
   trail: number;
 }
+/** How hard each shooter kicks back when it fires, in squares (anyone else: a nudge). */
+const KICK: Partial<Record<number, number>> = {
+  [UnitType.Rocketeer]: 0.32,
+  [UnitType.Artillery]: 0.28,
+  [UnitType.Tank]: 0.2,
+  [UnitType.Catapult]: 0.18,
+  [UnitType.Battleship]: 0.14,
+  [UnitType.Frigate]: 0.12,
+  [UnitType.Sniper]: 0.16,
+  [UnitType.Musketeer]: 0.12,
+  [UnitType.Mech]: 0.12,
+  [UnitType.Gunship]: 0.06,
+  [UnitType.Archer]: 0.05,
+  [UnitType.CamelArcher]: 0.05,
+};
 /** How long each kind of shot takes to fly, in milliseconds. */
 const SHOT_MS: Record<ShotStyle, number> = {
   bolt: 150,
@@ -119,7 +136,10 @@ const SHOT_MS: Record<ShotStyle, number> = {
   flame: 240,
   flare: 320,
   ion: 600,
+  meteor: 1100,
 };
+/** The four directions a champion's outline is drawn in. */
+const OUTLINE_STEPS: Array<[number, number]> = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
 
@@ -603,8 +623,15 @@ export class Renderer {
           // A shell whose damage waits for its landing flies exactly that many ticks, at the
           // current game speed, so the explosion (sent when it lands) meets it on arrival.
           this.shots.push({ start: now, style, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, ms: e.ticks ? e.ticks * this.tickMs : undefined });
+          this.recoil(e.x0, e.y0, e.x1, e.y1, e.owner, now);
           if (!e.ticks && (style === 'cannon' || style === 'rock' || style === 'magic')) landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
-          if (style !== 'ion') this.muzzles.push({ x: e.x0, y: e.y0, start: now, style, dx: e.x1 - e.x0, dy: e.y1 - e.y0 });
+          if (style === 'meteor') {
+            const delay = e.ticks ? e.ticks * this.tickMs : SHOT_MS.meteor;
+            this.burst(e.x1, e.y1, 26, [PAL.fire, PAL.fireLight, '#ffffff', PAL.rockMid], now + delay, 3.6, -0.4);
+            this.shake(now + delay, 2, 380, e.x1, e.y1);
+            this.scorches.push({ x: e.x1, y: e.y1, r: 2, start: now + delay, seed: Math.floor(now) % 997 });
+          }
+          if (style !== 'ion' && style !== 'meteor') this.muzzles.push({ x: e.x0, y: e.y0, start: now, style, dx: e.x1 - e.x0, dy: e.y1 - e.y0 });
           if (style === 'cannon' || style === 'mortar' || style === 'rock') {
             // A heavy gun: a gout of smoke rolls off the muzzle, and the ground thumps.
             this.burst(e.x0, e.y0 - 0.4, style === 'rock' ? 3 : 7, [PAL.stoneLight, PAL.paper, PAL.stoneDark], now, 0.9, -0.5);
@@ -789,6 +816,7 @@ export class Renderer {
             seen.lungeStart = now;
             seen.lungeX = e.tx - e.x;
             seen.lungeY = e.ty - e.y;
+            seen.lungeK = 0.3;
           }
           this.effects.push({ kind: 'slash', heavy: e.heavy, start: now, cell: -1, x: e.tx, y: e.ty });
           this.burst(e.tx, e.ty, e.heavy ? 8 : 3, [PAL.paper, PAL.spark], now, e.heavy ? 2.5 : 1.6, 1);
@@ -1138,7 +1166,6 @@ export class Renderer {
     }
 
     // Buildings still under construction: dimmed, with a progress bar (D9).
-    const buildTicks = Math.max(1, Math.round(t.combat.buildSeconds * t.tickRate));
     for (const c of this.building) {
       if (s.owner[c] === 0 || s.tick >= s.readyTick[c]) {
         this.building.delete(c);
@@ -1151,6 +1178,7 @@ export class Renderer {
       if (!onScreen(x, y)) continue;
       g.fillStyle = 'rgba(18, 19, 31, 0.45)';
       g.fillRect(x, y, size, size);
+      const buildTicks = Math.max(1, Math.round(buildSecondsFor(t, s.kind[c]) * t.tickRate * (s.colonies[s.owner[c] - 1]?.mods.buildTime ?? 1)));
       this.bar(x + z, y + size - 2 * z, size - 2 * z, 1 - (s.readyTick[c] - s.tick) / buildTicks, PAL.gold);
     }
 
@@ -1353,6 +1381,28 @@ export class Renderer {
     const g = this.ctx;
     const z = this.zoom;
     const w = s.width;
+    // Landmarks being dragged home: the ruin or chest itself, jolting along, and a rope to each hauler.
+    for (const load of s.loads) {
+      const lx = this.wx(load.x) * size - ox;
+      const ly = this.wy(load.y) * size - oy;
+      if (lx < -size * 3 || ly < -size * 3 || lx > this.canvas.width + size * 3 || ly > this.canvas.height + size * 3) continue;
+      for (const u of s.units) {
+        if (u.drag !== load.id || u.hp <= 0) continue;
+        const ux = this.wx(u.x) * size - ox;
+        const uy = this.wy(u.y) * size - oy;
+        const steps = Math.max(2, Math.round(Math.hypot(ux - lx, uy - ly) / z));
+        g.fillStyle = PAL.trunk;
+        for (let k = 0; k <= steps; k++) {
+          const q = k / steps;
+          // The rope sags a little between them.
+          g.fillRect(Math.round(lx + (ux - lx) * q), Math.round(ly + (uy - ly) * q - z + Math.sin(q * Math.PI) * z), z, z);
+        }
+      }
+      const jolt = load.owner > 0 && Math.floor(now / 260) % 2 === 0 ? z : 0;
+      g.fillStyle = 'rgba(18, 19, 31, 0.3)';
+      g.fillRect(Math.round(lx - size * 0.45), Math.round(ly + size * 0.35), Math.round(size * 0.9), z);
+      g.drawImage(load.feature === 1 ? this.sprites.ruins : this.sprites.treasure, Math.round(lx - size / 2), Math.round(ly - size / 2) - jolt, size, size);
+    }
     for (let c = 0; c < s.feature.length; c++) {
       const f = s.feature[c];
       if (f === 0) continue;
@@ -1530,10 +1580,10 @@ export class Renderer {
             : giant || u.type === UnitType.Battleship
               ? 1.5
               : u.type === UnitType.Behemoth
-                ? 1.45
+                ? 1.15
                 : u.type === UnitType.Frigate
                   ? 1.25
-                  : champion || u.type === UnitType.Tank
+                  : u.type === UnitType.Tank
                     ? 1.2
                     : 1);
       // Aircraft fly high above their shadow.
@@ -1542,7 +1592,10 @@ export class Renderer {
       // in whole art pixels, its shadow left on the rock below.
       const under = flying ? -1 : cellAt(s, Math.floor(u.x), Math.floor(u.y));
       const climbing = under >= 0 && s.terrain[under] === Terrain.Mountain;
-      if (climbing) {
+      // A Warlord's leap: a high arc through the air.
+      const leaping = (u.leapUntil ?? 0) > s.tick;
+      if (leaping) lift = Math.round(Math.sin(Math.min(1, ((u.leapUntil ?? 0) - s.tick) / 8) * Math.PI) * size * 1.6);
+      else if (climbing) {
         const arc = Math.abs(Math.sin(now / 160 + u.id * 1.7));
         lift = (2 + Math.round((arc * size * 0.6) / z)) * z;
       }
@@ -1551,7 +1604,7 @@ export class Renderer {
       let ly = 0;
       const lungeAge = now - seen.lungeStart;
       if (lungeAge < 170) {
-        const k = Math.sin((lungeAge / 170) * Math.PI) * 0.3;
+        const k = Math.sin((lungeAge / 170) * Math.PI) * (seen.lungeK ?? 0.3);
         const len = Math.hypot(seen.lungeX, seen.lungeY) || 1;
         lx = (seen.lungeX / len) * k * size;
         ly = (seen.lungeY / len) * k * size;
@@ -1598,6 +1651,14 @@ export class Renderer {
       // A knight's horse bounds at the gallop; an idle warrior hops, itching for a fight.
       let bob = walking && step && !climbing ? (u.type === UnitType.Knight ? 2 * z : z) : 0;
       if (idle && u.type === UnitType.Warrior && (now + u.id * 977) % 2600 < 160) bob = 2 * z;
+      // Shields keep step without bouncing; hounds pounce about; monks hover in prayer; big
+      // beasts and machines plod, each footfall heavy.
+      if (u.type === UnitType.Shield) bob = 0;
+      else if (u.type === UnitType.Hound || u.type === UnitType.BoarRider) bob = walking && step ? 2 * z : idle && (now + u.id * 541) % 1700 < 220 ? z : bob;
+      else if (idle && u.type === UnitType.Monk) bob = Math.round((1 + Math.sin(now / 520 + u.id)) * 0.5) * z;
+      else if (giant || u.type === UnitType.Elephant || u.type === UnitType.Golem || u.type === UnitType.Titan || u.type === UnitType.Bear || u.type === UnitType.Yeti) bob = walking && step ? 0 : walking ? z : 0;
+      // An idle sniper or musketeer shoulders the gun now and then: a one-pixel shuffle.
+      if (idle && (u.type === UnitType.Sniper || u.type === UnitType.Musketeer) && (now + u.id * 389) % 3100 < 200) bob = z;
       // Boats rock on the swell, a pixel up and down.
       if (naval) bob = (Math.floor(now / 520 + u.id * 0.7) % 2) * z;
 
@@ -1624,6 +1685,12 @@ export class Renderer {
         const show = Math.max(1, Math.round(sprite.height * risen));
         g.drawImage(sprite, 0, 0, sprite.width, show, x, y - bob + unitSize - (unitSize * show) / sprite.height, unitSize, (unitSize * show) / sprite.height);
       } else {
+        // Champions wear a red outline, so they stand out from any crowd.
+        const outline = champion ? team.unitsOutline[u.type]?.[facing] : undefined;
+        if (outline) {
+          const px = Math.max(1, Math.round(unitSize / sprite.width));
+          for (const [dx, dy] of OUTLINE_STEPS) g.drawImage(outline, x + dx * px, y - bob - lift + dy * px, unitSize, unitSize);
+        }
         g.drawImage(sprite, x, y - bob - lift, unitSize, unitSize);
       }
       g.globalAlpha = 1;
@@ -1663,6 +1730,32 @@ export class Renderer {
     for (const id of this.seen.keys()) if (!alive.has(id)) {
       this.seen.delete(id);
       this.bornAt.delete(id);
+    }
+  }
+
+  /**
+   * A shooter kicks back as it fires: rockets, cannons and tanks hard, guns and bows a little.
+   * A rocket trooper's back-blast puffs out behind it.
+   */
+  private recoil(x0: number, y0: number, x1: number, y1: number, owner: number, now: number): void {
+    let shooter: Unit | null = null;
+    for (const u of this.state.units) {
+      if (u.owner === owner && Math.abs(u.x - x0) < 0.35 && Math.abs(u.y - y0) < 0.6) {
+        shooter = u;
+        break;
+      }
+    }
+    if (!shooter) return;
+    const seen = this.seen.get(shooter.id);
+    if (!seen || now - seen.lungeStart < 120) return;
+    const kick = KICK[shooter.type] ?? 0.05;
+    seen.lungeStart = now;
+    seen.lungeX = x1 - x0;
+    seen.lungeY = y1 - y0;
+    seen.lungeK = -kick;
+    if (shooter.type === UnitType.Rocketeer || shooter.type === UnitType.Tank || shooter.type === UnitType.Artillery) {
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      this.burst(x0 - ((x1 - x0) / len) * 0.4, y0 - ((y1 - y0) / len) * 0.4 - 0.2, 5, ['#d8d0c0', '#8a8478'], now, 1.1, -0.3);
     }
   }
 
@@ -2548,6 +2641,36 @@ export class Renderer {
     const along = (q: number): [number, number] => [sx + (ex - sx) * q, sy + (ey - sy) * q];
     const half = Math.max(1, Math.floor(z / 2));
     switch (shot.style) {
+      case 'meteor': {
+        // A meteor called down from the sky: a burning rock plunging at a slant, a fiery trail
+        // behind it, and a red ring on the ground where it will land.
+        const fx = ex + 5 * size * (1 - p);
+        const fy = ey - 13 * size * (1 - p);
+        const ring = size * (1.6 - 0.8 * p);
+        g.globalAlpha = 0.35 + 0.35 * p;
+        this.ring(ex, ey, ring, z, PAL.bad, 0.9);
+        g.globalAlpha = 1;
+        for (let i = 1; i <= 6; i++) {
+          const q = Math.max(0, p - i * 0.045);
+          const tx = ex + 5 * size * (1 - q);
+          const ty = ey - 13 * size * (1 - q);
+          const b = Math.max(z, Math.round(z * (3.4 - i * 0.4)));
+          g.globalAlpha = 0.75 * (1 - i / 7);
+          g.fillStyle = i <= 2 ? PAL.fireLight : i <= 4 ? PAL.fire : PAL.stoneLight;
+          g.fillRect(Math.round(tx - b / 2), Math.round(ty - b / 2), b, b);
+        }
+        g.globalAlpha = 1;
+        const r = 5 * z;
+        g.fillStyle = PAL.ink;
+        g.fillRect(Math.round(fx - r / 2) - z, Math.round(fy - r / 2) - z, r + 2 * z, r + 2 * z);
+        g.fillStyle = PAL.rockMid;
+        g.fillRect(Math.round(fx - r / 2), Math.round(fy - r / 2), r, r);
+        g.fillStyle = PAL.fireLight;
+        g.fillRect(Math.round(fx - r / 2), Math.round(fy - r / 2), r, z * 2);
+        g.fillStyle = '#ffffff';
+        g.fillRect(Math.round(fx - r / 2) + z, Math.round(fy - r / 2), z, z);
+        break;
+      }
       case 'bolt': {
         // A crossbow bolt: a pale streak with a bright point.
         const [hx, hy] = along(p);
@@ -3267,6 +3390,68 @@ export class Renderer {
       const cy = this.wy(d.y) * size - oy;
       const left = d.until - s.tick;
       const ending = left < 2 * this.tuning.tickRate;
+      if (d.kind === 'blizzard' || d.kind === 'sandstorm' || d.kind === 'miasma') {
+        // A climate's own storm: its squares veiled in a dither of snow, sand or poison, and
+        // flakes, grit or bubbles driven through it.
+        const f = formed(s, this.tuning, d);
+        const fade = ending ? Math.max(0, left / (2 * this.tuning.tickRate)) : 1;
+        const amount = Math.min(f, fade);
+        const tint = d.kind === 'blizzard' ? '#f4f8ff' : d.kind === 'sandstorm' ? '#e2c58a' : '#7fae4a';
+        const veil = this.dither(tint, false);
+        const thick = this.dither(tint, true);
+        const r = Math.ceil(d.radius);
+        const fx = Math.floor(d.x);
+        const fy = Math.floor(d.y);
+        const roll = now / (d.kind === 'miasma' ? 2600 : 900);
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const far = Math.hypot(dx, dy) / d.radius;
+            if (far > amount) continue;
+            const bank = hash2(d.start, Math.floor((fx + dx + roll) / 2), Math.floor((fy + dy) / 2));
+            if ((1 - far) * 1.2 + bank * 0.6 < 0.45) continue;
+            this.ctx.drawImage((1 - far) + bank * 0.5 > 1.1 ? thick : veil, this.wx(fx + dx) * size - ox, this.wy(fy + dy) * size - oy);
+          }
+        }
+        const n = Math.round(46 * amount);
+        for (let i = 0; i < n; i++) {
+          const a = hash2(d.start, i, 3) * Math.PI * 2;
+          const far = Math.sqrt(hash2(d.start, i, 5)) * d.radius * size;
+          if (d.kind === 'miasma') {
+            // Bubbles rising off the bog and popping.
+            const q = ((now / 1800 + hash2(d.start, i, 7)) % 1 + 1) % 1;
+            this.artPixel(cx + Math.cos(a) * far, cy + Math.sin(a) * far * 0.8 - q * size * 1.2, q > 0.85 ? 2 : 1, 1, q > 0.85 ? '#c6e57a' : '#5f8f2e', ox, oy);
+          } else {
+            // Flakes or grit, driven sideways by the wind.
+            const q = ((now / (d.kind === 'blizzard' ? 1400 : 700) + hash2(d.start, i, 7)) % 1 + 1) % 1;
+            const gx = cx + Math.cos(a) * far + (q - 0.5) * size * 3;
+            const gy = cy + Math.sin(a) * far * 0.8 + (q - 0.5) * size * (d.kind === 'blizzard' ? 1.5 : 0.3);
+            const color = d.kind === 'blizzard' ? (i % 3 ? '#ffffff' : PAL.ice) : i % 2 ? '#c9a462' : '#f0dca8';
+            this.artPixel(gx, gy, d.kind === 'blizzard' ? 1 : 2, 1, color, ox, oy);
+          }
+        }
+        continue;
+      }
+      if (d.kind === 'wildfire') {
+        // Every burning square: tongues of flame flickering between two frames, and smoke above.
+        const frame = Math.floor(now / 160);
+        const w = s.width;
+        for (const c of d.cells ?? []) {
+          const bx = this.wx((c % w) + 0.5) * size - ox;
+          const by = this.wy(((c / w) | 0) + 0.5) * size - oy;
+          const k = (frame + c) % 2;
+          this.pattern(
+            k ? ['..o..O..', '.oO..Oo.', '.OoO.oO.', 'OooOOooO', 'OOOOOOOO'] : ['.O...o..', '.Oo.oO..', 'oOO.OoO.', 'OooOOOoO', 'OOOOOOOO'],
+            { O: PAL.fire, o: PAL.fireLight },
+            bx - size / 2,
+            by - size * 0.2,
+            ox,
+            oy,
+          );
+          const q = ((now / 1500 + hash2(c, 1, 3)) % 1 + 1) % 1;
+          this.pattern(['.ss.', 'ssss', '.ss.'], { s: q < 0.5 ? PAL.rockMid : PAL.rockDark }, bx - 2 * z + Math.sin(q * 5 + c) * z * 2, by - size * 0.4 - q * size * 2, ox, oy);
+        }
+        continue;
+      }
       if (d.kind === 'volcano') {
         // The crater, sitting on its mountain square: lava bubbling between two frames.
         const frame = Math.floor(now / 220) % 2;

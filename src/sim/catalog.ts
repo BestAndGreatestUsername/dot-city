@@ -5,7 +5,7 @@
 // (the user's change to D10). Numbers live in src/data/tuning.json: the original six under
 // "buildings", the rest under "unlockables", keyed by the names below.
 
-import { Kind, UnitType, type Colony, type Tuning, type UnitTuning, type UnlockTuning } from './types';
+import { Kind, UnitType, type Colony, type GameState, type Tuning, type UnitTuning, type UnlockTuning } from './types';
 
 export type Category = 'economy' | 'science' | 'defence' | 'army';
 
@@ -100,6 +100,7 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.Shipyard]: 'shipyard',
   [Kind.DryDock]: 'drydock',
   [Kind.Wharf]: 'wharf',
+  [Kind.Lodge]: 'wildlodge',
 };
 
 /** Buildings that must touch water: the yards that launch warships, and the Wharf. */
@@ -154,8 +155,23 @@ export const PRODUCES: Record<number, number> = {
   [Kind.Dock]: UnitType.Longship,
   [Kind.Shipyard]: UnitType.Frigate,
   [Kind.DryDock]: UnitType.Battleship,
+  [Kind.Lodge]: UnitType.BoarRider,
 };
+
+/** The beast native to each biome (temperate, snow, desert, marsh, autumn): a Wild Lodge trains it. */
+export const NATIVE: number[] = [UnitType.BoarRider, UnitType.Yeti, UnitType.CamelArcher, UnitType.BogLurker, UnitType.Bear];
+
+/** The unit the army building on this cell raises (a Wild Lodge's depends on its ground). */
+export function producedAt(s: GameState, c: number): number {
+  const kind = s.kind[c];
+  return kind === Kind.Lodge ? (NATIVE[s.biome[c]] ?? UnitType.BoarRider) : PRODUCES[kind];
+}
 export const PRODUCERS: number[] = Object.keys(PRODUCES).map(Number);
+
+/** Seconds a new building takes to finish: army buildings take much longer than the rest. */
+export function buildSecondsFor(t: Tuning, kind: number): number {
+  return kind in PRODUCES ? (t.combat.armyBuildSeconds ?? t.combat.buildSeconds) : t.combat.buildSeconds;
+}
 
 /** Tuning key of every unit type. */
 export const UNIT_KEY: Record<number, string> = {
@@ -195,12 +211,18 @@ export const UNIT_KEY: Record<number, string> = {
   [UnitType.Stormcaller]: 'stormcaller',
   [UnitType.Ranger]: 'ranger',
   [UnitType.Behemoth]: 'behemoth',
-  [UnitType.Paladin]: 'paladin',
+  [UnitType.Necromancer]: 'necromancer',
   [UnitType.Wyrmknight]: 'wyrmknight',
   [UnitType.Longship]: 'longship',
   [UnitType.Frigate]: 'frigate',
   [UnitType.Battleship]: 'battleship',
   [UnitType.FishingBoat]: 'fishingboat',
+  [UnitType.Skeleton]: 'skeleton',
+  [UnitType.BoarRider]: 'boar',
+  [UnitType.Yeti]: 'yeti',
+  [UnitType.CamelArcher]: 'camel',
+  [UnitType.BogLurker]: 'lurker',
+  [UnitType.Bear]: 'bear',
 };
 
 export function unitTuning(t: Tuning, type: number): UnitTuning {

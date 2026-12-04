@@ -81,16 +81,18 @@ There is no special message. The rivals list shows every colony's army size, so 
   - a deep forest (slow to grow into, but it pays timber);
   - open plains (room to grow, and treasure close by).
 
-  The menu tells you which you got. Every map is checked so all colonies can reach each other on foot.
+  Every map but Endless is an island, and its outline varies too: square, round, three-lobed, a long oval or a diamond. The menu tells you which you got. Every map is checked so all colonies can reach each other on foot.
 - **Landmarks worth expanding towards:** **Ancient Ruins** give a free discovery, and **Treasure** gives 150 gold, to whichever city grows onto them first. Each colony has ruins at the same distance from its tower, and the richest finds lie in the contested ground between colonies.
 - **Barbarian camps:** two to six wooden stockades stand in the wild, each guarded by a band of barbarians (one to three banners: more banners, more guards, and tougher ones; the biggest bring giants and mages). Barbarians never leave their camp: they chase anyone who comes close, then walk back. Nothing grows within a few squares of a camp. **Click a camp** to send your army against it (under the mouse it lights up with target brackets and crossed swords; a rival's Center Tower works the same way, as a shortcut for its ATTACK button): your troops cut through the guards and hack at the stockade. Leave a camp alone for a while and it mends its walls and raises new guards. Rivals clear camps too.
-- **Champions:** whoever destroys a camp picks one of two **champions**, a single powerful unit that guards their Center Tower and never leaves it. It comes back a minute after it falls. There are six: the **Warlord** (every swing hits all foes around him), the **Stormcaller** (lightning that leaps between foes), the **Ranger** (a long-range ballista that also hits aircraft), the **Behemoth** (a huge, armoured giant that stomps), the **Paladin** (fights and heals your troops and tower) and the **Wyrmknight** (breathes fire).
+- **Champions:** whoever destroys a camp picks one of two **champions**, a single powerful unit that guards their Center Tower and never leaves it. It comes back a minute after it falls. Champions wear a red outline and have two attacks, a blow and a special every few seconds aimed at the thickest crowd: the **Warlord** (cleaves all around him; leaps onto a far crowd and stuns it), the **Stormcaller** (chain lightning; calls a meteor down), the **Ranger** (long-range arrows that hit aircraft; rains arrows), the **Behemoth** (stomps; hurls boulders), the **Necromancer** (soul bolts that heal him; raises up to six skeletons for 20 seconds) and the **Wyrm Knight** (breathes fire; napalm that sets the ground ablaze).
+- **Barbarian raids:** after the first four minutes a quiet camp now and then sends a small band to raid the nearest city within reach; raiders hack at its edge and go home when hurt or after a while.
+- **Hauling landmarks:** click **Ancient Ruins** or a **Treasure** chest and three of your troops rope it up and drag it, very slowly, back to your land, where it pays out. Rivals haul too; when two sides pull on one load, the side with more hands wins. Click it again to call your haulers off.
 - **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains (you see them bound from crag to crag), and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
 - You share the map with **5 rivals** by default (1 to 7 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six and 128x128 for eight, and colonies start spread as far apart as the map allows.
 - Houses spread outward from your 2x2 Center Tower on their own. Each house earns gold; the tower adds a small base income.
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
-- A new building appears at once but starts at 30% health and does nothing for 5 seconds.
+- A new building appears at once but starts at 30% health and does nothing for 5 seconds; an army building takes 30 seconds to finish.
 - You start with six buildings: **Wall**, **Farm**, **Research building**, **Crossbow Tower**, **Warrior Camp** and **Trading Post**. Research unlocks the rest (85 to discover, only a handful per game).
 
 ### The hotbar
@@ -105,7 +107,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 - **PAUSED** badge whenever the game is paused with nothing else on screen.
 - **End screen:** victory or defeat, and how the game went: eight stats (time, peak size, towers taken, discoveries, gold earned, buildings built, biggest army, enemy buildings brought down), a **chart of every colony's size over time** in its own colour (yours thickest, a cross where each fallen colony went down), the **standings** (who is still standing and how big, who fell when and to whom, each rival's playstyle, peak and discoveries), your discoveries, and buttons to replay the map, roll a new one, watch on, or go back to the main menu.
 - **Right-click** never opens the browser's menu anywhere in the game.
-- **Right:** the **minimap** (click or drag it to move the view), your **army** as unit icons with counts, the **order** buttons, and the **colony list**: each colony's playstyle, discoveries, who it is at war with and its size. A rival attacking you is shown in red. Click a colony to look at it.
+- **Right:** the **minimap** (click or drag it to move the view), your **army** as unit icons with counts, and the **order** buttons (Hold, or attack a rival). On Hold, troops come home, except bombers and drones: they cannot defend, so they keep striking the colony they were sent at.
 - **Incoming attacks:** when an army is marching on you off screen, an arrow at the edge of the view points at it, in the attacker's colour, with its size.
 - **MENU** (`M`): seed, restart, new map, how many rivals (3, 5, 7 or none), difficulty, edge view, controls, the how-to-play card and **MAIN MENU** (back to the title screen). The game pauses while it is open.
 - **Order buttons:** HOLD, then one button per living rival, two to a row.
@@ -173,7 +175,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |
-| Great Library | **premium** research (Gunpowder) | 900 gold. A wonder of learning: 1.4 science/s anywhere. |
+| Great Library | **premium** research (Gunpowder) | 900 gold. A wonder of learning: 4.5 science/s anywhere (more than four Academies for the same gold, on one square). |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
 | Granary | research (Medieval) | +0.06 gold/s for every farm of yours within 2 squares. |
 | Alchemist | research (Medieval) | Burns 0.4 gold/s into 0.6 science/s (stops when your treasury is empty). |
@@ -222,7 +224,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Ram Works | Battering Ram | The wall-breaker | Armoured (takes half damage); smashes buildings three times as hard. | Never fights units; slow. |
 | Arcane Hall | Mage | The artillery mage | Fireballs from 3.5 squares that burst over a whole group of enemy units. | Fragile; barely scratches buildings. |
 | Thieves' Guild | Assassin | The infiltrator | Enemy towers cannot see it until it is 1.5 squares away: it slips past defences. Fast, deadly up close. | Fragile once spotted. |
-| Helipad | Gunship | The hunter from the sky | Flies over everything and rakes enemy units with fire. | Never touches buildings; only anti-air and Center Towers can hit it. |
+| Helipad | Gunship | The hunter from the sky | Flies over everything and rakes enemy units with fire. | Never touches buildings; anti-air and every ranged tower or troop can hit it. |
 | Rocket Range | Rocket Trooper | The tank-killer | Rockets from 5.5 squares: 2.5× against heavy units, and hard on buildings. | Slow to reload; swarms overrun it. |
 | Flame Corps | Flamethrower | The crowd-burner | Burns its target and everyone huddled round it from 2.2 squares; armoured (takes 85%). | Little use against walls. |
 | Sniper School | Sniper | The marksman | From 7 squares picks off healers, banners, siege crews, mages and engineers first. | Fragile; slow to reload. |
@@ -255,12 +257,16 @@ The Titan is drawn twice the size of a soldier, black rock with horns, burning e
 
 ### Disasters
 
-Rare natural disasters strike near a city still standing: the first after about 6 minutes, then one every 4 to 7 minutes. They belong to nobody and hurt every colony alike, but never touch a Center Tower. A message says what and where (click it to look), and DISASTERS in the menu turns them off.
+Rare natural disasters strike near a city still standing: the first after about 6 minutes, then one every 4 to 7 minutes. They belong to nobody and hurt every colony alike, but never touch a Center Tower. A rumble tells you one is coming, and DISASTERS in the menu turns them off. Most often a city gets its own ground's disaster (below); otherwise one of the four that can strike anywhere.
 
 - **Volcano:** a mountain near a city wakes for a minute: a crater of lava, a plume of ash, and every few seconds two or three burning rocks lobbed onto the land around it (a dithered shadow marks where each will land). Each smashes the squares and units where it falls.
 - **Tornado:** first a dark wall cloud churns overhead for 4 seconds while the funnel reaches down; it touches down in a ring of dust, then wanders across the land for about 25 seconds, tearing up every square it passes over and battering every unit it catches, before it thins and lifts away.
 - **Hailstorm:** clouds gather and darken over a district for 4 seconds; a lightning bolt breaks the storm, then it pounds the squares under it for 20 seconds and slows everyone beneath, with more lightning now and then.
 - **Fog:** a thick fog rolls in from the edges over a few seconds and stays for 50: every tower inside it sees only about half as far.
+- **Blizzard** (snow): a white-out over a district that slows everyone and chills buildings, and towers inside see half as far.
+- **Sandstorm** (desert): a drifting wall of sand that scours squares and units and blinds towers.
+- **Miasma** (marsh): a sickly green cloud that poisons every unit inside it.
+- **Wildfire** (autumn woods): flames that spread from tree to tree and through buildings; burnt forest turns to grass.
 
 Disasters do no harm while they are still forming, so you have a moment to see them coming.
 
@@ -320,7 +326,7 @@ Anti-air only matters once there is something in the sky. Nobody gets it for fre
 | Industrial | Artillery Works → Artillery | Range 9, beyond every tower; shells only towers. |
 | Modern | Tank Factory → Tanks | Armoured (take 35% damage); their shells hit units and buildings in an area. |
 | Modern | Airfield → Bombers | Fly over walls and water to bomb the most valuable building of the colony you attack. Only AA Batteries and Center Towers can hit them. |
-| Gunpowder+ (once someone flies) | AA Battery | The only tower that shoots aircraft; it shoots nothing else. |
+| Gunpowder+ (once someone flies) | AA Battery | Range 12, heavy flak that also bursts on nearby aircraft; it shoots nothing else. (Every ranged tower and troop can hit aircraft too.) |
 | Modern | Power Plant | Money buildings within 3 squares earn 50% more. |
 | Modern | Missile Silo | 450 gold. Every 45 seconds it fires a missile at a random building (never a house or the Center Tower) of the colony your army is attacking, anywhere on the map; on Hold, at the nearest rival. It lands 2.2 seconds later. |
 

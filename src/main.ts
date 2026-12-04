@@ -22,7 +22,6 @@ import {
   isProducer,
   isTower,
   kindOfKey,
-  PRODUCERS,
   PRODUCES,
   towerRange,
   UNIT_KEY,
@@ -179,6 +178,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Dock, name: 'LONGSHIPS', label: 'Dock' },
       { kind: Kind.Shipyard, name: 'FRIGATES', label: 'Shipyard' },
       { kind: Kind.DryDock, name: 'BATTLESHIP', label: 'Dry Dock' },
+      { kind: Kind.Lodge, name: 'WILD LODGE', label: 'Wild Lodge' },
     ],
   },
 ];
@@ -208,6 +208,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.OilDerrick]: 'Lots of gold anywhere, but very fragile. Guard it.',
   [Kind.Mall]: 'Earns gold for each of your houses nearby. Put it in the heart of the city.',
   [Kind.Harbor]: 'Earns gold, plus more for each water square nearby.',
+  [Kind.Lodge]: 'Trains the beast of the ground it stands on: boars, yetis (snow), camels (desert), lurkers (marsh) or bears (autumn).',
   [Kind.Wharf]: `Must touch water. ${tuning.sea.fishBoats} fishing boats sail out and bring back gold. More open water, bigger catches.`,
   [Kind.Causeway]: 'Earns tolls, and slowly fills in nearby water to make new land.',
   [Kind.Terraformer]: 'Earns gold, and slowly flattens nearby mountains into open land.',
@@ -241,7 +242,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Tesla]: 'Zaps and stuns every enemy close around it. Two coils near each other fry everything between them.',
   [Kind.Railgun]: 'A slug that pierces every enemy in a line.',
   [Kind.Laser]: 'A beam that never misses, even at aircraft.',
-  [Kind.AABattery]: 'Only shoots aircraft, but shoots them hard.',
+  [Kind.AABattery]: 'Shoots only aircraft, very far and very hard.',
   [Kind.SAM]: 'Homing missiles. Aircraft first, then ground troops.',
   [Kind.EMP]: 'Every so often, stuns every nearby attacker. Machines stay down longer.',
   [Kind.IonCannon]: 'PREMIUM. A beam from orbit hits the toughest enemy and everything near it.',
@@ -336,16 +337,32 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
   [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
   [UnitType.Dragon]: 'Flies over everything and breathes fire on crowds and buildings.',
-  [UnitType.Warlord]: 'Every swing hits all the foes around him.',
-  [UnitType.Stormcaller]: 'Lightning that leaps from foe to foe.',
-  [UnitType.Ranger]: 'Long-range arrows. Shoots down aircraft too.',
-  [UnitType.Behemoth]: 'Huge and armoured. Its stomp hits everyone around it.',
-  [UnitType.Paladin]: 'Fights, and heals your troops and your tower.',
-  [UnitType.Wyrmknight]: 'Breathes fire over a whole group.',
+  [UnitType.Warlord]: 'Cleaves all foes around him. Leaps onto far crowds.',
+  [UnitType.Stormcaller]: 'Chain lightning. Calls meteors down on far crowds.',
+  [UnitType.Ranger]: 'Long-range arrows, aircraft too. Rains arrows on crowds.',
+  [UnitType.Behemoth]: 'Stomps everyone around it. Hurls boulders.',
+  [UnitType.Necromancer]: 'Soul bolts that heal him. Raises skeletons.',
+  [UnitType.Wyrmknight]: 'Breathes fire. Sets the ground ablaze.',
+  [UnitType.Skeleton]: 'Raised by a Necromancer. Crumbles after a while.',
+  [UnitType.BoarRider]: 'Fast; its charge hits hard.',
+  [UnitType.Yeti]: 'Tough; every blow chills and slows.',
+  [UnitType.CamelArcher]: 'A fast archer.',
+  [UnitType.BogLurker]: 'Spits slime that splashes a group.',
+  [UnitType.Bear]: 'Tough; fights harder when hurt.',
   [UnitType.Longship]: 'Sails fast and shoots fire arrows at the coast. Only towers, ships and aircraft can hit it.',
   [UnitType.Frigate]: 'Cannon broadsides at buildings near the shore. Only towers, ships and aircraft can hit it.',
   [UnitType.Battleship]: 'Huge guns that reach 8 squares inland. Only towers, ships and aircraft can hit it.',
   [UnitType.FishingBoat]: 'Fishes out on the water and brings the catch home as gold. Never fights.',
+};
+
+/** A champion's two attacks, for the pick: its blow, and its special every few seconds. */
+const CHAMPION_MOVES: Record<number, [string, string]> = {
+  [UnitType.Warlord]: ['Cleaves every foe around him.', 'Leaps onto a far crowd and stuns it.'],
+  [UnitType.Stormcaller]: ['Lightning that jumps between foes.', 'Calls a meteor down on a far crowd.'],
+  [UnitType.Ranger]: ['Long-range arrows. Hits aircraft.', 'Rains arrows on a crowd.'],
+  [UnitType.Behemoth]: ['Stomps everyone around it.', 'Hurls a boulder at a far crowd.'],
+  [UnitType.Necromancer]: ['Soul bolts that heal him.', 'Raises skeletons to fight for him.'],
+  [UnitType.Wyrmknight]: ['Breathes fire.', 'Napalm that sets the ground ablaze.'],
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -402,12 +419,18 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Stormcaller]: ['Stormcaller', 'Stormcallers'],
   [UnitType.Ranger]: ['Ranger', 'Rangers'],
   [UnitType.Behemoth]: ['Behemoth', 'Behemoths'],
-  [UnitType.Paladin]: ['Paladin', 'Paladins'],
+  [UnitType.Necromancer]: ['Necromancer', 'Necromancers'],
   [UnitType.Wyrmknight]: ['Wyrm Knight', 'Wyrm Knights'],
   [UnitType.Longship]: ['longship', 'longships'],
   [UnitType.Frigate]: ['frigate', 'frigates'],
   [UnitType.Battleship]: ['battleship', 'battleships'],
   [UnitType.FishingBoat]: ['fishing boat', 'fishing boats'],
+  [UnitType.Skeleton]: ['skeleton', 'skeletons'],
+  [UnitType.BoarRider]: ['boar rider', 'boar riders'],
+  [UnitType.Yeti]: ['yeti', 'yetis'],
+  [UnitType.CamelArcher]: ['camel archer', 'camel archers'],
+  [UnitType.BogLurker]: ['bog lurker', 'bog lurkers'],
+  [UnitType.Bear]: ['bear', 'bears'],
 };
 void UNIT_KEY;
 
@@ -479,6 +502,7 @@ function playEvents(): void {
           flame: 'fire',
           flare: 'whoosh',
           ion: 'rail',
+          meteor: 'whoosh',
         };
         // (A coil zaps many at once: one sound is enough.)
         if (e.style === 'tesla' && events.indexOf(e) !== events.findIndex((o) => o.type === 'shot' && o.style === 'tesla' && o.x0 === e.x0 && o.y0 === e.y0)) break;
@@ -627,7 +651,6 @@ function newGame(): void {
   record = freshRecord();
   lastTowerAlarm = -Infinity;
   attackers.clear();
-  buildLegend();
   buildOrders();
   syncControls();
   refreshHud();
@@ -651,7 +674,6 @@ const FLAVOUR_TEXT: Record<string, string> = {
   plains: 'open plains (room to grow, and treasure close by)',
 };
 const tip = $<HTMLDivElement>('tip');
-const legend = $<HTMLDivElement>('legend');
 const intro = $<HTMLDivElement>('intro');
 const toolBar = $<HTMLDivElement>('tools');
 const goldRow = $<HTMLDivElement>('row-gold');
@@ -683,11 +705,9 @@ function buildOrders(): void {
     });
     return button;
   };
-  orders.append(make(0, 'HOLD', null, true));
-  const campNote = document.createElement('p');
-  campNote.className = 'note';
-  campNote.textContent = "Click a rival's tower or a barbarian camp on the map to send your army at it.";
-  orders.append(campNote);
+  const hold = make(0, 'HOLD', null, true);
+  hold.title = "Keep your army home. Click a rival's tower or a barbarian camp on the map to send it there.";
+  orders.append(hold);
   const rivals = state.colonies.filter((c) => c.id !== PLAYER && c.alive);
   if (rivals.length === 0) {
     const note = document.createElement('p');
@@ -893,9 +913,7 @@ function noteEvents(): void {
       continue;
     }
     if (e.type === 'disaster') {
-      const where = e.near === PLAYER ? 'NEAR YOUR CITY' : e.near > 0 ? `NEAR ${colonyName(e.near).toUpperCase()}` : '';
-      const what = { volcano: 'A VOLCANO ERUPTS', tornado: 'A TORNADO IS FORMING', hail: 'A HAILSTORM IS GATHERING', fog: 'A THICK FOG ROLLS IN' }[e.kind];
-      showToast(`${what} ${where}!`, e.near === PLAYER, [e.x, e.y]);
+      // No message: the storm itself, and a warning sound, say it all.
       sound.play('warn', e.near === PLAYER ? 1 : 0.5);
       continue;
     }
@@ -1059,65 +1077,7 @@ function buildToolBar(): void {
   drawIcon($<HTMLCanvasElement>('icon-science'), renderer.sprites.icons.science);
 }
 
-/** One line on each rival playstyle, for the colony list's tooltips. */
-const DOCTRINE_NOTES: Record<string, string> = {
-  Fortress: 'rings of towers and walls, then rolls forward with shields, archers and catapults.',
-  Raiders: 'attacks early; hounds loot houses and knights ride down defenders.',
-  Siege: 'spearmen carve lines through cities; catapults, sappers and giants follow.',
-  Horde: 'masses of warriors under banners, with monks behind them, again and again.',
-  Merchant: 'gets rich first, then buys giants, knights and cannons.',
-  Scholars: 'research buildings everywhere: discoveries come fast, soldiers come late.',
-  Breadbasket: 'vast blocks of farms and granaries feed a huge, slow city.',
-  Warlord: 'no walls, hardly a tower: everything goes into an army that strikes early.',
-  Gunline: 'one enormous battery of guns, each wrapped in walls, packed together on the side facing its enemies.',
-  Citadel: 'a ring of walls round its tower and a second ring further out, heavy guns at the heart.',
-  Palisade: 'a palisade along the whole front of its city, archers and snipers behind it.',
-  Labyrinth: 'broken walls across every approach, lined with fire, frost and lightning.',
-  Saboteurs: 'never a wall: assassins, hounds, sappers and drones strike at the heart.',
-  Technocrats: 'races to the modern age: lasers, coils, force fields and drones.',
-  Arcanists: 'mages, monks and hexes, with thorny hedges round every tower.',
-  Sprawl: 'an open city that never stops growing, then a flood of troops.',
-};
 
-/** The colony list: colour, name, playstyle and discoveries, who it is at war with, and its size. */
-function buildLegend(): void {
-  legend.innerHTML = '';
-  state.colonies.forEach((colony, i) => {
-    const row = document.createElement('div');
-    row.className = 'legend-row';
-    const swatch = document.createElement('i');
-    swatch.style.background = COLONY[i % COLONY.length].main;
-    const main = document.createElement('div');
-    main.className = 'legend-main';
-    const name = document.createElement('span');
-    name.className = 'legend-name';
-    name.textContent = COLONY[i % COLONY.length].name.toUpperCase();
-    const sub = document.createElement('span');
-    sub.className = 'legend-sub';
-    sub.id = `legend-sub-${i}`;
-    main.append(name, sub);
-    const war = document.createElement('em');
-    war.id = `legend-war-${i}`;
-    // Size, with the army under it: a rival massing troops is there for all to see.
-    const nums = document.createElement('span');
-    nums.className = 'legend-nums';
-    const count = document.createElement('b');
-    count.id = `legend-${i}`;
-    const army = document.createElement('small');
-    army.id = `legend-army-${i}`;
-    army.title = 'Troops in the field';
-    nums.append(count, army);
-    row.id = `legend-row-${i}`;
-    if (colony.id === PLAYER) row.classList.add('you');
-    row.append(swatch, main, war, nums);
-    // Click a colony to look at it.
-    row.addEventListener('click', () => {
-      const c = state.colonies[i];
-      renderer.lookAt((c.tower % state.width) + 1, ((c.tower / state.width) | 0) + 1);
-    });
-    legend.append(row);
-  });
-}
 
 /** The army as a row of unit icons with counts. Rebuilt only when the numbers change. */
 let shownArmy = '';
@@ -1493,16 +1453,6 @@ function refreshHud(): void {
 
   setText('res-gold', Math.floor(colony.gold));
   setText('res-gold-rate', perSecond(goldPerSecond(colony, tuning)));
-  // Where the gold comes from: houses (with the tower's small base income), and the economy:
-  // farms plus every money building (mines, fisheries, markets, banks).
-  const e = tuning.economy;
-  const d = colony.dormant;
-  const fromFarms = (e.farmGoldPerSecond * (colony.counts[Kind.Farm] - d.farms) + e.farmNeighbourBonus * (colony.farmLinks - d.farmLinks)) * colony.mods.gold;
-  const fromHouses = goldPerSecond(colony, tuning) - fromFarms - colony.bonusGold;
-  const part = (label: string, value: number) => `<span>${label} <b>+${value.toFixed(1)}</b></span>`;
-  const split = part('HOUSES', fromHouses) + part('ECONOMY', fromFarms + colony.bonusGold);
-  const splitEl = $('gold-split');
-  if (splitEl.innerHTML !== split) splitEl.innerHTML = split;
   setText('res-science', `${Math.floor(colony.science)}/${nextThreshold(tuning, colony)}`);
   refreshResearch();
   checkDiscovery();
@@ -1527,12 +1477,7 @@ function refreshHud(): void {
     alive.set(u.type, (alive.get(u.type) ?? 0) + 1);
     total++;
   }
-  let room = 0;
-  for (const kind of PRODUCERS) {
-    const type = PRODUCES[kind];
-    room += colony.counts[kind] * (unitTuning(tuning, type).cap + colony.mods.armySize);
-  }
-  setText('st-army', `${total}/${room}`);
+  setText('st-army', String(total));
   refreshArmyList(alive);
 
   // Progress to the next discovery.
@@ -1550,27 +1495,6 @@ function refreshHud(): void {
   // A clear PAUSED badge, unless a card on screen already explains the pause.
   const card = ['intro', 'research', 'menu', 'banner'].some((id) => !$(id).classList.contains('hidden'));
   $('paused-badge').classList.toggle('hidden', !settings.paused || card);
-  // Everyone's army, counted once: big armies are there for all to see.
-  const armies = new Map<number, number>();
-  for (const u of state.units) armies.set(u.owner, (armies.get(u.owner) ?? 0) + 1);
-  state.colonies.forEach((c, i) => {
-    setText(`legend-${i}`, c.alive ? colonySize(c) : 'FALLEN');
-    // Who each colony is at war with, so alliances of convenience are visible at a glance.
-    const war = c.alive && c.order > 0 ? `→ ${c.order === PLAYER ? 'YOU' : colonyName(c.order).toUpperCase()}` : '';
-    setText(`legend-war-${i}`, war);
-    // Playstyle, age and army on the second line; hover the row for the discoveries.
-    const style = c.id === PLAYER ? 'YOU' : c.doctrine >= 0 ? doctrineOf(c).name.toUpperCase() : 'RIVAL';
-    setText(`legend-sub-${i}`, c.alive ? `${style} · ${tuning.ages[c.age - 1].name.toUpperCase()}` : style);
-    setText(`legend-army-${i}`, c.alive ? `ARMY ${armies.get(c.id) ?? 0}` : '');
-    const row = document.getElementById(`legend-row-${i}`);
-    if (row) {
-      row.classList.toggle('fallen', !c.alive);
-      row.classList.toggle('threat', c.alive && c.order === PLAYER);
-      const about = c.doctrine >= 0 ? `${doctrineOf(c).name}: ${DOCTRINE_NOTES[doctrineOf(c).name] ?? ''} ` : '';
-      row.title = about + (c.picks.length > 0 ? `Discoveries: ${c.picks.map((id) => researchOption(id).name).join(', ')}.` : 'No discoveries yet.') + ' Click to look.';
-    }
-  });
-
   const now = performance.now();
   for (const tool of TOOLS) {
     const button = toolBar.querySelector<HTMLButtonElement>(`[data-kind="${tool.kind}"]`);
@@ -1735,8 +1659,8 @@ function describe(cell: number): string {
       ? `<span><b>Interior house</b> — no empty neighbour, so it has no growth left to lose.</span>`
       : `<span><b>${who} interior house</b> — it cannot grow any more.</span>`;
   }
-  if (state.feature[cell] === 1) return '<span><b>Ancient Ruins</b> — grow your city onto this square for a <b>free discovery</b>. First city to reach it wins it.</span>';
-  if (state.feature[cell] === 2) return `<span><b>Treasure</b> — grow your city onto this square for <b>+${tuning.map.treasureGold} gold</b>. First city to reach it wins it.</span>`;
+  if (state.feature[cell] === 1) return '<span><b>Ancient Ruins</b>: a <b>free discovery</b>. Click to send troops to drag it home, or grow onto it.</span>';
+  if (state.feature[cell] === 2) return `<span><b>Treasure</b>: <b>+${tuning.map.treasureGold} gold</b>. Click to send troops to drag it home, or grow onto it.</span>`;
   if (kind === Kind.Rubble) return '<span><b>Rubble</b> — nothing can grow here until it clears. Units can cross it.</span>';
   const terrain = state.terrain[cell];
   if (terrain === Terrain.Water) return '<span><b>Water</b> — closed to growth; armies on foot cannot cross it (aircraft fly over). Houses beside it earn 50% more.</span>';
@@ -1860,7 +1784,7 @@ function refreshResearch(): void {
     growName.textContent = `OR: +${Math.round(tuning.research.growthChoice * 100)}% CITY GROWTH`;
     const growText = document.createElement('span');
     growText.className = 'card-text';
-    growText.textContent = `Skip the discovery: your city grows ${Math.round(tuning.research.growthChoice * 100)}% faster from now on (now ${Math.round((colony.mods.growth - 1) * 100)}% faster), and keeps growing well for longer: it starts to slow down ${Math.round((tuning.research.growthSprawl ?? 0) * 100)}% later. It still counts towards the next age.`;
+    growText.textContent = `+${Math.round(tuning.research.growthChoice * 100)}% city growth.`;
     grow.append(growName, growText);
     grow.addEventListener('click', () => {
       applyCommand(state, tuning, { type: 'research', owner: PLAYER, choice: offerCount }, events);
@@ -1998,18 +1922,26 @@ function checkChampion(): boolean {
   championCards.innerHTML = '';
   offer.forEach((type, index) => {
     const card = document.createElement('button');
-    card.className = 'btn card unlock champion';
+    card.className = 'btn card champion';
+    // The champion itself, big, in its red outline.
+    const team = renderer.sprites.colonies[PLAYER - 1];
+    const body = team.units[type][0];
     const icon = document.createElement('canvas');
-    icon.width = 8;
-    icon.height = 8;
-    icon.className = 'card-icon';
-    drawIcon(icon, renderer.sprites.colonies[PLAYER - 1].units[type][0]);
+    icon.width = body.width + 2;
+    icon.height = body.height + 2;
+    icon.className = 'champ-icon';
+    const g = icon.getContext('2d') as CanvasRenderingContext2D;
+    const ring = team.unitsOutline[type]?.[0];
+    if (ring) for (const [ox, oy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(ring, ox, oy);
+    g.drawImage(body, 1, 1);
     const name = document.createElement('span');
     name.className = 'card-name';
     name.textContent = (UNIT_NAMES[type]?.[0] ?? 'Champion').toUpperCase();
+    // Its two attacks, one to a line.
     const text = document.createElement('span');
-    text.className = 'card-text';
-    text.textContent = UNIT_ROLES[type] ?? '';
+    text.className = 'champ-moves';
+    const [hit, special] = CHAMPION_MOVES[type] ?? [UNIT_ROLES[type] ?? '', ''];
+    text.innerHTML = `<span><b>ATTACK</b> ${hit}</span>` + (special ? `<span><b>SPECIAL</b> ${special}</span>` : '');
     const stats = document.createElement('span');
     stats.className = 'card-yield';
     const spec = unitTuning(tuning, type);
@@ -2074,6 +2006,16 @@ function rivalTowerAt(cell: number): number {
   return owner;
 }
 
+/** A landmark (on the ground, or being dragged) at or right beside this square: the cell to haul from, or -1. */
+function landmarkAt(cell: number): number {
+  if (cell < 0) return -1;
+  if (state.feature[cell] !== 0) return cell;
+  const w = state.width;
+  const x = (cell % w) + 0.5;
+  const y = ((cell / w) | 0) + 0.5;
+  return state.loads.some((l) => Math.hypot(l.x - x, l.y - y) < 1.2) ? cell : -1;
+}
+
 /** A plain click on a camp or a rival's tower sends the army against it (or calls it off). */
 let clickStart: [number, number] | null = null;
 
@@ -2111,7 +2053,11 @@ window.addEventListener('mouseup', (e) => {
     const cell = renderer.cellAt(pointer.x, pointer.y);
     const camp = campNear(cell);
     const rival = rivalTowerAt(cell);
-    if (camp >= 0) {
+    const landmark = landmarkAt(cell);
+    if (landmark >= 0) {
+      // A few troops go and drag it home (a second click calls them back).
+      applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events);
+    } else if (camp >= 0) {
       const off = me().campOrder === camp + 1;
       applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);
       if (!off) sound.play('horn');
@@ -2251,7 +2197,6 @@ $('btn-help').addEventListener('click', () => {
   intro.classList.remove('hidden');
 });
 $('btn-income').addEventListener('click', toggleIncome);
-$('gold-split').addEventListener('click', toggleIncome);
 $('btn-title').addEventListener('click', () => {
   menuPause = false;
   menu.classList.add('hidden');
@@ -2551,7 +2496,7 @@ function frame(now: number): void {
   const aiming = settings.tool === 0 && !pointer.panning && me().alive;
   const hoverCamp = aiming ? campNear(hover) : -1;
   const hoverTower = aiming && hoverCamp < 0 ? rivalTowerAt(hover) : 0;
-  canvas.classList.toggle('target', hoverCamp >= 0 || hoverTower > 0);
+  canvas.classList.toggle('target', hoverCamp >= 0 || hoverTower > 0 || (aiming && landmarkAt(hover) >= 0));
   renderer.draw(now, {
     hover,
     hoverCamp,

@@ -73,6 +73,8 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     strikes: [],
     shells: [],
     fires: [],
+    loads: [],
+    nextLoadId: 1,
     disasters: [],
     disastersOn: false,
     nextDisaster: 0,

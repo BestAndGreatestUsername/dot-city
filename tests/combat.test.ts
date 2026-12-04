@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { chooseTarget, doctrineOf, militaryOrder } from '../src/sim/ai';
 import { stepCampaign } from '../src/sim/campaign';
+import { addCamp } from '../src/sim/camps';
+import { enableDisasters } from '../src/sim/disasters';
 import { ATTACKING, PRODUCERS } from '../src/sim/catalog';
 import { countFarmLinks } from '../src/sim/economy';
 import { growInto } from '../src/sim/growth';
@@ -57,7 +59,7 @@ function placeBuilding(s: GameState, x: number, y: number, owner: number, kind: 
   s.readyTick[c] = 0;
   colony.buildings++;
   colony.counts[kind]++;
-  if (kind === Kind.Crossbow || kind === Kind.Barracks || kind === Kind.Kennel) s.military.push(c);
+  if (kind === Kind.Crossbow || kind === Kind.Barracks || kind === Kind.Kennel || kind === Kind.Lodge) s.military.push(c);
   refreshAround(s, c);
   s.navDirty = true;
   return c;
@@ -140,7 +142,7 @@ describe('unit production (D13)', () => {
     run(s, 40);
     expect(s.units.length).toBe(0); // still under construction
     const cap = calm.units.shield.cap;
-    run(s, Math.round((calm.combat.buildSeconds + cap * calm.units.shield.spawnSeconds + 5) * calm.tickRate));
+    run(s, Math.round(((calm.combat.armyBuildSeconds ?? calm.combat.buildSeconds) + cap * calm.units.shield.spawnSeconds + 5) * calm.tickRate));
     expect(s.units.length).toBe(cap);
     run(s, 600);
     expect(s.units.length).toBe(cap);
@@ -693,7 +695,7 @@ describe('the AI at war', () => {
     expect(militaryOrder(s, calm, colony)).toBeNull();
   });
 
-  it('calls its army home when enemy units mass near its tower', () => {
+  it('does not flip back to Hold when enemies reach its tower: units at home defend by themselves', () => {
     const s = arena();
     const colony = s.colonies[1];
     colony.order = 1;
@@ -701,7 +703,98 @@ describe('the AI at war', () => {
     for (let i = 0; i < 3; i++) spawn(s, 2, UnitType.Shield, 12.5, 4.5);
     expect(militaryOrder(s, calm, colony)).toBeNull();
     for (let i = 0; i < calm.ai.recallThreat; i++) spawn(s, 1, UnitType.Hound, 22.5, 6.5);
-    expect(militaryOrder(s, calm, colony)).toEqual({ type: 'order', owner: 2, target: 0 });
+    expect(militaryOrder(s, calm, colony)).toBeNull();
+  });
+
+  it('troops sent to a treasure chest drag it slowly home, and it pays out there', () => {
+    const s = arena();
+    const chest = at(15, 5);
+    s.feature[chest] = 2;
+    for (let i = 0; i < 3; i++) spawn(s, 2, UnitType.Shield, 20.5, 4.5 + i * 0.3);
+    const gold = s.colonies[1].gold;
+    const events: SimEvent[] = [];
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, events)).toBe(true);
+    expect(s.feature[chest]).toBe(0);
+    expect(s.loads).toHaveLength(1);
+    run(s, 100);
+    // Slowly: after ten seconds it has moved, but is not home yet.
+    expect(s.loads).toHaveLength(1);
+    expect(s.loads[0].x).toBeGreaterThan(15.6);
+    run(s, 900);
+    expect(s.loads).toHaveLength(0);
+    expect(s.colonies[1].gold).toBeGreaterThanOrEqual(gold + calm.map.treasureGold);
+  });
+
+  it('a Wild Lodge trains the beast native to the ground it stands on', () => {
+    const s = arena();
+    const c = placeBuilding(s, 22, 2, 2, Kind.Lodge);
+    s.biome[c] = 1; // snow
+    run(s, Math.ceil(calm.units.yeti.spawnSeconds * calm.tickRate) + 20);
+    expect(s.units.some((u) => u.owner === 2 && u.type === UnitType.Yeti)).toBe(true);
+  });
+
+  it('each climate brings storms of its own', () => {
+    const s = arena();
+    s.biome.fill(1); // all snow
+    enableDisasters(s, calm);
+    const kinds = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      s.nextDisaster = s.tick;
+      run(s, 1);
+      for (const d of s.disasters) kinds.add(d.kind);
+      s.disasters.length = 0;
+    }
+    expect(kinds.has('blizzard')).toBe(true);
+  });
+
+  it('every champion has a second, special attack', () => {
+    const tryChampion = (type: number) => {
+      const s = arena();
+      const hp = calm.units[Object.keys(calm.units).find((k) => k === ({ 32: 'warlord', 33: 'stormcaller', 34: 'ranger', 35: 'behemoth', 36: 'necromancer', 37: 'wyrmknight' } as Record<number, string>)[type])!].hp;
+      const champ: Unit = { id: s.nextUnitId++, owner: 2, type, x: 22.5, y: 5.5, hp, home: -2, cooldown: 0, facing: -1 };
+      s.units.push(champ);
+      // A crowd of foes some way off (not at its feet).
+      for (let i = 0; i < 4; i++) {
+        const foe = spawn(s, 1, UnitType.Shield, 18.5 + (i % 2) * 0.4, 4.5 + i * 0.4);
+        foe.hp = 5000;
+        foe.stunUntil = 1_000_000;
+      }
+      const events = run(s, 25);
+      return { s, champ, events };
+    };
+    expect(tryChampion(UnitType.Necromancer).s.units.some((u) => u.type === UnitType.Skeleton)).toBe(true);
+    expect(tryChampion(UnitType.Stormcaller).events.some((e) => e.type === 'shot' && e.style === 'meteor')).toBe(true);
+    expect(tryChampion(UnitType.Behemoth).events.some((e) => e.type === 'shot' && e.style === 'rock')).toBe(true);
+    expect(tryChampion(UnitType.Wyrmknight).events.some((e) => e.type === 'shot' && e.style === 'napalm')).toBe(true);
+    expect(tryChampion(UnitType.Ranger).events.filter((e) => e.type === 'shot' && e.style === 'arrow').length).toBeGreaterThan(5);
+    const { champ } = tryChampion(UnitType.Warlord);
+    expect(champ.leapUntil).toBeGreaterThan(0);
+  });
+
+  it('barbarian camps send a few guards on little raids against the nearest city', () => {
+    const s = arena();
+    s.mapType = 'wilds';
+    addCamp(s, calm, at(13, 1), 1);
+    s.camps[0].nextRaid = 1;
+    run(s, 3);
+    const raiders = s.units.filter((u) => u.owner === 0 && u.raid);
+    expect(raiders.length).toBe(2);
+    const start = raiders.map((u) => u.x);
+    run(s, 40);
+    expect(raiders.some((u, i) => Math.abs(u.x - start[i]) > 1)).toBe(true);
+  });
+
+  it('a unit on home ground turns on intruders even while its colony is attacking', () => {
+    const s = arena();
+    s.colonies[1].order = 1;
+    if (s.owner[at(22, 4)] !== 2) placeHouse(s, 22, 4, 2);
+    const guard = spawn(s, 2, UnitType.Shield, 22.5, 4.5);
+    const raider = spawn(s, 1, UnitType.Hound, 18.5, 8.5);
+    raider.stunUntil = 1_000_000;
+    const before = Math.hypot(guard.x - raider.x, guard.y - raider.y);
+    s.colonies[1].orderTick = -1000;
+    run(s, 10);
+    expect(Math.hypot(guard.x - raider.x, guard.y - raider.y)).toBeLessThan(before - 0.5);
   });
 
   it('waits on Hold until its army is nearly as big as its buildings allow', () => {

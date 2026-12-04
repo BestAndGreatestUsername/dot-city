@@ -668,6 +668,16 @@
   {
     "tier": 1,
     "effects": [],
+    "id": "wildlodge",
+    "age": 2,
+    "kind": "building",
+    "name": "Beasts of the Wild",
+    "text": "Unlocks the Wild Lodge: it trains the beast of the ground it stands on. Boar riders, yetis, camel archers, bog lurkers or bears.",
+    "unlock": "wildlodge"
+  },
+  {
+    "tier": 1,
+    "effects": [],
     "id": "wharf",
     "age": 1,
     "kind": "building",

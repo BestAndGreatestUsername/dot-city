@@ -564,7 +564,15 @@ describe('barbarian camps and champions', () => {
 
   it('an army sent against a camp destroys it, and its colony chooses a champion who guards the tower', () => {
     const s = campGame();
-    const weakest = s.camps.findIndex((c) => c.tier === 1);
+    // The closest of the weakest camps (troops fight any camp they pass on the way).
+    const me0 = s.colonies[0];
+    const [hx, hy] = [(me0.tower % s.width) + 1, ((me0.tower / s.width) | 0) + 1];
+    let weakest = -1;
+    s.camps.forEach((c, i) => {
+      if (c.tier !== 1) return;
+      const far = (k: number) => dist(s, hx, hy, ...campCentre(s, s.camps[k]));
+      if (weakest < 0 || far(i) < far(weakest)) weakest = i;
+    });
     expect(applyCommand(s, tuning, { type: 'raid', owner: 1, camp: weakest + 1 }, [])).toBe(true);
     let fell = false;
     for (let k = 0; k < 10 * 240 && !fell; k++) fell = run(s, 1, []).some((e) => e.type === 'campDestroyed' && e.camp === weakest && e.owner === 1);

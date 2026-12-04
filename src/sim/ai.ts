@@ -101,6 +101,7 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.TitanVault]: 0.25,
   [Kind.DragonRoost]: 0.25,
   [Kind.Dock]: 0.5,
+  [Kind.Lodge]: 0.6,
   [Kind.Shipyard]: 0.5,
   [Kind.DryDock]: 0.25,
 };
@@ -446,6 +447,12 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Frigate]: 6,
   [UnitType.Battleship]: 14,
   [UnitType.FishingBoat]: 0,
+  [UnitType.Skeleton]: 0,
+  [UnitType.BoarRider]: 3,
+  [UnitType.Yeti]: 5,
+  [UnitType.CamelArcher]: 2.5,
+  [UnitType.BogLurker]: 4,
+  [UnitType.Bear]: 6,
 };
 
 interface View {
@@ -1266,8 +1273,11 @@ export function chooseTarget(s: GameState, t: Tuning, colony: Colony, aggressor:
     for (const third of s.colonies) if (third.id !== colony.id && third.alive && third.order === other.id) others++;
     const lead = Math.max(0, Math.min(1.5, colonySize(other) / Math.max(1, average) - 1));
     const away = other.order > 0 && other.order !== colony.id ? 0.8 : 0;
+    // Size is only one reason among many: nearness, weak defences, a grudge, a rich prize and plain
+    // whim count as much, so the biggest city is not everyone's target every time.
+    const rich = Math.min(1, other.gold / 400);
     const score =
-      40 / (10 + far) + 6 / (4 + defence) + (other.id === aggressor ? 2 : 0) + (other.id === grudge ? 5 : 0) + 2 * lead + away - 0.3 * Math.max(0, others - 1) + 0.3 * nextFloat(s);
+      40 / (10 + far) + 10 / (4 + defence) + (other.id === aggressor ? 2 : 0) + (other.id === grudge ? 5 : 0) + 0.7 * lead + rich + away - 0.6 * Math.max(0, others - 1) + 0.9 * nextFloat(s);
     if (score > bestScore) {
       bestScore = score;
       best = other.id;
@@ -1315,7 +1325,6 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
   // In a coalition against the leader: keep pressing, whatever the losses, unless home is overrun.
   if (inCoalition(s, colony) && s.coalition) {
     const target = s.coalition.target;
-    if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
     return colony.order === target ? null : { type: 'order', owner: colony.id, target };
   }
   const holdAll: Command | null = colony.order === 0 && colony.campOrder === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
@@ -1326,7 +1335,6 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
   if (colony.campaign === War.Arming) return holdAll;
   if (colony.campaign === War.Marching) {
     const target = colony.campaignTarget;
-    if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
     if (colony.order !== target) {
       if (colony.order !== 0 || strength < a.attackMinStrength / 2) {
         // Called home (or nothing to march with): the campaign is over.
@@ -1347,16 +1355,17 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     const victim = s.colonies[colony.order - 1];
     // A tower about to fall is worth finishing, even with a battered army.
     const finishing = victim.alive && victim.towerHp < towerMaxHealth(t, victim) * 0.35 && strength >= a.attackMinStrength / 2;
+    // (Intruders at home are no reason to call the attack off: units still on home ground turn
+    // on them by themselves. Calling the whole army back and forth only made it dither.)
     const beaten = strength < colony.launchStrength * a.retreatShare && !finishing;
-    const needed = threat >= a.recallThreat;
-    if (beaten || needed || !s.aiAttacks) return { type: 'order', owner: colony.id, target: 0 };
+    if (beaten || !s.aiAttacks) return { type: 'order', owner: colony.id, target: 0 };
     return null;
   }
 
-  // Out against a barbarian camp: fall back if beaten there or needed at home.
+  // Out against a barbarian camp: fall back if beaten there.
   if (colony.campOrder > 0) {
     const camp = s.camps[colony.campOrder - 1];
-    if (!camp?.alive || strength < colony.launchStrength * a.retreatShare || threat >= a.recallThreat) return { type: 'order', owner: colony.id, target: 0 };
+    if (!camp?.alive || strength < colony.launchStrength * a.retreatShare) return { type: 'order', owner: colony.id, target: 0 };
   }
   if (colony.campOrder > 0) return warOrder(s, t, colony, strength, threat, aggressor, grudge);
   // A rival with fewer than two champions goes for a camp it clearly outmatches before war.
@@ -1414,6 +1423,34 @@ function warOrder(s: GameState, t: Tuning, colony: Colony, strength: number, thr
   return { type: 'order', owner: colony.id, target };
 }
 
+/**
+ * A rival at home with troops to spare sends a few to drag the nearest landmark home, or to pull
+ * against someone else's haul close by.
+ */
+function haulOrder(s: GameState, colony: Colony): Command | null {
+  if (colony.haul || colony.order > 0 || colony.campOrder > 0 || armyStrength(s, colony.id) < 6) return null;
+  const [tx, ty] = towerCentre(s, colony);
+  const w = s.width;
+  let best = -1;
+  let bestD = 18;
+  for (const l of s.loads) {
+    const d = dist(s, tx, ty, l.x, l.y);
+    if (d < bestD) {
+      bestD = d;
+      best = Math.floor(l.y) * w + Math.floor(l.x);
+    }
+  }
+  for (let c = 0; c < s.feature.length; c++) {
+    if (s.feature[c] === 0) continue;
+    const d = dist(s, tx, ty, (c % w) + 0.5, ((c / w) | 0) + 0.5);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best >= 0 ? { type: 'haul', owner: colony.id, cell: best } : null;
+}
+
 export function aiCommands(s: GameState, t: Tuning): Command[] {
   const commands: Command[] = [];
   const interval = Math.max(1, Math.round(t.ai.intervalSeconds * t.tickRate));
@@ -1430,6 +1467,10 @@ export function aiCommands(s: GameState, t: Tuning): Command[] {
     }
     if ((s.tick + id * 11) % orderInterval === 0) {
       const command = militaryOrder(s, t, colony);
+      if (command) commands.push(command);
+    }
+    if ((s.tick + id * 13) % (15 * t.tickRate) === 0) {
+      const command = haulOrder(s, colony);
       if (command) commands.push(command);
     }
   }

@@ -513,11 +513,11 @@ describe('the later ages: every new thing has its own job', () => {
     expect(1000 - tank.hp).toBeLessThanOrEqual(10 * (mg.damage ?? 0) * (unitTuning(calm, UnitType.Tank).armor ?? 1) + 1e-6);
   });
 
-  it('bombers fly over walls to the dearest buildings, each to a different one; only anti-air (and Center Towers) shoot them', () => {
+  it('bombers fly over walls to the dearest buildings, each to a different one; shells cannot touch them, anti-air hits them hard', () => {
     const s = board();
     s.colonies[0].order = 2;
     for (let y = 0; y < H; y++) place(s, 22, y, 2, Kind.Wall);
-    for (let y = 0; y < H; y++) place(s, 23, y, 2, Kind.Crossbow);
+    for (let y = 0; y < H; y++) place(s, 23, y, 2, Kind.Mortar);
     place(s, 30, 5, 2, Kind.Cannon);
     place(s, 30, 8, 2, Kind.Cannon);
     const bomber = unit(s, 1, UnitType.Bomber, 18.5, 5.5);
@@ -528,7 +528,13 @@ describe('the later ages: every new thing has its own job', () => {
     expect(bomber.target).toBeGreaterThanOrEqual(0);
     expect(wingman.target).not.toBe(bomber.target); // a squadron spreads its bombs
     events.push(...run(s, 80));
-    expect(bomber.hp).toBe(unitTuning(calm, UnitType.Bomber).hp); // crossbows cannot touch it
+    expect(bomber.hp).toBe(unitTuning(calm, UnitType.Bomber).hp); // mortar shells cannot touch it
+    // Crossbows (and every tower that shoots bolts or arrows) can.
+    const s3 = board();
+    place(s3, 15, 5, 1, Kind.Crossbow);
+    const target = unit(s3, 2, UnitType.Bomber, 17.5, 5.5, 1000);
+    defend(s3, 15);
+    expect(target.hp).toBeLessThan(1000);
     expect(events.some((e) => e.type === 'blast')).toBe(true);
 
     const s2 = board();
@@ -538,6 +544,22 @@ describe('the later ages: every new thing has its own job', () => {
     defend(s2, 15);
     expect(plane.hp).toBeLessThan(1000);
     expect(walker.hp).toBe(1000);
+  });
+
+  it('Hold does not call bombers or drones home: they cannot defend, so they keep striking', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    place(s, 30, 5, 2, Kind.Cannon);
+    place(s, 30, 8, 2, Kind.Cannon);
+    const bomber = unit(s, 1, UnitType.Bomber, 18.5, 5.5);
+    const drone = unit(s, 1, UnitType.Drone, 18.5, 7.5);
+    run(s, 2);
+    s.colonies[0].order = 0;
+    const before = bomber.x;
+    const events = run(s, 60);
+    expect(bomber.x).toBeGreaterThan(before); // still heading for the enemy, not home
+    expect(drone.hp <= 0 || drone.x > 18.5).toBe(true);
+    expect(events.some((e) => e.type === 'blast')).toBe(true);
   });
 
   it('artillery outranges every tower and shells only towers', () => {
