@@ -1071,3 +1071,38 @@ describe('timber', () => {
     expect(s.terrain[forest]).toBe(Terrain.Grass);
   });
 });
+
+describe('orders stick', () => {
+  it('troops already sent keep their target when the order changes; troops on Hold take the new one', () => {
+    const s = arena();
+    const out = spawn(s, 1, UnitType.Shield, 8.5, 4.5);
+    expect(order(s, 1, 2)).toBe(true);
+    run(s, 30);
+    expect(out.assign).toBe(2);
+    // Called home: the troop already out keeps marching on the rival.
+    expect(order(s, 1, 0)).toBe(true);
+    const x0 = out.x;
+    run(s, 40);
+    expect(out.assign).toBe(2);
+    expect(out.x).toBeGreaterThan(x0 + 1);
+    // A new troop raised on Hold stays free.
+    const fresh = spawn(s, 1, UnitType.Shield, 6.5, 4.5);
+    run(s, 10);
+    expect(fresh.assign ?? 0).toBe(0);
+  });
+});
+
+describe('anti-air', () => {
+  function skyTest(type: number): number {
+    const s = arena();
+    const bomber: Unit = { id: s.nextUnitId++, owner: 2, type: UnitType.Bomber, x: 14.5, y: 4.5, hp: calm.units.bomber.hp, home: -1, cooldown: 0, facing: 1, stunUntil: 1e9 };
+    s.units.push(bomber);
+    spawn(s, 1, type, 11.5, 4.5).hp = 1000;
+    run(s, 60);
+    return calm.units.bomber.hp - bomber.hp;
+  }
+  it('only anti-air troops (Archers) hit aircraft; other shooters leave them alone', () => {
+    expect(skyTest(UnitType.Musketeer)).toBe(0);
+    expect(skyTest(UnitType.Archer)).toBeGreaterThan(0);
+  });
+});

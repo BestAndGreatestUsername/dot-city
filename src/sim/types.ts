@@ -347,7 +347,7 @@ export interface UnitTuning {
   antiHeavy?: number;
   /** Tank, giant: share of damage taken from ordinary hits (small arms barely scratch them). */
   armor?: number;
-  /** Bomber: flies straight over everything; only anti-air and Center Towers can hit it. */
+  /** Bomber: flies straight over everything; only anti-air (towers, Archers, the Ranger) can hit it. */
   flies?: boolean;
   /** Artillery: only ever shells enemy towers. */
   towersOnly?: boolean;
@@ -377,7 +377,7 @@ export interface UnitTuning {
   mountains?: number;
   /** Stormcaller: extra foes its lightning jumps to. */
   jumps?: number;
-  /** Ranger: also shoots aircraft. */
+  /** Archer, Ranger: can hit aircraft (no other troops can). */
   antiAir?: boolean;
   /** Yeti: each blow chills its target to this share of its speed for two seconds. */
   chill?: number;
@@ -810,6 +810,11 @@ export interface Unit {
   patrol?: number;
   /** Bombers and drones: the colony they were last sent at, which they keep striking on Hold. */
   strikeAt?: number;
+  /**
+   * Where this unit was sent, kept until that target falls: a colony id, or minus a camp's
+   * order number (-1 for the first camp). 0 or unset: on Hold, free to take the next order.
+   */
+  assign?: number;
   /** Cosmetic: the tick this unit last fired (for recoil). */
   firedAt?: number;
   /** Warlord's leap: where it lands, and the tick it lands. */
@@ -837,6 +842,8 @@ export interface ColonyNav {
   seaHome?: Float32Array | null;
   /** Tick at which `home` was last rebuilt. */
   homeTick?: number;
+  /** Fields for targets some units are still committed to after the order changed (by assignment). */
+  held?: Map<number, ColonyNav>;
 }
 
 export interface Colony {

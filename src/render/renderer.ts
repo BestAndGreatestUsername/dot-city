@@ -26,6 +26,8 @@ export interface ViewOptions {
   hoverCamp?: number;
   /** The rival colony whose Center Tower is under the mouse (its id), or 0. */
   hoverTower?: number;
+  /** A ruin or chest under the mouse (its cell), lit up as something to click. */
+  hoverLandmark?: number;
   /** Show what each of the player's money and science buildings earns, over its roof. */
   showIncome?: boolean;
   /** Show the reach of every one of the player's towers at once. */
@@ -1025,6 +1027,43 @@ export class Renderer {
     }
   }
 
+  /**
+   * Corner brackets round one square, pulsing in and out: what a click on a landmark picks.
+   * With a flag, a pennant in that colour flies over it too (the one your troops are hauling).
+   */
+  private pickMark(now: number, x: number, y: number, size: number, colour: string, flag: boolean): void {
+    const g = this.ctx;
+    const ap = size / TILE;
+    const pad = Math.round((1 + (Math.floor(now / 200) % 2)) * ap);
+    const left = Math.round(x - pad);
+    const top = Math.round(y - pad);
+    const right = Math.round(x + size + pad);
+    const bottom = Math.round(y + size + pad);
+    const arm = Math.max(2, Math.round(3 * ap));
+    const thick = Math.max(1, Math.round(ap));
+    for (const [c, grow] of [[PAL.ink, thick], [colour, 0]] as Array<[string, number]>) {
+      g.fillStyle = c;
+      for (const [cx, cy, dx, dy] of [[left, top, 1, 1], [right - thick, top, -1, 1], [left, bottom - thick, 1, -1], [right - thick, bottom - thick, -1, -1]]) {
+        g.fillRect((dx > 0 ? cx : cx - arm + thick) - grow, cy - grow, arm + 2 * grow, thick + 2 * grow);
+        g.fillRect(cx - grow, (dy > 0 ? cy : cy - arm + thick) - grow, thick + 2 * grow, arm + 2 * grow);
+      }
+    }
+    if (!flag) return;
+    // A pole and a waving pennant above the load.
+    const px = Math.round(x + size * 0.5);
+    const py = Math.round(y - size * 0.55);
+    g.fillStyle = PAL.ink;
+    g.fillRect(px - thick, py - thick, thick * 3, Math.round(size * 0.6) + thick);
+    g.fillStyle = '#e8dcc0';
+    g.fillRect(px, py, thick, Math.round(size * 0.6));
+    const wave = Math.floor(now / 250) % 2;
+    g.fillStyle = PAL.ink;
+    g.fillRect(px + thick - thick, py - thick, Math.round(4 * ap) + 2 * thick, Math.round(3 * ap) + 2 * thick);
+    g.fillStyle = colour;
+    g.fillRect(px + thick, py, Math.round(4 * ap), Math.round(2 * ap));
+    g.fillRect(px + thick, py + Math.round(2 * ap), Math.round((3 - wave) * ap), Math.round(ap));
+  }
+
   /** A small two-colour bar: `share` of it filled. */
   private bar(x: number, y: number, width: number, share: number, color: string): void {
     const g = this.ctx;
@@ -1313,7 +1352,7 @@ export class Renderer {
       g.globalAlpha = 1;
     }
     this.drawAlarm(performance.now());
-    this.drawLandmarks(now, size, ox, oy);
+    this.drawLandmarks(now, size, ox, oy, view.hoverLandmark ?? -1);
     this.drawThreats(now, size, ox, oy);
     if (view.hover >= 0) this.drawCursor(now, view, cellX(view.hover), cellY(view.hover), size);
   }
@@ -1380,11 +1419,24 @@ export class Renderer {
   }
 
   /** A sparkle and a bobbing marker over each landmark still waiting to be claimed. */
-  private drawLandmarks(now: number, size: number, ox: number, oy: number): void {
+  private drawLandmarks(now: number, size: number, ox: number, oy: number, hover = -1): void {
     const s = this.state;
     const g = this.ctx;
     const z = this.zoom;
     const w = s.width;
+    // The one under the mouse: white brackets. The one your troops are hauling: brackets and a
+    // little flag in your colour, for as long as they are on it.
+    const mine = s.colonies[this.player - 1]?.haul ?? 0;
+    const team = COLONY[(this.player - 1) % COLONY.length];
+    const hx = hover >= 0 ? (hover % w) + 0.5 : NaN;
+    const hy = hover >= 0 ? ((hover / w) | 0) + 0.5 : NaN;
+    for (const load of s.loads) {
+      const lx = this.wx(load.x) * size - ox - size / 2;
+      const ly = this.wy(load.y) * size - oy - size / 2;
+      if (load.id === mine) this.pickMark(now, lx, ly, size, team.light, true);
+      else if (Math.hypot(load.x - hx, load.y - hy) < 1.6) this.pickMark(now, lx, ly, size, '#ffffff', false);
+    }
+    if (hover >= 0 && s.feature[hover] !== 0) this.pickMark(now, this.wx(hover % w) * size - ox, this.wy((hover / w) | 0) * size - oy, size, '#ffffff', false);
     // Landmarks being dragged home: the ruin or chest itself, jolting along, and a rope to each hauler.
     for (const load of s.loads) {
       const lx = this.wx(load.x) * size - ox;

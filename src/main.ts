@@ -264,7 +264,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Camp]: `${cap(Kind.Camp)} warriors. Cheap, and stronger in a crowd.`,
   [Kind.Barracks]: `${cap(Kind.Barracks)} shields. Towers aim at them first and do half damage. They hit weakly.`,
   [Kind.Kennel]: `${cap(Kind.Kennel)} hounds. Fast raiders that avoid fights and loot houses.`,
-  [Kind.Archery]: `${cap(Kind.Archery)} archers. Shoot troops from range; weak against buildings.`,
+  [Kind.Archery]: `${cap(Kind.Archery)} archers. Shoot troops and aircraft from range; weak against buildings.`,
   [Kind.SpearHall]: `${cap(Kind.SpearHall)} spearmen. Their spears go through whole rows of buildings.`,
   [Kind.Stable]: `${cap(Kind.Stable)} knights. Hunt down enemy troops with a hard charge.`,
   [Kind.Workshop]: `${cap(Kind.Workshop)} catapults. Hit buildings from far away. Never fight troops.`,
@@ -308,7 +308,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Warrior]: 'The mob: hits harder beside other warriors.',
   [UnitType.Shield]: 'The escort: towers shoot it first, and it takes half their damage.',
   [UnitType.Hound]: 'The raider: dodges fights and loots houses around the city.',
-  [UnitType.Archer]: 'The defender: shoots units from range; barely scratches buildings.',
+  [UnitType.Archer]: 'The defender: shoots units and aircraft from range; barely scratches buildings.',
   [UnitType.Spearman]: 'The line-breaker: hurls spears through rows of buildings.',
   [UnitType.Knight]: 'The hunter: rides down units, and goes for army buildings.',
   [UnitType.Catapult]: 'Lobs boulders at towers from beyond their reach.',
@@ -707,7 +707,7 @@ function buildOrders(): void {
     return button;
   };
   const hold = make(0, 'HOLD', null, true);
-  hold.title = "Keep your army home (or click your own tower). Click a rival's tower or a barbarian camp on the map to send it there.";
+  hold.title = "Keep your army home (or click your own tower). Click a rival's tower or a barbarian camp on the map to send it there. Troops already sent see their target through.";
   orders.append(hold);
   const rivals = state.colonies.filter((c) => c.id !== PLAYER && c.alive);
   if (rivals.length === 0) {
@@ -724,7 +724,7 @@ function buildOrders(): void {
   grid.className = 'order-grid';
   for (const colony of rivals) {
     const button = make(colony.id, colonyName(colony.id).toUpperCase(), COLONY[(colony.id - 1) % COLONY.length].main, false);
-    button.title = `Send your whole army against ${colonyName(colony.id)}`;
+    button.title = `Send your army against ${colonyName(colony.id)} (troops already sent keep their target)`;
     grid.append(button);
   }
   orders.append(label, grid);
@@ -2524,6 +2524,7 @@ function frame(now: number): void {
     hover,
     hoverCamp,
     hoverTower,
+    hoverLandmark: aiming && hoverCamp < 0 ? landmarkAt(hover) : -1,
     showEdge: settings.showEdge,
     toolKind: settings.tool,
     showRanges: settings.showRanges,

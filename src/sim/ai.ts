@@ -1380,14 +1380,15 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
  * A rival with time on its hands and an army to spare clears a barbarian camp, for a champion:
  * the nearest one its army clearly outmatches, stronger camps first when it can.
  */
-function campRaid(s: GameState, t: Tuning, colony: Colony, strength: number, threat: number): Command | null {
-  if (s.camps.length === 0 || !s.aiAttacks || threat > 0 || strength < t.ai.attackMinStrength) return null;
+function campRaid(s: GameState, _t: Tuning, colony: Colony, strength: number, threat: number): Command | null {
+  // Early: a small army that clearly outmatches a camp goes for it, long before any war.
+  if (s.camps.length === 0 || !s.aiAttacks || threat > 0 || strength < 6) return null;
   const [tx, ty] = towerCentre(s, colony);
   let best = -1;
   let bestScore = -Infinity;
   s.camps.forEach((camp, i) => {
     if (!camp.alive) return;
-    if (strength < campStrength(s, i, (type) => UNIT_WEIGHT[type] ?? 1) * 1.4) return;
+    if (strength < campStrength(s, i, (type) => UNIT_WEIGHT[type] ?? 1) * 1.25) return;
     const [cx, cy] = campCentre(s, camp);
     const score = camp.tier * 8 - dist(s, tx, ty, cx, cy);
     if (score > bestScore) {

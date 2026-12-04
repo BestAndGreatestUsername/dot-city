@@ -736,7 +736,8 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   const camps: Array<{ cell: number; tier: number }> = [];
   const campRng: RngHost = { rng: (seed ^ 0x5bd1e995) >>> 0 };
   const placed: Array<[number, number]> = towers.map((tw) => [(tw % w) + 1, ((tw / w) | 0) + 1]);
-  const want = Math.max(2, Math.min(6, colonies + 1));
+  // Few of them: about one for every two colonies.
+  const want = Math.max(2, Math.min(3, Math.floor((colonies + 1) / 2)));
   for (let k = 0; k < want; k++) {
     let best = -1;
     let bestGap = -1;
@@ -773,7 +774,33 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
       }
     }
     placed.push([bx + 1, by + 1]);
-    camps.push({ cell: best, tier: [3, 1, 2, 1, 2, 3][k] });
+    camps.push({ cell: best, tier: [2, 1, 3][k] });
+  }
+
+  // Every ruin and chest must be somewhere troops can walk to (not cut off by water or rock, nor
+  // walled in by a stockade): one that is not moves to the nearest open square that is.
+  const walkable = reach();
+  for (const [cx, cy] of placed.slice(towers.length)) for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+    const c = at(cx + dx, cy + dy);
+    if (c >= 0) walkable[c] = 0;
+  }
+  const campCell = (c: number) => placed.slice(towers.length).some(([cx, cy]) => Math.abs((c % w) - cx + 0.5) <= 1 && Math.abs(((c / w) | 0) - cy + 0.5) <= 1);
+  for (let c = 0; c < n; c++) {
+    if (features[c] === Feature.None || (walkable[c] && !campCell(c))) continue;
+    const kind = features[c];
+    features[c] = Feature.None;
+    let moved = false;
+    for (let r = 1; r <= 10 && !moved; r++) {
+      for (let dy = -r; dy <= r && !moved; dy++) {
+        for (let dx = -r; dx <= r && !moved; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const k = at((c % w) + dx, ((c / w) | 0) + dy);
+          if (k < 0 || !walkable[k] || campCell(k) || features[k] !== Feature.None || towers.some((tw) => Math.abs((k % w) - (tw % w) - 0.5) <= 3 && Math.abs(((k / w) | 0) - ((tw / w) | 0) - 0.5) <= 3)) continue;
+          features[k] = kind;
+          moved = true;
+        }
+      }
+    }
   }
 
   // 5. Climate. Each map leans warm one way and cold the other (a looping map has no poles, only

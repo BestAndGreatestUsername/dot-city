@@ -11,7 +11,7 @@ import { isAttacking, isProducer, towerRange, unitTuning } from './catalog';
 import { coastGoals, seaField, yardWater } from './sea';
 import { healthAt, isActive } from './health';
 import { cellAt, step } from './topo';
-import { Kind, Terrain, TOWER_SIZE, UnitType, type GameState, type Tuning, type UnitTuning } from './types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type ColonyNav, type GameState, type Tuning, type UnitTuning } from './types';
 
 /** Could a unit of this colony stand on this cell right now? */
 export function passableFor(s: GameState, c: number, owner: number): boolean {
@@ -232,29 +232,56 @@ export function refreshNav(s: GameState, t: Tuning): void {
       colony.nav.homeTick = s.tick;
     }
 
-    const roads = colony.mods.roads > 0;
-    // Sent against a barbarian camp: the way to the ground round its stockade.
-    const camp = colony.order === 0 && colony.campOrder > 0 ? s.camps[colony.campOrder - 1] : undefined;
-    colony.nav.camp = camp && camp.alive ? computeField(s, t, campRing(s, camp), { owner: colony.id, unit: t.units.shield, target: 0, roads }) : null;
     // Warships sail by fields of their own, over water only: home to their yards, out to the target's coast.
     const warships = s.units.some((u) => u.owner === colony.id && u.type !== UnitType.FishingBoat && unitTuning(t, u.type).naval === true);
     colony.nav.seaHome = warships ? seaField(s, yardWater(s, colony.id)) : null;
-    const target = colony.order > 0 ? s.colonies[colony.order - 1] : null;
-    colony.nav.sea = warships && target && target.alive ? seaField(s, coastGoals(s, target.id)) : null;
-    if (!target || !target.alive) {
-      colony.nav.tower = null;
-      colony.nav.rock = null;
-      colony.nav.raid = null;
-      continue;
-    }
-    colony.nav.tower = computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.shield, target: target.id, roads });
-    // Sappers get a field of their own that runs straight through mountains.
     const sappers = s.units.some((u) => u.owner === colony.id && u.type === UnitType.Sapper);
-    colony.nav.rock = sappers ? computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.sapper, target: target.id, rock: 4, roads }) : null;
-    const houses = raidGoals(s, t, target.id);
-    colony.nav.raid =
-      houses.length > 0 ? computeField(s, t, houses, { owner: colony.id, unit: t.units.hound, target: target.id, roads }) : null;
+    targetFields(s, t, colony, colony.nav, colony.order, colony.campOrder, warships, sappers);
+    // Units still out on an earlier order keep going there: fields for those targets too.
+    const now = orderCode(colony);
+    const held = new Map<number, ColonyNav>();
+    for (const u of s.units) {
+      const code = u.owner === colony.id && u.hp > 0 ? (u.assign ?? 0) : 0;
+      if (code === 0 || code === now || held.has(code)) continue;
+      const nav: ColonyNav = { tower: null, raid: null, home: colony.nav.home, seaHome: colony.nav.seaHome, homeTick: colony.nav.homeTick };
+      targetFields(s, t, colony, nav, code > 0 ? code : 0, code < 0 ? -code : 0, warships, sappers);
+      held.set(code, nav);
+    }
+    colony.nav.held = held;
   }
+}
+
+/** A colony's order as one number: the colony it attacks, minus the camp it raids, or 0 on Hold. */
+export function orderCode(colony: Colony): number {
+  return colony.order > 0 ? colony.order : colony.campOrder > 0 ? -colony.campOrder : 0;
+}
+
+/** Is the target behind this order code still standing? */
+export function targetStands(s: GameState, code: number): boolean {
+  if (code > 0) return s.colonies[code - 1]?.alive === true;
+  if (code < 0) return s.camps[-code - 1]?.alive === true;
+  return false;
+}
+
+/** The ways out to one target (a colony, or a camp), for a colony's units. */
+function targetFields(s: GameState, t: Tuning, colony: Colony, nav: ColonyNav, order: number, campOrder: number, warships: boolean, sappers: boolean): void {
+  const roads = colony.mods.roads > 0;
+  // Sent against a barbarian camp: the way to the ground round its stockade.
+  const camp = order === 0 && campOrder > 0 ? s.camps[campOrder - 1] : undefined;
+  nav.camp = camp && camp.alive ? computeField(s, t, campRing(s, camp), { owner: colony.id, unit: t.units.shield, target: 0, roads }) : null;
+  const target = order > 0 ? s.colonies[order - 1] : null;
+  nav.sea = warships && target && target.alive ? seaField(s, coastGoals(s, target.id)) : null;
+  if (!target || !target.alive) {
+    nav.tower = null;
+    nav.rock = null;
+    nav.raid = null;
+    return;
+  }
+  nav.tower = computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.shield, target: target.id, roads });
+  // Sappers get a field of their own that runs straight through mountains.
+  nav.rock = sappers ? computeField(s, t, target.towerCells, { owner: colony.id, unit: t.units.sapper, target: target.id, rock: 4, roads }) : null;
+  const houses = raidGoals(s, t, target.id);
+  nav.raid = houses.length > 0 ? computeField(s, t, houses, { owner: colony.id, unit: t.units.hound, target: target.id, roads }) : null;
 }
 
 export { unitTuning };

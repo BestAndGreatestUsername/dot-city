@@ -170,13 +170,15 @@ export function defeatColony(s: GameState, t: Tuning, colony: Colony, events: Si
     if (u.owner !== colony.id || u.hp <= 0) continue;
     u.hp = 0;
   }
-  // Whoever was attacking it plunders its treasury, shared between them, and stands down.
-  const victors = s.colonies.filter((other) => other.alive && other.order === colony.id);
+  // Whoever was attacking it (troops still on the way count) plunders its treasury, shared
+  // between them, and stands down.
+  const victors = s.colonies.filter((other) => other.alive && (other.order === colony.id || s.units.some((u) => u.owner === other.id && u.hp > 0 && u.assign === colony.id)));
   const plunder = Math.floor(colony.gold * t.combat.plunderShare);
   for (const other of victors) {
     other.gold += plunder / victors.length;
-    other.order = 0;
+    if (other.order === colony.id) other.order = 0;
   }
+  for (const u of s.units) if (u.assign === colony.id) u.assign = 0;
   colony.gold = 0;
   s.navDirty = true;
   events.push({ type: 'defeat', owner: colony.id, by: victors.map((v) => v.id), plunder: victors.length > 0 ? plunder : 0 });

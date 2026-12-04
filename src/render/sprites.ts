@@ -446,10 +446,11 @@ function colonySprites(c: ColonyColors): ColonySprites {
     // Champions and boats are only ever drawn from here (they have no entry of their own below).
     if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
     if (CHAMPIONS.includes(Number(type))) {
+      // Half red (the shadowed sides), half the team's own colour (the lit sides).
       const ring = (r: Sprite, l: Sprite): ChampionRing => ({
-        dark: [silhouette(r, '#7a1020'), silhouette(l, '#7a1020')],
-        rim: [silhouette(r, '#f0383c'), silhouette(l, '#f0383c')],
-        glint: [silhouette(r, '#ffb09a'), silhouette(l, '#ffb09a')],
+        dark: [silhouette(r, '#c81e28'), silhouette(l, '#c81e28')],
+        rim: [silhouette(r, c.main), silhouette(l, c.main)],
+        glint: [silhouette(r, c.light), silhouette(l, c.light)],
       });
       const [walkR, walkL] = unitsWalk[Number(type)];
       unitsOutline[Number(type)] = [ring(right, left), ring(walkR, walkL)];

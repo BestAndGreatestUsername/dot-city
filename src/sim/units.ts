@@ -32,10 +32,10 @@ import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
 import { raiseMountains } from './terrain';
-import { passableFor, solidFor, terrainSpeed } from './nav';
+import { orderCode, passableFor, solidFor, targetStands, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
-import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type ColonyNav, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
 import { haulWaypoint } from './hauls';
 import { campCentre, campGap, guardMaxHp, guardPost, hitCamp } from './camps';
 import { shoreWater, stepBoat } from './sea';
@@ -655,7 +655,20 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     }
   }
 
+  // A unit still out on an earlier order: its colony's order and paths are swapped to that target
+  // while it moves, and put back before the next unit.
+  let swapped: { colony: Colony; order: number; campOrder: number; nav: ColonyNav } | null = null;
+  const unswap = () => {
+    if (!swapped) return;
+    // (Its own target may have fallen meanwhile.)
+    swapped.colony.order = targetStands(s, swapped.order) ? swapped.order : 0;
+    swapped.colony.campOrder = targetStands(s, -swapped.campOrder) ? swapped.campOrder : 0;
+    swapped.colony.nav = swapped.nav;
+    swapped = null;
+  };
+
   for (const u of s.units) {
+    unswap();
     if (u.hp <= 0) continue;
     const def = unitTuning(t, u.type);
     // A juggernaut shrugs off every stun, chill, daze and fright.
@@ -701,6 +714,20 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     if (u.home <= -2) {
       stepChampion(s, t, u, def, colony, cooldownTicks, blocks, events);
       continue;
+    }
+
+    // Sent somewhere, a unit sees it through: a later order (Hold too) only moves units that
+    // were on Hold. Once its target falls it is free again.
+    if (u.assign && !targetStands(s, u.assign)) u.assign = 0;
+    const now = orderCode(colony);
+    if (!u.assign && now !== 0) u.assign = now;
+    if (u.assign && u.assign !== now) {
+      const held = colony.nav.held?.get(u.assign);
+      if (!held) s.navDirty = true;
+      swapped = { colony, order: colony.order, campOrder: colony.campOrder, nav: colony.nav };
+      colony.order = u.assign > 0 ? u.assign : 0;
+      colony.campOrder = u.assign < 0 ? -u.assign : 0;
+      colony.nav = held ?? { tower: null, raid: null, home: swapped.nav.home, seaHome: swapped.nav.seaHome };
     }
 
     // Boats keep to the water (sea.ts).
@@ -814,7 +841,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       // as they shoot; knights hunt from further still.
       // Anyone shooting at it from further off (a camp's archers, say) is answered too.
       const notice = Math.max(colony.order > 0 ? t.combat.aggroRange : t.combat.holdAggroRange, def.range ?? 0, def.hunt ?? 0);
-      const skyShot = def.shoots === true && !def.flamer && u.type !== UnitType.Tank && u.type !== UnitType.Flamer;
+      // Only anti-air troops (Archers, the Ranger) can hit aircraft; the rest leave them to towers.
+      const skyShot = def.antiAir === true;
       let foeDist = Infinity;
       forEachNearby(
         blocks,
@@ -823,7 +851,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         Math.max(notice, 7),
         (other) => {
           if (other.owner === u.owner || other.hp <= 0) return;
-          // Ranged troops shoot down aircraft in range too (boats stay out of the land fight).
+          // Anti-air troops shoot down aircraft in range too (boats stay out of the land fight).
           const above = offGround(t, other.type);
           if (above && !(skyShot && unitTuning(t, other.type).flies)) return;
           const d = dist(s, u.x, u.y, other.x, other.y);
@@ -1287,6 +1315,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     const goal = aim === cell ? best : aim;
     moveToward(s, t, u, (goal % w) + 0.5 + offsetX(u) * 0.6, ((goal / w) | 0) + 0.5 + offsetY(u) * 0.6, speed, separation(s, blocks, u));
   }
+  unswap();
 }
 
 /**
