@@ -1260,6 +1260,8 @@ export class Renderer {
     this.drawEffects(now, cellX, cellY, size, ox, oy);
 
     // Units: one small sprite each, mirrored to face the way they walk.
+    // Loads being dragged lie under the units, so a crew fighting over one stays in view.
+    this.drawLoads(now, size, ox, oy);
     this.drawUnits(now, size, ox, oy, onScreen);
     this.drawStuns(now, size, ox, oy);
 
@@ -1421,20 +1423,52 @@ export class Renderer {
     const g = this.ctx;
     const z = this.zoom;
     const w = s.width;
-    // The one under the mouse: white brackets. The one your troops are hauling: brackets and a
-    // little flag in your colour, for as long as they are on it.
+    // The one under the mouse: white brackets, over everything. (The one your troops are hauling
+    // has its own marker, under the units: see drawLoads.)
     const mine = s.colonies[this.player - 1]?.haul ?? 0;
-    const team = COLONY[(this.player - 1) % COLONY.length];
     const hx = hover >= 0 ? (hover % w) + 0.5 : NaN;
     const hy = hover >= 0 ? ((hover / w) | 0) + 0.5 : NaN;
     for (const load of s.loads) {
       const lx = this.wx(load.x) * size - ox - size / 2;
       const ly = this.wy(load.y) * size - oy - size / 2;
-      if (load.id === mine) this.pickMark(now, lx, ly, size, team.light, true);
-      else if (Math.hypot(load.x - hx, load.y - hy) < 1.6) this.pickMark(now, lx, ly, size, '#ffffff', false);
+      if (load.id !== mine && Math.hypot(load.x - hx, load.y - hy) < 1.6) this.pickMark(now, lx, ly, size, '#ffffff', false);
     }
     if (hover >= 0 && s.feature[hover] !== 0) this.pickMark(now, this.wx(hover % w) * size - ox, this.wy((hover / w) | 0) * size - oy, size, '#ffffff', false);
-    // Landmarks being dragged home: the ruin or chest itself, jolting along, and a rope to each hauler.
+    for (let c = 0; c < s.feature.length; c++) {
+      const f = s.feature[c];
+      if (f === 0) continue;
+      const x = (this.wx((c % w) + 0.5)) * size - ox;
+      const y = (this.wy(((c / w) | 0) + 0.5)) * size - oy;
+      if (x < -size || y < -size || x > this.canvas.width + size || y > this.canvas.height + size) continue;
+      const color = f === 1 ? PAL.void : PAL.gold;
+      const phase = (now / 600 + c * 0.37) % 1;
+      // A four-pointed twinkle that grows and fades above the landmark.
+      const k = Math.sin(phase * Math.PI);
+      const r = Math.max(1, Math.round(z * (1 + 1.5 * k)));
+      const px = Math.round(x + size * 0.3);
+      const py = Math.round(y - size * 0.55 - k * z * 2);
+      g.globalAlpha = 0.35 + 0.65 * k;
+      g.fillStyle = color;
+      g.fillRect(px - Math.floor(z / 2), py - r, Math.max(1, z), r * 2);
+      g.fillRect(px - r, py - Math.floor(z / 2), r * 2, Math.max(1, z));
+      g.fillStyle = PAL.paper;
+      g.fillRect(px - Math.floor(z / 2), py - Math.floor(z / 2), Math.max(1, z), Math.max(1, z));
+      g.globalAlpha = 1;
+    }
+  }
+
+  /** Landmarks being dragged home: the ruin or chest itself, jolting along, and a rope to each hauler. */
+  private drawLoads(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const g = this.ctx;
+    const z = this.zoom;
+    // The one your troops are hauling: brackets and a little flag in your colour, under the units
+    // so a fight over it stays in view.
+    const mine = s.colonies[this.player - 1]?.haul ?? 0;
+    const team = COLONY[(this.player - 1) % COLONY.length];
+    for (const load of s.loads) {
+      if (load.id === mine) this.pickMark(now, this.wx(load.x) * size - ox - size / 2, this.wy(load.y) * size - oy - size / 2, size, team.light, true);
+    }
     for (const load of s.loads) {
       const lx = this.wx(load.x) * size - ox;
       const ly = this.wy(load.y) * size - oy;
@@ -1480,27 +1514,6 @@ export class Renderer {
           }
         }
       }
-    }
-    for (let c = 0; c < s.feature.length; c++) {
-      const f = s.feature[c];
-      if (f === 0) continue;
-      const x = (this.wx((c % w) + 0.5)) * size - ox;
-      const y = (this.wy(((c / w) | 0) + 0.5)) * size - oy;
-      if (x < -size || y < -size || x > this.canvas.width + size || y > this.canvas.height + size) continue;
-      const color = f === 1 ? PAL.void : PAL.gold;
-      const phase = (now / 600 + c * 0.37) % 1;
-      // A four-pointed twinkle that grows and fades above the landmark.
-      const k = Math.sin(phase * Math.PI);
-      const r = Math.max(1, Math.round(z * (1 + 1.5 * k)));
-      const px = Math.round(x + size * 0.3);
-      const py = Math.round(y - size * 0.55 - k * z * 2);
-      g.globalAlpha = 0.35 + 0.65 * k;
-      g.fillStyle = color;
-      g.fillRect(px - Math.floor(z / 2), py - r, Math.max(1, z), r * 2);
-      g.fillRect(px - r, py - Math.floor(z / 2), r * 2, Math.max(1, z));
-      g.fillStyle = PAL.paper;
-      g.fillRect(px - Math.floor(z / 2), py - Math.floor(z / 2), Math.max(1, z), Math.max(1, z));
-      g.globalAlpha = 1;
     }
   }
 
