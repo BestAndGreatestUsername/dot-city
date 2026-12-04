@@ -64,6 +64,10 @@ body {
   cursor: crosshair;
 }
 
+#view.target {
+  cursor: pointer;
+}
+
 #view.panning {
   cursor: grabbing;
 }

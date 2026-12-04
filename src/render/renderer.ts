@@ -22,6 +22,8 @@ export interface ViewOptions {
   /** Kind of the selected building tool, or 0 for none. */
   toolKind: number;
   canConvertHover: boolean;
+  /** The barbarian camp under the mouse (index), or -1: it lights up to show it can be clicked. */
+  hoverCamp?: number;
   /** Show what each of the player's money and science buildings earns, over its roof. */
   showIncome?: boolean;
   /** Show the reach of every one of the player's towers at once. */
@@ -888,7 +890,7 @@ export class Renderer {
   }
 
   /** Barbarian camps: stockade, campfire and smoke, a banner for each tier, and the health left. */
-  private drawCamps(now: number, size: number, ox: number, oy: number, onScreen: (x: number, y: number) => boolean): void {
+  private drawCamps(now: number, size: number, ox: number, oy: number, onScreen: (x: number, y: number) => boolean, hoverCamp = -1): void {
     const s = this.state;
     if (s.camps.length === 0) return;
     const g = this.ctx;
@@ -944,6 +946,40 @@ export class Renderer {
       }
       this.campHp[i] = camp.hp;
       if (camp.hp < camp.maxHp - 0.5) this.bar(x + 2 * ap, y - 3 * ap, 2 * size - 4 * ap, camp.hp / camp.maxHp, PAL.bad);
+      // Under the mouse: blocky target brackets at its corners, pulsing in and out, and a
+      // crossed-swords mark over it, to show a click sends the army.
+      if (hoverCamp === i) {
+        const pad = Math.round((2 + Math.floor(now / 160) % 2) * ap);
+        const left = x - pad;
+        const top = y - pad;
+        const right = x + 2 * size + pad;
+        const bottom = y + 2 * size + pad;
+        const arm = Math.round(4 * ap);
+        const thick = Math.max(1, Math.round(ap));
+        const corner = (cx: number, cy: number, dx: number, dy: number, colour: string, grow: number): void => {
+          g.fillStyle = colour;
+          const hx = dx > 0 ? cx - grow : cx - arm + 1 - grow;
+          const vy = dy > 0 ? cy - grow : cy - arm + 1 - grow;
+          g.fillRect(hx, cy - grow, arm + 2 * grow, thick + 2 * grow);
+          g.fillRect(cx - grow, vy, thick + 2 * grow, arm + 2 * grow);
+        };
+        for (const [colour, grow] of [[PAL.ink, thick], ['#ffffff', 0]] as Array<[string, number]>) {
+          corner(left, top, 1, 1, colour, grow);
+          corner(right - thick, top, -1, 1, colour, grow);
+          corner(left, bottom - thick, 1, -1, colour, grow);
+          corner(right - thick, bottom - thick, -1, -1, colour, grow);
+        }
+        // Crossed swords, 7x7 art pixels, bobbing above the banners.
+        const swords = ['1000001', '0100010', '0010100', '0001000', '0010100', '1100011', '1100011'];
+        const sx = Math.round(x + size - 3.5 * ap);
+        const sy = Math.round(y - 11 * ap + (Math.floor(now / 300) % 2) * ap);
+        for (const [colour, grow] of [[PAL.ink, 1], ['#ffffff', 0]] as Array<[string, number]>) {
+          g.fillStyle = colour;
+          swords.forEach((row, ry) => {
+            for (let rx = 0; rx < 7; rx++) if (row[rx] === '1') g.fillRect(Math.round(sx + rx * ap) - grow * thick, Math.round(sy + ry * ap) - grow * thick, Math.ceil(ap) + 2 * grow * thick, Math.ceil(ap) + 2 * grow * thick);
+          });
+        }
+      }
     });
   }
 
@@ -1136,7 +1172,7 @@ export class Renderer {
       }
     }
 
-    this.drawCamps(now, size, ox, oy, onScreen);
+    this.drawCamps(now, size, ox, oy, onScreen, view.hoverCamp ?? -1);
     this.drawScorches(now, size, ox, oy);
     this.drawFires(now, size, ox, oy);
     this.drawGlints(now, size, ox, oy);

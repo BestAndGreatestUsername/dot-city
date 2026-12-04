@@ -2336,6 +2336,7 @@ function setupTitle(): void {
     'Tip: you only get a handful of discoveries a game. Specialise.',
     'Tip: a Hex Tower turns light enemies to your side.',
     'Tip: farms are free but fragile. Grow them in big blocks.',
+    'Tip: click a barbarian camp to send your army at it. Each one you destroy wins you a champion.',
     'Tip: in an Apocalypse, the dead rise just outside every city. Wall your edges.',
   ];
   $('title-foot').textContent = tips[Math.floor(Math.random() * tips.length)];
@@ -2511,8 +2512,12 @@ function frame(now: number): void {
     events.length = 0;
   }
 
+  // A live camp under the mouse (with no building tool out) lights up, and the cursor says "click".
+  const hoverCamp = settings.tool === 0 && !pointer.panning && me().alive ? campNear(hover) : -1;
+  canvas.classList.toggle('target', hoverCamp >= 0);
   renderer.draw(now, {
     hover,
+    hoverCamp,
     showEdge: settings.showEdge,
     toolKind: settings.tool,
     showRanges: settings.showRanges,
