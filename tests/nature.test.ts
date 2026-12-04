@@ -163,3 +163,40 @@ describe('disasters', () => {
     expect(fogFactor(s, calm, 30.5, 5.5)).toBe(1);
   });
 });
+
+describe('the restless dead', () => {
+  it('rise round every city at once (the same rule for all), more round a bigger city, and come for it', async () => {
+    const { stepHordes } = await import('../src/sim/hordes');
+    const s = board();
+    s.aiAttacks = true;
+    s.bots = [2];
+    // The second city is much bigger.
+    for (let x = 30; x <= 35; x++) for (let y = 3; y <= 8; y++) {
+      s.owner[at(x, y)] = 2;
+      s.kind[at(x, y)] = Kind.House;
+    }
+    s.colonies[1].houses += 36;
+    s.nextHorde = 1;
+    s.tick = 1;
+    const events: SimEvent[] = [];
+    stepHordes(s, calm, events);
+    const hordes = events.filter((e) => e.type === 'horde') as Extract<SimEvent, { type: 'horde' }>[];
+    expect(hordes.map((e) => e.target).sort()).toEqual([1, 2]);
+    const count = (id: number) => hordes.find((e) => e.target === id)!.count;
+    expect(count(2)).toBeGreaterThan(count(1));
+    const dead = s.units.filter((u) => u.owner === 0);
+    expect(dead.length).toBeGreaterThan(0);
+    expect(dead.every((u) => u.target === 1 || u.target === 2)).toBe(true);
+    expect(s.nextHorde).toBeGreaterThan(s.tick);
+  });
+
+  it('never rise when rivals are told not to attack', async () => {
+    const { stepHordes } = await import('../src/sim/hordes');
+    const s = board();
+    s.aiAttacks = false;
+    s.nextHorde = 1;
+    s.tick = 5;
+    stepHordes(s, calm, []);
+    expect(s.units.length).toBe(0);
+  });
+});

@@ -32,7 +32,7 @@ import { towerMaxHealth } from './health';
 import { researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
 import { colonySize, isGrowable, ownFarmNeighbours } from './state';
-import { inCoalition } from './coalition';
+import { inCoalition, massing } from './coalition';
 import { cellAt, deltaX, deltaY, dist, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type Command, type GameState, type Tuning } from './types';
 
@@ -1285,6 +1285,8 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
     return colony.order === target ? null : { type: 'order', owner: colony.id, target };
   }
+  // Massing for a coalition: hold everyone back so they all march at once.
+  if (massing(s, colony)) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
 
   const style = doctrineOf(colony);
   if (colony.order > 0) {

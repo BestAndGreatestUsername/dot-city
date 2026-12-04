@@ -47,7 +47,7 @@
     "researchSciencePerSecond": 0.2,
     "lumberGold": 3,
     "terrainHouseBonus": 0.5,
-    "sameKindDecay": 0.82
+    "copyPriceRise": 0.1
   },
   "buildings": {
     "wall": {
@@ -281,13 +281,13 @@
       "mech": true
     },
     "bomber": {
-      "hp": 120,
-      "speed": 3.4,
-      "damage": 120,
-      "cooldownSeconds": 8,
-      "cap": 3,
-      "spawnSeconds": 24,
-      "splash": 1.9,
+      "hp": 70,
+      "speed": 3,
+      "damage": 70,
+      "cooldownSeconds": 10,
+      "cap": 2,
+      "spawnSeconds": 30,
+      "splash": 1.4,
       "flies": true,
       "mech": true
     },
@@ -544,11 +544,11 @@
       300
     ],
     "levelArmy": [
-      0.9,
       1,
       1,
-      1.15,
-      1.35
+      1,
+      1,
+      1
     ],
     "coalition": {
       "leadRatio": [
@@ -558,7 +558,7 @@
         1.12,
         1
       ],
-      "warnSeconds": 25,
+      "warnSeconds": 30,
       "holdSeconds": 80,
       "firstSeconds": [
         900,
@@ -580,22 +580,48 @@
         2,
         3,
         4
-      ],
-      "warband": [
-        2,
-        3,
-        5,
-        7,
-        10
-      ],
-      "warbandPerLead": 4,
-      "fury": [
-        1,
-        1,
-        1.1,
-        1.25,
-        1.45
       ]
+    },
+    "hordes": {
+      "firstSeconds": [
+        600,
+        480,
+        390,
+        330,
+        270
+      ],
+      "everySeconds": [
+        330,
+        290,
+        250,
+        220,
+        180
+      ],
+      "base": [
+        3,
+        4,
+        5,
+        6,
+        8
+      ],
+      "perSize": [
+        0.012,
+        0.018,
+        0.025,
+        0.032,
+        0.04
+      ],
+      "growth": 0.25,
+      "bruteShare": [
+        0.08,
+        0.12,
+        0.16,
+        0.2,
+        0.25
+      ],
+      "mightPerMinute": 0.12,
+      "mightPerHorde": 0.15,
+      "maxDead": 220
     }
   },
   "unlockables": {
@@ -1087,11 +1113,11 @@
     },
     "ion": {
       "cost": 1500,
-      "health": 260,
-      "range": 13,
-      "damage": 420,
-      "splash": 1.8,
-      "cooldownSeconds": 14
+      "health": 420,
+      "range": 16,
+      "damage": 900,
+      "splash": 2.8,
+      "cooldownSeconds": 9
     },
     "greatlibrary": {
       "cost": 900,

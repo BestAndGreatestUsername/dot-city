@@ -672,7 +672,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // (Only colonies that have a Banner Hall can have a banner nearby: skip the search otherwise.)
     const banner = u.type !== UnitType.Bearer && colony.counts[Kind.BannerHall] > 0 && underBanner(s, t, blocks, u);
     const bearer = unitTuning(t, UnitType.Bearer);
-    const baseDamage = def.damage * colony.mods.unitDamage * (u.warband ?? 1) * rallyMultiplier(s, blocks, u, def) * (banner ? 1 + (bearer.auraDamage ?? 0) : 1);
+    const baseDamage = def.damage * colony.mods.unitDamage * rallyMultiplier(s, blocks, u, def) * (banner ? 1 + (bearer.auraDamage ?? 0) : 1);
     const speed = def.speed * (banner ? 1 + (bearer.auraSpeed ?? 0) : 1);
     const siege = (def.siege ?? 1) * colony.mods.siege;
     const vsUnits = def.vsUnits ?? 1;
@@ -1593,7 +1593,7 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
   const victim = prey as Unit | null;
   if (victim && best <= t.combat.meleeRange + 0.15) {
     if (u.cooldown === 0) {
-      victim.hp -= def.damage * (unitTuning(t, victim.type).armor ?? 1);
+      victim.hp -= def.damage * Math.sqrt(u.might ?? 1) * (unitTuning(t, victim.type).armor ?? 1);
       events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: victim.x, ty: victim.y, owner: 0, heavy: u.type === UnitType.Brute });
       u.cooldown = cooldownTicks;
     }
@@ -1609,7 +1609,7 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
       if (n < 0 || s.owner[n] === 0) continue;
       if (u.cooldown === 0) {
         if (s.kind[n] === Kind.Thorns) u.hp -= unlockTuning(t, Kind.Thorns)?.thorns ?? 0;
-        damageCell(s, t, n, def.damage * (def.siege ?? 1), events);
+        damageCell(s, t, n, def.damage * Math.sqrt(u.might ?? 1) * (def.siege ?? 1), events);
         events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: (n % w) + 0.5, ty: ((n / w) | 0) + 0.5, owner: 0, heavy: u.type === UnitType.Brute });
         u.cooldown = cooldownTicks;
       }

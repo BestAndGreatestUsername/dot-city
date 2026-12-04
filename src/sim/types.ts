@@ -434,8 +434,8 @@ export interface Tuning {
     lumberGold: number;
     /** Extra share of a house's gold when it touches a mountain (a quarry) or water (a fishing village). */
     terrainHouseBonus: number;
-    /** Each extra copy of one money or science building earns this much of the one before (markets and granaries excepted). */
-    sameKindDecay?: number;
+    /** Each copy of a money or science building costs this share more than the last (farms and markets excepted). */
+    copyPriceRise?: number;
   };
   buildings: {
     wall: BuildingTuning;
@@ -546,22 +546,32 @@ export interface Tuning {
     fortifiedTowers: number;
     /** By difficulty: rivals' units' health and damage. */
     levelArmy?: number[];
+    /** Hordes of the restless dead rising round every city (hordes.ts). Arrays are by difficulty. */
+    hordes?: {
+      firstSeconds: number[];
+      everySeconds: number[];
+      /** The dead per city: base + perSize × the city's size, then × (1 + growth × earlier hordes). */
+      base: number[];
+      perSize: number[];
+      growth: number;
+      /** Share of brutes in each horde. */
+      bruteShare: number[];
+      /** Health multiplier: (1 + mightPerMinute × minutes) × (1 + mightPerHorde × earlier hordes). */
+      mightPerMinute: number;
+      mightPerHorde: number;
+      maxDead: number;
+    };
     /** Coalitions against the leader (coalition.ts). Arrays are by difficulty. */
     coalition?: {
       /** The leader's size against the average of the rest before the others band together. */
       leadRatio: number[];
-      /** Seconds of warning between the coalition forming and marching. */
+      /** Seconds the members hold their troops back to mass them before marching together. */
       warnSeconds: number;
       /** Seconds the members keep pressing the attack, whatever their losses. */
       holdSeconds: number;
       firstSeconds: number[];
       everySeconds: number[];
       maxMembers: number[];
-      /** Free troops each member raises, plus this many per 100% the leader is ahead. */
-      warband: number[];
-      warbandPerLead: number;
-      /** War band troops' health and damage multiplier. */
-      fury: number[];
     };
   };
 }
@@ -670,8 +680,8 @@ export interface Unit {
   pathGoal?: number;
   pathStep?: number;
   pathTick?: number;
-  /** Raised for a coalition's war band: its health and damage are multiplied by this. */
-  warband?: number;
+  /** One of the restless dead from a horde: its health is this many times normal, its bite sqrt of it. */
+  might?: number;
   /** Healers and bearers on the attack: the id of the front-line fighter they keep with. */
   buddy?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
@@ -821,6 +831,10 @@ export interface GameState {
   /** Rivals banding together against the leader (see coalition.ts), and when the next one may form. */
   coalition: { target: number; members: number[]; launch: number; until: number; band: number } | null;
   nextCoalition: number;
+  /** Hordes of the restless dead risen so far (hordes.ts), when the next rises, and until when one walks. */
+  hordes: number;
+  nextHorde: number;
+  hordeUntil: number;
   /** The game mode (see modes.ts). */
   mode: 'conquest' | 'laststand' | 'goldrush' | 'apocalypse' | 'blitz' | 'sandbox';
   /** Apocalypse: waves of the dead so far, and the tick the next one rises. */
@@ -987,6 +1001,7 @@ export type SimEvent =
   | { type: 'teleport'; x0: number; y0: number; x1: number; y1: number; owner: number }
   /** Rivals band together against `target`: they gather (marching at `launch`), then march. */
   | { type: 'coalition'; phase: 'gather' | 'march'; target: number; members: number[]; launch: number }
+  | { type: 'horde'; n: number; target: number; count: number }
   /** A natural disaster begins, near colony `near` (0 if none). */
   | { type: 'disaster'; kind: DisasterKind; x: number; y: number; near: number }
   /** Napalm set the ground burning here (`wild`: twice as hot, next to a Flame Tower). */

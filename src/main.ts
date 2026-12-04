@@ -32,7 +32,7 @@ import {
   ECONOMY,
   SCIENCE,
 } from './sim/catalog';
-import { buildingYield, canAfford, costOf, crowds, earningAt, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
+import { buildingYield, canAfford, costOf, earningAt, rises, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
 import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
@@ -854,17 +854,13 @@ function noteEvents(): void {
       sound.play('warn', e.near === PLAYER ? 1 : 0.5);
       continue;
     }
-    if (e.type === 'coalition') {
-      const names = e.members.map((id) => colonyName(id)).join(', ');
-      const first = state.colonies[e.members[0] - 1];
-      const look: [number, number] | null = first ? [(first.tower % state.width) + 1, ((first.tower / state.width) | 0) + 1] : null;
-      const secs = Math.round((e.launch - state.tick) / tuning.tickRate);
+    // Coalitions come without warning: the rivals simply mass and strike together.
+    if (e.type === 'coalition') continue;
+    if (e.type === 'horde') {
+      // The dead rise round every city at once; only yours gets a message.
       if (e.target === PLAYER) {
-        if (e.phase === 'gather') showToast(`YOU'RE TOO STRONG: ${names.toUpperCase()} UNITE AGAINST YOU! THEY MARCH IN ${secs}s. MAN THE WALLS!`, true, look);
-        else showToast('THE COALITION MARCHES ON YOUR CITY! HOLD THEM OFF!', true, look);
+        showToast(`THE DEAD RISE AROUND EVERY CITY, AND ${e.count} COME FOR YOURS!`, true);
         sound.play('warn');
-      } else if (e.phase === 'gather') {
-        showToast(`${names.toUpperCase()} UNITE AGAINST ${colonyName(e.target).toUpperCase()}, THE LEADER`, false, look);
       }
       continue;
     }
@@ -1204,8 +1200,8 @@ const LEVEL_NOTES = [
   'Easy: rivals earn less, attack late, and rarely gang up on you. Learn the ropes.',
   'Normal: rivals play fair. Pull far ahead and they band together against you.',
   'Hard: rivals earn 30% more and team up against the leader every few minutes.',
-  'Brutal: rivals earn 70% more, field tougher troops, attack sooner and gang up often.',
-  'Nightmare: rivals earn 2.6x, start rich, field far tougher troops, and up to four of them hit you at once every few minutes. You were warned.',
+  'Brutal: rivals earn 70% more, start richer, attack sooner and gang up often.',
+  'Nightmare: rivals earn 2.6x, start rich, up to four of them hit you at once, and the dead rise often and in force.',
 ];
 
 function setMenuOpen(open: boolean): void {
@@ -1501,13 +1497,7 @@ function refreshHud(): void {
     b.classList.toggle('on', Number(b.dataset.target) === colony.order);
   });
 
-  // A coalition against the player: a countdown to the march, then the siege.
-  const k = state.coalition;
-  let siege = '';
-  if (k && k.target === PLAYER) {
-    siege = state.tick < k.launch ? ` · COALITION IN ${Math.ceil((k.launch - state.tick) / tuning.tickRate)}s` : ' · UNDER SIEGE';
-  }
-  setText('clock', clock(state.tick) + siege);
+  setText('clock', clock(state.tick));
   updateMusic();
   setText('age-name', tuning.ages[me().age - 1].name.toUpperCase());
   // A clear PAUSED badge, unless a card on screen already explains the pause.
@@ -1626,9 +1616,7 @@ function describe(cell: number): string {
       `<span class="tag ${categoryOf(toolHover)}">${categoryOf(toolHover).toUpperCase()}</span>` +
       `<span class="info-cost${poor}">${cost === 0 ? 'FREE' : `${cost} GOLD`}</span></div>` +
       `<div class="info-text">${KIND_NOTES[toolHover]}${
-        (ECONOMY.includes(toolHover) || SCIENCE.includes(toolHover)) && crowds(toolHover)
-          ? ' <i>Each extra one you own earns a little less.</i>'
-          : ''
+        rises(toolHover) ? ' <i>Each one costs 10% more than the last.</i>' : ''
       }</div>` +
       (chips ? `<div class="chips">${chips}</div>` : '') +
       `</div>`

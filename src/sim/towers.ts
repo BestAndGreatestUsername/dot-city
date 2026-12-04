@@ -616,7 +616,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         const splash = spec.splash ?? 1;
         fireShell(
           s,
-          { owner, x0: prey.x, y0: prey.y - 14, x: prey.x, y: prey.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, target: prey.id, falloff: 0.5, pierce: true, tower: true, hex: hex.owner, shot: 'ion', blast: 'emp' },
+          { owner, x0: prey.x, y0: prey.y - 14, x: prey.x, y: prey.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, target: prey.id, falloff: 0.25, pierce: true, tower: true, hex: hex.owner, shot: 'ion', blast: 'emp' },
           events,
         );
         reload = spec.cooldownSeconds ?? 1;

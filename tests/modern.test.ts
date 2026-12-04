@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { DOCTRINES } from '../src/sim/ai';
 import { isLocked, PRODUCERS, STARTERS, unitTuning } from '../src/sim/catalog';
-import { buildingYield, earningAt, sameKindShare } from '../src/sim/economy';
+import { buildingYield, costOf, earningAt } from '../src/sim/economy';
 import { damageCell, maxHealthAt } from '../src/sim/health';
 import { step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
@@ -79,10 +79,27 @@ describe('starter buildings', () => {
     place(s, 10, 8, 1, Kind.TradingPost);
     const linked = buildingYield(s, calm, a, 1, Kind.TradingPost).gold;
     expect(alone).toBeCloseTo(U.tradingpost.gold!, 5);
-    // No neighbour bonus: only the colony-wide diminishing return for owning three.
-    expect(linked).toBeCloseTo(U.tradingpost.gold! * sameKindShare(calm, Kind.TradingPost, 3), 5);
-    expect(sameKindShare(calm, Kind.TradingPost, 3)).toBeLessThan(1);
-    expect(sameKindShare(calm, Kind.Market, 9)).toBe(1);
+    expect(linked).toBeCloseTo(U.tradingpost.gold!, 5);
+  });
+
+  it('each money or science building costs 10% more than the last, but farms, markets and towers stay flat', () => {
+    const s = board();
+    s.colonies[0].mods.cost = 1;
+    const price = (kind: number) => costOf(s, calm, 1, kind);
+    const first = price(Kind.TradingPost);
+    place(s, 10, 5, 1, Kind.TradingPost);
+    place(s, 12, 5, 1, Kind.TradingPost);
+    expect(price(Kind.TradingPost)).toBe(Math.ceil(U.tradingpost.cost * 1.1 * 1.1));
+    expect(first).toBe(U.tradingpost.cost);
+    const granary = price(Kind.Granary);
+    place(s, 14, 5, 1, Kind.Granary);
+    expect(price(Kind.Granary)).toBeGreaterThan(granary);
+    const market = price(Kind.Market);
+    place(s, 16, 5, 1, Kind.Market);
+    expect(price(Kind.Market)).toBe(market);
+    const crossbow = price(Kind.Crossbow);
+    place(s, 10, 8, 1, Kind.Crossbow);
+    expect(price(Kind.Crossbow)).toBe(crossbow);
   });
 
   it('a Beacon Tower spots assassins for every tower around it', () => {

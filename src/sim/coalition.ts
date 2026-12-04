@@ -1,20 +1,16 @@
 // Coalitions: the push and pull of a long game.
 //
 // Whoever gets clearly ahead (by default the player) is never safe for long. Every few minutes
-// the rivals band together against the leader: a warning goes out, they mass for half a minute,
-// then every member marches on the leader at once, each with a free war band of furious troops
-// raised for the occasion (tougher and harder-hitting on higher difficulties, and bigger the
-// further ahead the leader is). They keep pressing for over a minute before any of them gives up.
-// So towers and walls matter all game long, not just at the start: a lead has to be defended.
+// the rivals band together against the leader: they hold their troops back for half a minute
+// to mass them, then every member marches on the leader at once and keeps pressing for over a
+// minute before any of them gives up. They get nothing the player could not have: the same
+// armies they built, just aimed together. So towers and walls matter all game long, not just
+// at the start: a lead has to be defended.
 
-import { PRODUCES, unitMaxHp, unitTuning } from './catalog';
 import { nextFloat } from './rng';
 import { colonySize } from './state';
 import { dist } from './topo';
-import { TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning } from './types';
-
-/** Support and one-of-a-kind units never join a war band. */
-const NOT_IN_BANDS: number[] = [UnitType.Monk, UnitType.Bearer, UnitType.Engineer];
+import { TOWER_SIZE, type Colony, type GameState, type SimEvent, type Tuning } from './types';
 
 function centre(s: GameState, c: Colony): [number, number] {
   return [(c.tower % s.width) + TOWER_SIZE / 2, ((c.tower / s.width) | 0) + TOWER_SIZE / 2];
@@ -38,6 +34,12 @@ export function inCoalition(s: GameState, colony: Colony): boolean {
   return !!k && s.tick >= k.launch && s.tick < k.until && k.members.includes(colony.id);
 }
 
+/** Is this colony holding its troops back to mass them for a coalition's march? */
+export function massing(s: GameState, colony: Colony): boolean {
+  const k = s.coalition;
+  return !!k && s.tick < k.launch && k.members.includes(colony.id);
+}
+
 export function stepCoalition(s: GameState, t: Tuning, events: SimEvent[]): void {
   const k = t.ai.coalition;
   if (!k || !s.aiAttacks || s.bots.length === 0 || s.mode === 'laststand' || s.mode === 'apocalypse' || s.mode === 'sandbox') return;
@@ -48,14 +50,13 @@ export function stepCoalition(s: GameState, t: Tuning, events: SimEvent[]): void
   const c = s.coalition;
   if (c) {
     const target = s.colonies[c.target - 1];
-    // March: every member turns on the leader, each with a war band at its gates.
+    // March: every member turns on the leader at once.
     if (s.tick === c.launch && target.alive) {
       const members = c.members.filter((id) => s.colonies[id - 1].alive);
       for (const id of members) {
         const m = s.colonies[id - 1];
         m.order = target.id;
         m.launchStrength = Number.MAX_SAFE_INTEGER;
-        raiseBand(s, t, m, c.band);
       }
       s.navDirty = true;
       s.navTick = -1000000;
@@ -83,50 +84,9 @@ export function stepCoalition(s: GameState, t: Tuning, events: SimEvent[]): void
     s.nextCoalition = s.tick + 20 * rate;
     return;
   }
-  const band = Math.round((k.warband[level] ?? 3) + k.warbandPerLead * Math.max(0, lead - 1));
   const launch = s.tick + Math.round(k.warnSeconds * rate);
-  s.coalition = { target: leader.id, members, launch, until: launch + Math.round(k.holdSeconds * rate), band };
+  s.coalition = { target: leader.id, members, launch, until: launch + Math.round(k.holdSeconds * rate), band: 0 };
   const every = k.everySeconds[level] ?? 300;
   s.nextCoalition = launch + Math.round(every * (0.85 + 0.3 * nextFloat(s)) * rate);
   events.push({ type: 'coalition', phase: 'gather', target: leader.id, members, launch });
-}
-
-/** A war band: free, furious troops of the kinds this colony raises, gathered at its tower. */
-function raiseBand(s: GameState, t: Tuning, m: Colony, size: number): void {
-  const fury = t.ai.coalition?.fury[s.aiLevel] ?? 1;
-  const kinds: number[] = [];
-  for (const key of Object.keys(PRODUCES)) {
-    const kind = Number(key);
-    const type = PRODUCES[kind];
-    const def = unitTuning(t, type);
-    if (m.counts[kind] > 0 && !NOT_IN_BANDS.includes(type) && !def.flies && !def.noFight && def.cap > 1) kinds.push(type);
-  }
-  if (kinds.length === 0) kinds.push(UnitType.Warrior);
-  const [cx, cy] = centre(s, m);
-  for (let i = 0; i < size; i++) {
-    const type = kinds[i % kinds.length];
-    const hp = unitMaxHp(t, m, type) * fury;
-    const a = nextFloat(s) * Math.PI * 2;
-    s.units.push({
-      id: s.nextUnitId++,
-      owner: m.id,
-      type,
-      x: cx + Math.cos(a) * 0.8,
-      y: cy + Math.sin(a) * 0.8,
-      hp,
-      home: -1,
-      cooldown: 0,
-      facing: 1,
-      noChaseUntil: 0,
-      slowUntil: 0,
-      slowFactor: 1,
-      lastHp: hp,
-      spearReady: 0,
-      charge: 0,
-      vx: 0,
-      vy: 0,
-      target: -1,
-      warband: fury,
-    });
-  }
 }

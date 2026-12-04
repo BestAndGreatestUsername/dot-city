@@ -121,6 +121,8 @@ const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560,
 const HARVEST_MS = 8000;
 /** Big units that plod with a slow, heavy step. */
 const HEAVY_GAIT: number[] = [UnitType.Giant, UnitType.Brute, UnitType.Titan, UnitType.Golem, UnitType.Elephant, UnitType.Juggernaut, UnitType.Mech];
+/** Machines: they smoke and burn when badly hurt, instead of bleeding. */
+const MACHINES: number[] = [UnitType.Tank, UnitType.Mech, UnitType.Artillery, UnitType.Bomber, UnitType.Gunship, UnitType.Drone, UnitType.Ram, UnitType.Catapult];
 /** Foot soldiers that glance about while they wait. */
 const LOOKERS: number[] = [UnitType.Warrior, UnitType.Archer, UnitType.Spearman, UnitType.Musketeer, UnitType.Sniper, UnitType.Rocketeer, UnitType.Flamer, UnitType.Monk, UnitType.Engineer, UnitType.Mage, UnitType.Shield];
 
@@ -160,6 +162,11 @@ export class Renderer {
   private player = 1;
   private effects: Effect[] = [];
   private shots: Shot[] = [];
+  /** Little scenes of their own: souls rising, buildings collapsing in dust, fireworks... */
+  private fx: { kind: 'soul' | 'dust' | 'pop' | 'firework'; x: number; y: number; start: number; life: number; color: string; color2: string; seed: number }[] = [];
+  /** A flock crossing high over the map, in screen space. */
+  private flock: { x: number; y: number; vx: number; vy: number; start: number; n: number } | null = null;
+  private nextFlock = 0;
   /** Muzzle flashes where a tower or a unit just fired. */
   private muzzles: { x: number; y: number; start: number; style: string; dx: number; dy: number }[] = [];
   /** Cells that have taken damage and should show a health bar. */
@@ -450,6 +457,8 @@ export class Renderer {
           this.building.delete(e.cell);
           effect('puff', -1, (e.cell % this.state.width) + 0.5, ((e.cell / this.state.width) | 0) + 0.5);
           this.burst((e.cell % this.state.width) + 0.5, ((e.cell / this.state.width) | 0) + 0.5, 12, [PAL.stoneLight, PAL.stoneDark, PAL.trunk, PAL.ground], now, 2.6, 1);
+          // It comes down in a rolling cloud of dust.
+          this.fx.push({ kind: 'dust', x: (e.cell % this.state.width) + 0.5, y: ((e.cell / this.state.width) | 0) + 0.6, start: now, life: e.kind === Kind.House ? 700 : 1000, color: PAL.stoneLight, color2: PAL.ground, seed: e.cell });
           if (e.kind !== Kind.House) this.shake(now, 1, 120, (e.cell % this.state.width) + 0.5, ((e.cell / this.state.width) | 0) + 0.5);
           break;
         case 'clear':
@@ -461,14 +470,21 @@ export class Renderer {
           // current game speed, so the explosion (sent when it lands) meets it on arrival.
           this.shots.push({ start: now, style, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, ms: e.ticks ? e.ticks * this.tickMs : undefined });
           if (!e.ticks && (style === 'cannon' || style === 'rock' || style === 'magic')) landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
-          this.muzzles.push({ x: e.x0, y: e.y0, start: now, style, dx: e.x1 - e.x0, dy: e.y1 - e.y0 });
+          if (style !== 'ion') this.muzzles.push({ x: e.x0, y: e.y0, start: now, style, dx: e.x1 - e.x0, dy: e.y1 - e.y0 });
           if (style === 'cannon' || style === 'mortar' || style === 'rock') {
             // A heavy gun: a gout of smoke rolls off the muzzle, and the ground thumps.
             this.burst(e.x0, e.y0 - 0.4, style === 'rock' ? 3 : 7, [PAL.stoneLight, PAL.paper, PAL.stoneDark], now, 0.9, -0.5);
             if (style === 'mortar') this.shake(now, 1, 90, e.x0, e.y0);
           } else if (style === 'missile' || style === 'rocket' || style === 'sam') {
             this.burst(e.x0, e.y0 - 0.2, 6, [PAL.stoneLight, PAL.paper, PAL.fireLight], now, 1.1, -0.2);
-          } else if (style === 'ion' || style === 'laser' || style === 'tesla') {
+          } else if (style === 'ion') {
+            // The orbital strike lands: a spray of light, a scorched crater, and the ground shakes.
+            const delay = e.ticks ? e.ticks * this.tickMs : SHOT_MS.ion;
+            this.burst(e.x1, e.y1, 36, [PAL.science, PAL.scienceLight, '#ffffff', PAL.ice], now + delay * 0.6, 4.2, -0.3);
+            this.burst(e.x1, e.y1, 14, [PAL.rockMid, PAL.rockDark, PAL.stoneLight], now + delay * 0.6, 3, 1.4);
+            this.shake(now + delay * 0.6, 2, 420, e.x1, e.y1);
+            this.scorches.push({ x: e.x1, y: e.y1, r: 2.4, start: now + delay * 0.6, seed: Math.floor(now) % 997 });
+          } else if (style === 'laser' || style === 'tesla') {
             this.burst(e.x0, e.y0 - 0.5, 5, [PAL.science, PAL.scienceLight, '#ffffff'], now, 1.2, -0.6);
           }
           if (style === 'rail') this.burst(e.x0, e.y0 - 0.3, 6, [PAL.science, PAL.scienceLight, '#ffffff'], now, 1.6, 0);
@@ -563,8 +579,33 @@ export class Renderer {
           effect('puff', -1, e.x, e.y);
           const team = e.owner > 0 ? COLONY[(e.owner - 1) % COLONY.length] : HORDE;
           this.burst(e.x, e.y, 10, [team.main, team.dark, team.light, PAL.paper], now, 2.2, 1);
+          if (MACHINES.includes(e.unitType)) {
+            // A machine goes up in a fireball and a pall of smoke.
+            this.burst(e.x, e.y - 0.2, 14, [PAL.fire, PAL.fireLight, '#ffffff'], now, 2.8, 0.4);
+            this.burst(e.x, e.y - 0.3, 8, [PAL.ink, PAL.rockDark, PAL.stoneLight], now + 120, 0.8, -0.8);
+            effect('puff', -1, e.x, e.y - 0.2);
+          } else if (HEAVY_GAIT.includes(e.unitType) || e.unitType === UnitType.Titan) {
+            // A giant falls with a thud and a ring of dust.
+            this.fx.push({ kind: 'dust', x: e.x, y: e.y, start: now, life: 900, color: PAL.stoneLight, color2: PAL.ground, seed: e.x * 7 + e.y });
+            this.shake(now, 1, 160, e.x, e.y);
+          } else {
+            // Its spirit drifts up and away.
+            this.fx.push({ kind: 'soul', x: e.x, y: e.y, start: now + 120, life: 1100, color: team.light, color2: PAL.paper, seed: Math.floor(e.x * 13 + e.y * 7) });
+          }
           break;
         }
+        case 'age':
+          if (e.owner === this.player) {
+            // A new age: fireworks over the Center Tower.
+            const tower = this.state.colonies[e.owner - 1].tower;
+            const tx = (tower % this.state.width) + 1;
+            const ty = ((tower / this.state.width) | 0) + 1;
+            const colours = [PAL.gold, PAL.science, PAL.bad, PAL.holy, PAL.void, PAL.fireLight];
+            for (let i = 0; i < 7; i++) {
+              this.fx.push({ kind: 'firework', x: tx + (Math.random() - 0.5) * 3, y: ty, start: now + i * 320, life: 1700, color: colours[i % colours.length], color2: '#ffffff', seed: i * 31 + Math.floor(now) });
+            }
+          }
+          break;
         case 'strike': {
           const seen = this.seen.get(e.id);
           if (seen) {
@@ -811,6 +852,8 @@ export class Renderer {
     for (const c of this.building) {
       if (s.owner[c] === 0 || s.tick >= s.readyTick[c]) {
         this.building.delete(c);
+        // Finished: a ring of light and a few sparkles.
+        if (s.owner[c] !== 0) this.fx.push({ kind: 'pop', x: (c % s.width) + 0.5, y: ((c / s.width) | 0) + 0.5, start: now, life: 520, color: PAL.gold, color2: '#ffffff', seed: c });
         continue;
       }
       const x = cellX(c);
@@ -851,6 +894,7 @@ export class Renderer {
 
     this.drawScorches(now, size, ox, oy);
     this.drawFires(now, size, ox, oy);
+    this.drawGlints(now, size, ox, oy);
     this.drawEffects(now, cellX, cellY, size, ox, oy);
 
     // Units: one small sprite each, mirrored to face the way they walk.
@@ -892,6 +936,9 @@ export class Renderer {
     }
     this.drawHarvest(now, size, ox, oy);
     this.drawParticles(now, size, ox, oy);
+    this.drawFx(now, size, ox, oy);
+    this.drawCloudShadows(now, size, ox, oy);
+    this.drawFlock(now);
     this.drawFog(now, size, ox, oy);
     this.drawFloaters(now, size, ox, oy);
 
@@ -1249,7 +1296,7 @@ export class Renderer {
         g.fillRect(x + ((u.id * 3) % 4) * z, y - bob, z, z);
       }
       // Health, once it has been hurt.
-      const full = unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type) * (u.warband ?? 1);
+      const full = unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type) * (u.might ?? 1);
       const share = Math.max(0, u.hp / full);
       seen.trail = Math.max(share, seen.trail - 0.012);
       if (u.hp < full - 0.01) {
@@ -1413,22 +1460,226 @@ export class Renderer {
         break;
       }
     }
-    if (u.warband !== undefined) {
-      // A war band: red war paint, a pennant on a pole, and embers rising off it.
-      const wave = Math.floor(now / 150 + id) % 2;
-      for (let i = 0; i < 4; i++) dot(back * 2.5, -1 - i, PAL.ink);
-      dot(back * 2.5 + back, -4 + wave * 0.5, PAL.bad);
-      dot(back * 2.5 + back * 2, -4 + wave, PAL.bad);
-      dot(back * 2.5 + back, -3 + wave * 0.5, '#b03030');
-      for (let i = 0; i < 2; i++) {
-        const p = cyc(800, i * 400);
-        dot((i ? 1.5 : -2.5) + Math.sin(now / 120 + i) * 0.6, h * 0.6 - p * (h * 0.9), p < 0.4 ? PAL.fireLight : PAL.fire, 0.85 * (1 - p));
+    if (u.hp < unitMaxHp(this.tuning, this.state.colonies[u.owner - 1], u.type) * 0.3 && u.owner > 0) {
+      const p = cyc(700);
+      if (MACHINES.includes(u.type)) {
+        // A wrecked machine: it burns and pours black smoke.
+        dot(0, h * 0.4, Math.floor(now / 80 + id) % 2 ? PAL.fire : PAL.fireLight);
+        for (let i = 0; i < 3; i++) {
+          const q = cyc(900, i * 300);
+          dot(Math.sin(q * 4 + i) * 1.2, h * 0.3 - q * 8, q < 0.3 ? PAL.ink : PAL.rockDark, 0.75 * (1 - q));
+        }
+      } else {
+        // Badly hurt: it limps along trailing drops of blood.
+        dot(back * 1, h - 1 + p * 1.5, '#b03030', 0.8 * (1 - p));
+        g.globalAlpha = 0.5 * (1 - p);
+        g.fillStyle = '#b03030';
+        g.fillRect(Math.round(cx + back * 2 * ap), Math.round(feet - ap), px, px);
       }
-      g.globalAlpha = 0.18 + 0.1 * Math.sin(now / 200 + id);
-      g.fillStyle = PAL.bad;
-      g.fillRect(Math.round(cx - h * ap * 0.45), Math.round(feet - ap), Math.round(h * ap * 0.9), px);
     }
     g.globalAlpha = 1;
+  }
+
+  /** Souls, collapse dust, build pops and fireworks: drawn in whole art pixels. */
+  private drawFx(now: number, size: number, ox: number, oy: number): void {
+    if (this.fx.length === 0) return;
+    const g = this.ctx;
+    const z = this.zoom;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const block = (x: number, y: number, w: number, color: string, alpha: number) => {
+      g.globalAlpha = Math.max(0, Math.min(1, alpha));
+      g.fillStyle = color;
+      g.fillRect(Math.round(x - w / 2), Math.round(y - w / 2), w, w);
+    };
+    let kept = 0;
+    for (const f of this.fx) {
+      const age = now - f.start;
+      if (age > f.life) continue;
+      this.fx[kept++] = f;
+      if (age < 0) continue;
+      const p = age / f.life;
+      const cx = this.wx(f.x) * size - ox;
+      const cy = this.wy(f.y) * size - oy;
+      if (cx < -size * 4 || cy < -size * 6 || cx > W + size * 4 || cy > H + size * 4) continue;
+      if (f.kind === 'soul') {
+        // A little ghost: rises, sways and fades, its tail flickering.
+        const a = p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85;
+        const x = cx + Math.sin(p * 7 + f.seed) * size * 0.18;
+        const y = cy - p * size * 1.4 - size * 0.3;
+        const rows = ['.##.', '#o#o', '####', Math.floor(now / 120) % 2 ? '#.#.' : '.#.#'];
+        for (let r = 0; r < rows.length; r++) {
+          for (let c = 0; c < 4; c++) {
+            const ch = rows[r][c];
+            if (ch === '.') continue;
+            g.globalAlpha = 0.85 * a;
+            g.fillStyle = ch === 'o' ? PAL.ink : r === 0 ? f.color : f.color2;
+            g.fillRect(Math.round(x + (c - 2) * z), Math.round(y + (r - 2) * z), z, z);
+          }
+        }
+      } else if (f.kind === 'dust') {
+        // A ring of dust clouds rolling outward and up.
+        const ease = 1 - (1 - p) * (1 - p);
+        for (let i = 0; i < 9; i++) {
+          const ang = (i / 9) * Math.PI * 2 + f.seed;
+          const d = (0.2 + 0.95 * ease) * size;
+          const x = cx + Math.cos(ang) * d;
+          const y = cy + Math.sin(ang) * d * 0.5 - p * size * 0.35;
+          const w = Math.max(z, Math.round((3.2 - 2 * p) * z));
+          block(x, y, w, i % 2 ? f.color : f.color2, 0.8 * (1 - p));
+          block(x, y + w / 2, Math.max(1, Math.round(w / 2)), PAL.stoneDark, 0.5 * (1 - p));
+        }
+      } else if (f.kind === 'pop') {
+        // Finished building: a ring of light and twinkling corners.
+        this.ring(cx, cy, (0.2 + 0.55 * p) * size, z, f.color, 1 - p);
+        const twinkle = Math.floor(now / 70 + f.seed) % 2 === 0;
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const x = cx + Math.cos(ang) * size * (0.35 + 0.25 * p);
+          const y = cy + Math.sin(ang) * size * (0.35 + 0.25 * p) - p * size * 0.3;
+          block(x, y, z, twinkle ? f.color2 : f.color, 1 - p);
+          if (twinkle) {
+            block(x - z, y, z, f.color, 0.7 * (1 - p));
+            block(x + z, y, z, f.color, 0.7 * (1 - p));
+            block(x, y - z, z, f.color, 0.7 * (1 - p));
+            block(x, y + z, z, f.color, 0.7 * (1 - p));
+          }
+        }
+      } else {
+        // A firework: a rocket climbs with a spark trail, then bursts into a drooping pixel star.
+        const peak = size * (3.2 + (f.seed % 3) * 0.4);
+        if (p < 0.3) {
+          const q = p / 0.3;
+          const y = cy - q * peak;
+          for (let i = 0; i < 4; i++) block(cx + Math.sin(i + q * 9) * z * 0.5, y + i * z * 1.5, z, i === 0 ? f.color2 : PAL.fireLight, 1 - i * 0.25);
+        } else {
+          const q = (p - 0.3) / 0.7;
+          const ease = 1 - (1 - q) * (1 - q);
+          const by = cy - peak;
+          if (q < 0.12) block(cx, by, 4 * z, '#ffffff', 1 - q / 0.12);
+          for (let i = 0; i < 16; i++) {
+            const ang = (i / 16) * Math.PI * 2 + f.seed;
+            const r = size * 1.7 * ease * (i % 2 ? 1 : 0.75);
+            const x = cx + Math.cos(ang) * r;
+            const y = by + Math.sin(ang) * r + q * q * size * 0.9;
+            const twinkle = q > 0.6 && Math.floor(now / 60 + i) % 2 === 0;
+            if (twinkle) continue;
+            block(x, y, z, i % 3 === 0 ? f.color2 : f.color, 1 - q * 0.9);
+            block(cx + Math.cos(ang) * r * 0.82, by + Math.sin(ang) * r * 0.82 + q * q * size * 0.8, z, f.color, 0.45 * (1 - q));
+          }
+        }
+      }
+    }
+    this.fx.length = kept;
+    if (this.fx.length > 300) this.fx.splice(0, this.fx.length - 300);
+    g.globalAlpha = 1;
+  }
+
+  /** Sunlight glinting on water: a few sparkles come and go on the lakes and rivers in view. */
+  private drawGlints(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const g = this.ctx;
+    const z = this.zoom;
+    const viewW = this.canvas.width / size;
+    const viewH = this.canvas.height / size;
+    for (let i = 0; i < 36; i++) {
+      const period = 900 + (i % 5) * 140;
+      const phase = (now + i * 977) / period;
+      const k = Math.floor(phase);
+      const t = phase - k;
+      const rx = this.camX + (hash2(i, k, 11) - 0.5) * viewW;
+      const ry = this.camY + (hash2(i, k, 23) - 0.5) * viewH;
+      const cell = cellAt(s, Math.floor(rx), Math.floor(ry));
+      if (cell < 0 || s.terrain[cell] !== Terrain.Water) continue;
+      const x = Math.round(this.wx(rx) * size - ox);
+      const y = Math.round(this.wy(ry) * size - oy);
+      const a = Math.sin(t * Math.PI);
+      g.globalAlpha = 0.9 * a;
+      g.fillStyle = '#ffffff';
+      g.fillRect(x, y, z, z);
+      if (t > 0.3 && t < 0.7) {
+        g.globalAlpha = 0.5 * a;
+        g.fillStyle = PAL.ice;
+        g.fillRect(x - z, y, z, z);
+        g.fillRect(x + z, y, z, z);
+        g.fillRect(x, y - z, z, z);
+        g.fillRect(x, y + z, z, z);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** The shadows of a few fair-weather clouds drifting slowly over the land, dithered. */
+  private drawCloudShadows(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const shade = this.dither(PAL.ink, false);
+    const g = this.ctx;
+    g.globalAlpha = 0.22;
+    for (let i = 0; i < 4; i++) {
+      // Each cloud drifts east across the whole map, at its own pace and height.
+      const speed = 0.12 + i * 0.03;
+      const span = s.width + 16;
+      const x0 = ((hash2(s.seed, i, 3) * span + (now / 1000) * speed) % span) - 8;
+      const y0 = hash2(s.seed, i, 5) * s.height;
+      const rx = 3 + hash2(s.seed, i, 7) * 3;
+      const ry = rx * 0.6;
+      // Only bother with clouds near the view.
+      if (Math.abs(deltaX(s, this.camX, x0)) > this.canvas.width / size / 2 + rx + 2) continue;
+      if (Math.abs(deltaY(s, this.camY, y0)) > this.canvas.height / size / 2 + ry + 2) continue;
+      for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) {
+        for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+          const cx = Math.floor(x0) + dx;
+          const cy = Math.floor(y0) + dy;
+          const far = Math.hypot(dx / rx, dy / ry);
+          const lump = hash2(s.seed + i, Math.floor(cx / 2), Math.floor(cy / 2)) * 0.45;
+          if (far > 0.75 + lump) continue;
+          g.drawImage(shade, this.wx(cx) * size - ox, this.wy(cy) * size - oy);
+        }
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Now and then a flock of birds crosses high over the map, wings beating. */
+  private drawFlock(now: number): void {
+    const g = this.ctx;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    if (!this.flock && now > this.nextFlock) {
+      if (this.nextFlock > 0) {
+        const fromLeft = Math.random() < 0.5;
+        const speed = 60 + Math.random() * 40;
+        this.flock = { x: fromLeft ? -60 : W + 60, y: H * (0.15 + Math.random() * 0.6), vx: fromLeft ? speed : -speed, vy: (Math.random() - 0.5) * 20, start: now, n: 4 + Math.floor(Math.random() * 4) };
+      }
+      this.nextFlock = now + 20000 + Math.random() * 25000;
+    }
+    const f = this.flock;
+    if (!f) return;
+    const t = (now - f.start) / 1000;
+    const lx = f.x + f.vx * t;
+    const ly = f.y + f.vy * t;
+    if (lx < -200 || lx > W + 200) {
+      this.flock = null;
+      return;
+    }
+    const b = Math.max(2, Math.round(this.zoom * 0.75));
+    const dir = f.vx > 0 ? -1 : 1;
+    for (let i = 0; i < f.n; i++) {
+      // A loose V behind the leader.
+      const row = Math.ceil(i / 2);
+      const side = i % 2 ? 1 : -1;
+      const x = Math.round(lx + dir * row * 7 * b + Math.sin(now / 400 + i) * b);
+      const y = Math.round(ly + (i === 0 ? 0 : side * row * 4 * b) + Math.cos(now / 500 + i * 2) * b);
+      const up = Math.floor(now / 140 + i) % 2 === 0;
+      g.fillStyle = PAL.ink;
+      g.fillRect(x, y, b, b);
+      g.fillRect(x - b, y + (up ? -b : b), b, b);
+      g.fillRect(x + b, y + (up ? -b : b), b, b);
+      if (up) {
+        g.fillRect(x - 2 * b, y - 2 * b, b, b);
+        g.fillRect(x + 2 * b, y - 2 * b, b, b);
+      }
+    }
   }
 
   /** The flash at a gun's mouth (or a bowstring's twang) the moment it fires. */
@@ -1770,22 +2021,62 @@ export class Renderer {
         break;
       }
       case 'ion': {
-        // An orbital beam: a targeting square on the ground, then a column of light dropping onto it.
-        const [hx, hy] = along(p);
-        const blink = Math.floor(now / 80) % 2 === 0;
-        const r = Math.round(size * 0.45);
-        g.fillStyle = blink ? PAL.science : '#ffffff';
-        for (const [cx2, cy2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          g.fillRect(Math.round(ex + cx2 * r - (cx2 < 0 ? 0 : 2 * z)), Math.round(ey + cy2 * r * 0.6 - (cy2 < 0 ? 0 : z)), 2 * z, z);
+        // The orbital strike. First the lock-on: four brackets spin in and tighten round the
+        // target while a thin sighting laser flickers down from orbit. Then the beam slams down:
+        // a jagged, ink-edged column of cyan light with a white-hot core and a pale glow round it,
+        // and a white splash where it meets the ground.
+        const charge = Math.min(1, p / 0.55);
+        const blink = Math.floor(now / 60) % 2 === 0;
+        const r = size * (1.8 - 1.1 * charge);
+        const spin = charge * Math.PI;
+        for (let i = 0; i < 4; i++) {
+          const ang = spin + (i * Math.PI) / 2 + Math.PI / 4;
+          const bx = Math.round(ex + Math.cos(ang) * r);
+          const by = Math.round(ey + Math.sin(ang) * r * 0.6);
+          g.fillStyle = PAL.ink;
+          g.fillRect(bx - 2 * z, by - 2 * z, 4 * z, 4 * z);
+          g.fillStyle = blink ? PAL.science : '#ffffff';
+          g.fillRect(bx - z, by - z, 2 * z, 2 * z);
         }
-        const wide = Math.max(2, 2 * z);
-        g.fillStyle = PAL.ink;
-        g.fillRect(Math.round(sx - wide / 2 - half), Math.round(sy), wide + 2 * half, Math.round(hy - sy));
-        g.fillStyle = PAL.science;
-        g.fillRect(Math.round(sx - wide / 2), Math.round(sy), wide, Math.round(hy - sy));
-        g.fillStyle = '#ffffff';
-        g.fillRect(Math.round(sx - half / 2), Math.round(sy), Math.max(1, half), Math.round(hy - sy));
-        g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
+        // The crosshair at the centre.
+        g.fillStyle = charge >= 1 || blink ? PAL.bad : PAL.fireLight;
+        g.fillRect(Math.round(ex - 3 * z), Math.round(ey), 2 * z, z);
+        g.fillRect(Math.round(ex + 2 * z), Math.round(ey), 2 * z, z);
+        g.fillRect(Math.round(ex), Math.round(ey - 3 * z), z, 2 * z);
+        g.fillRect(Math.round(ex), Math.round(ey + 2 * z), z, 2 * z);
+        if (p < 0.55) {
+          if (blink) {
+            g.globalAlpha = 0.7;
+            g.fillStyle = PAL.science;
+            g.fillRect(Math.round(ex), Math.round(sy), Math.max(1, Math.round(half / 2)), Math.round(ey - sy));
+            g.globalAlpha = 1;
+          }
+          break;
+        }
+        const q = (p - 0.55) / 0.45;
+        const grow = Math.min(1, q * 5);
+        const wide = Math.max(3, Math.round(size * 0.8 * grow * (1 - q * 0.35)));
+        const top = Math.round(sy);
+        const height = Math.round(ey - sy);
+        g.globalAlpha = 0.3;
+        g.fillStyle = PAL.scienceLight;
+        g.fillRect(Math.round(ex - wide * 1.4), top, Math.round(wide * 2.8), height);
+        g.globalAlpha = 1;
+        // The column in stacked slabs, each nudged a pixel or so: it crackles instead of standing still.
+        const slab = 4 * z;
+        for (let yy = 0; yy < height; yy += slab) {
+          const jit = Math.floor(hash2(Math.floor(now / 50), yy, 7) * 3) - 1;
+          const left = Math.round(ex - wide / 2 + jit * z);
+          const h = Math.min(slab, height - yy);
+          g.fillStyle = PAL.ink;
+          g.fillRect(left - z, top + yy, wide + 2 * z, h);
+          g.fillStyle = PAL.science;
+          g.fillRect(left, top + yy, wide, h);
+          g.fillStyle = '#ffffff';
+          g.fillRect(Math.round(left + wide / 3), top + yy, Math.max(z, Math.round(wide / 3)), h);
+        }
+        this.disk(ex, ey, wide * 1.3, wide * 0.55, z, '#ffffff');
+        this.disk(ex, ey, wide * 0.8, wide * 0.35, z, PAL.scienceLight);
         break;
       }
       case 'flare': {

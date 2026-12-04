@@ -49,15 +49,19 @@ In every mode, taking every rival tower still wins, and losing your own still lo
 
 | Level | Rivals |
 | --- | --- |
-| Easy | earn 25% less, troops 10% weaker, take their time; a coalition only if you get far ahead, one rival at a time |
+| Easy | earn 25% less and take their time; a coalition only if you get far ahead, one rival at a time |
 | Normal | play fair; coalitions of two now and then |
-| Hard (default) | earn 30% more; a coalition every 4 to 5 minutes once you lead, each with a war band of 5+ furious troops |
-| Brutal | earn 70% more, start with 80 extra gold, troops 15% tougher, attack sooner; coalitions of three |
-| Nightmare | earn 2.6 times as much, start with 300 extra gold, troops 35% tougher, strike almost at once; four rivals gang up every 2 to 3 minutes with big war bands (+45% health and damage) |
+| Hard (default) | earn 30% more; a coalition every 4 to 5 minutes once you lead |
+| Brutal | earn 70% more, start with 80 extra gold, attack sooner; coalitions of three |
+| Nightmare | earn 2.6 times as much, start with 300 extra gold, strike almost at once; four rivals gang up every 2 to 3 minutes |
 
 ### Coalitions
 
-Getting ahead is never safe for long. Whoever leads the map (usually you) draws a coalition: the nearest rivals band together, a warning goes out with a countdown ("THEY MARCH IN 25s. MAN THE WALLS!", and a timer by the clock), and then they all march on the leader at once. Each brings a **war band**: free extra troops of the kinds it raises, marked with red war paint, a red pennant and rising embers, bigger the further ahead the leader is. They keep pressing for over a minute before they give up. This is when towers, walls and Shield Generators earn their keep. Coalitions never happen in Last Stand, Apocalypse or Sandbox.
+Getting ahead is never safe for long. Whoever leads the map (usually you) draws a coalition: the nearest rivals quietly hold their armies back for half a minute to mass them, then all march on the leader at once, with no warning, and keep pressing for over a minute before they give up. They get no free troops: only the armies they built, aimed together. This is when towers, walls and Shield Generators earn their keep. Coalitions never happen in Last Stand, Apocalypse or Sandbox.
+
+### The restless dead
+
+So that every city, however strong, has to hold its walls now and then: every few minutes (first after 4½ to 10 minutes, depending on difficulty, then every 3 to 5½) the dead claw out of the open ground just outside **every** living city at once, the same rule for you and every rival. Bigger cities draw bigger hordes, each horde is bigger than the last, and the dead get tougher as the game goes on (brutes among them), so a huge army in the field does not protect a city with no towers. They belong to nobody, bite anyone in reach and chew through whatever they touch. A message tells you how many are coming for you when they rise. Off when AI ATTACKS is off, and in Last Stand, Apocalypse and Sandbox.
 
 ## How it plays
 
@@ -126,7 +130,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Teleport Tower | research (Modern) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds, always onto ground they can walk back from (never an island or behind rock). |
 | Marksman Tower | research (Gunpowder) | Range 8, armour-piercing; picks off the back line first (monks, bearers, sappers, mages, catapults, artillery). |
 | Radar | research (Industrial) | Every tower within 3 squares reaches 2 squares further. |
-| Ion Cannon | **premium** research (Modern) | 1500 gold. Range 13. Every 14 seconds a beam from orbit drops onto the toughest enemy in reach: 420 damage through any armour, and half that to everything within 1.8 squares. A blinking target square marks where it will land. |
+| Ion Cannon | **premium** research (Modern) | 1500 gold, 420 health. Range 16. Every 9 seconds it locks on to the toughest enemy in reach (four brackets spin in round it while a sighting laser flickers down), then a crackling beam from orbit slams down: 900 damage through any armour, and most of that to everything within 2.8 squares. The ground shakes and is left scorched. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
 | Nuke Silo | **rare** research (Modern) | Every 150 seconds a nuclear warhead flattens everything within 4 squares of a random building of the colony you attack, armies included (the Center Tower only takes a share). 900 gold. |
 | Mortar Pit | research (Gunpowder) | Range 10 but nothing closer than 3: every 5.5 seconds lobs a shell (30 damage, splash 1.8) onto the thickest crowd it can see. Weak against anything that gets close. |
@@ -153,13 +157,13 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 
 ### Economy and science
 
-**Diminishing returns:** each extra copy of the same money or science building earns a little less than the one before (the second earns 82%, the third 67%...), so a city of twenty mines earns little more than six would. Farms, Markets and Granaries are exempt: they already reward good planning. Hovering a building on the hotbar says so, and the preview shows what one more would really earn.
+**Rising prices:** each money or science building costs 10% more than the last one of its kind you own (the 2nd costs 110%, the 5th 146%, the 10th 236%), so spamming one kind gets dear fast. Farms and Markets stay flat. Towers, walls and army buildings stay flat too. Hovering a building on the hotbar shows its current price and says so.
 
 | Building | Unlocked by | What it does |
 | --- | --- | --- |
 | Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.014 gold/s, +0.01 for every farm touching it: alone it earns two thirds of a house, in a full block nearly three houses. |
 | Research building | start | 0.2 science/s. |
-| Trading Post | start | 55 gold. A flat 0.08 gold/s (4.8 a minute) wherever it stands, no bonus from neighbours (each extra one earns a little less). Easy to place, so it earns little. |
+| Trading Post | start | 55 gold. A flat 0.08 gold/s (4.8 a minute) wherever it stands, no bonus from neighbours (each one costs 10% more than the last). Easy to place, so it earns little. |
 | Mine | research | Almost nothing on open ground (0.04 gold/s), +0.2 for every mountain around it: build it in the hills. |
 | Fishery | research | Almost nothing on dry land (0.04 gold/s), +0.14 for every water square around it: build it on the shore. |
 | Library | research | 0.3 science/s, +0.15 for every science building touching it. |
@@ -195,7 +199,7 @@ Units do not all march at the Center Tower. Some go for their own targets first:
 - **Rams** go for the towers.
 - **Assassins** slip past the towers for money and science buildings, and steer round enemy troops on the way: they only fight what catches up with them.
 - **Knights** ride down units and go for the army buildings that raise defenders.
-- **Bombers** each pick a different one of the dearest buildings, so a squadron spreads its bombs. Up to 3 per Airfield, 120 health, and each bomb does 120 damage in a wide blast (splash 1.9).
+- **Bombers** each pick a different one of the dearest buildings, so a squadron spreads its bombs.
 - **Monks, bearers and engineers** follow the most advanced fighter of their army, and hurry to catch up when they fall behind.
 
 Every unit changes a battle in its own way, with a clear strength and a clear weakness:
@@ -278,6 +282,11 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Shells hit when they land.** Cannon and mortar shells, boulders, artillery, tank shells, rockets, SAM missiles, napalm and fireballs do their damage at the moment the explosion shows, at any game speed.
 - **Muzzle flashes:** every tower and gun flashes a pixel star as it fires; cannons, mortars, ballistas, railguns and the Ion Cannon throw a shock ring, heavy guns belch smoke, launchers puff exhaust and energy towers crackle cyan.
 - **Units have character:** monks wear a halo and send up green crosses, mages have sparks orbiting them, assassins trail shadow, hounds weave as they run and kick up dust, knights gallop, giants, titans and juggernauts raise dust with every heavy step, tanks, mechs and guns puff exhaust, golems' runes glow, dragons drip embers, bombers and gunships leave contrails, drones blink, sappers' fuses fizz, snipers' scopes glint, flamethrowers' pilot lights flicker, engineers tinker, the dead shamble and drip, idle warriors hop, and foot soldiers look about while they wait.
+- **Badly hurt units** limp along trailing blood; badly hurt machines burn and pour black smoke.
+- **Deaths:** a fallen soldier's little ghost drifts up and away; machines go up in a fireball and smoke; giants, titans and other heavies fall with a thud and a ring of dust.
+- **Buildings** come down in a rolling cloud of dust, and finish building with a ring of gold light and twinkling sparkles.
+- **A new age** sets off fireworks over your Center Tower.
+- **The world is alive:** cloud shadows drift slowly over the land, sunlight glints on lakes and rivers, and now and then a flock of birds crosses high overhead.
 - **Support units keep up:** monks, bearers and engineers follow the front of the army rather than waiting at home.
 - **Burning ground** flickers where napalm landed; **stunned** units have stars circling over their heads.
 - **Range outlines:** placing or hovering any building that reaches an area (Market, Granary, Harbor, Causeway Works, Terraformer, Power Plant and more) outlines exactly the squares it reaches.
