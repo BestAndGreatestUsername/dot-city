@@ -706,7 +706,7 @@ function buildOrders(): void {
     return button;
   };
   const hold = make(0, 'HOLD', null, true);
-  hold.title = "Keep your army home. Click a rival's tower or a barbarian camp on the map to send it there.";
+  hold.title = "Keep your army home (or click your own tower). Click a rival's tower or a barbarian camp on the map to send it there.";
   orders.append(hold);
   const rivals = state.colonies.filter((c) => c.id !== PLAYER && c.alive);
   if (rivals.length === 0) {
@@ -1629,7 +1629,7 @@ function describe(cell: number): string {
     const health = `${Math.max(0, Math.ceil(healthAt(state, cell)))}/${Math.round(maxHealthAt(state, tuning, cell))} health.${dormant}`;
     if (kind === Kind.Tower) {
       const sent = me().order === owner && me().campOrder === 0;
-      const click = mine || !state.colonies[owner - 1]?.alive ? '' : sent ? ' Your army is on its way: click again to call it off.' : ' Click to send your army.';
+      const click = mine ? ' Click to call your army home (Hold).' : !state.colonies[owner - 1]?.alive ? '' : sent ? ' Your army is on its way: click again to call it off.' : ' Click to send your army.';
       return `<span><b>${who} Center Tower</b> — ${health} It shoots enemy units that come close. If it falls, the colony falls.${click}</span>`;
     }
     if (kind === Kind.Farm) {
@@ -2006,6 +2006,11 @@ function rivalTowerAt(cell: number): number {
   return owner;
 }
 
+/** Is this square part of the player's own Center Tower? */
+function ownTowerAt(cell: number): boolean {
+  return cell >= 0 && state.kind[cell] === Kind.Tower && state.owner[cell] === PLAYER;
+}
+
 /** A landmark (on the ground, or being dragged) at or right beside this square: the cell to haul from, or -1. */
 function landmarkAt(cell: number): number {
   if (cell < 0) return -1;
@@ -2066,6 +2071,10 @@ window.addEventListener('mouseup', (e) => {
       // Same as the ATTACK button for that colony; a second click calls the army home.
       const off = me().order === rival && me().campOrder === 0;
       applyCommand(state, tuning, { type: 'order', owner: PLAYER, target: off ? 0 : rival }, events);
+      syncControls();
+    } else if (ownTowerAt(cell)) {
+      // Your own tower: everyone home, on Hold.
+      applyCommand(state, tuning, { type: 'order', owner: PLAYER, target: 0 }, events);
       syncControls();
     }
   }
@@ -2496,7 +2505,8 @@ function frame(now: number): void {
   const aiming = settings.tool === 0 && !pointer.panning && me().alive;
   const hoverCamp = aiming ? campNear(hover) : -1;
   const hoverTower = aiming && hoverCamp < 0 ? rivalTowerAt(hover) : 0;
-  canvas.classList.toggle('target', hoverCamp >= 0 || hoverTower > 0 || (aiming && landmarkAt(hover) >= 0));
+  const calling = aiming && (me().order > 0 || me().campOrder > 0) && ownTowerAt(hover);
+  canvas.classList.toggle('target', hoverCamp >= 0 || hoverTower > 0 || calling || (aiming && landmarkAt(hover) >= 0));
   renderer.draw(now, {
     hover,
     hoverCamp,
