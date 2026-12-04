@@ -7,16 +7,22 @@
 //   Crater      a great ring of mountains around a lake basin, crossed at four passes
 //   Badlands    a maze of rocky ridges: sappers earn their keep
 //   Wildwood    deep forest everywhere: slow growth, rich timber
+//   Valleys     every colony starts in its own valley, walled by mountains, open at a pass
+//   Frozen North snow and pine forest, with frozen lakes
+//   Dune Sea    sand, palms and red mesas, with oases and a desert river
 //   Endless     the map loops at its edges
-// Every colony starts with the same amount of open land, but a different flavour beside it
-// (mountains for mines, a lake for fisheries, forest for timber, or open plains), and the map
-// carries landmarks worth expanding towards: Ancient Ruins (a free discovery) and Treasure
-// (a lump of gold), a few near each start and the richest in the contested ground between.
+// Every flat map is ringed by ocean. Every colony starts with the same amount of open land, but
+// a different flavour beside it (mountains for mines, a lake for fisheries, forest for timber,
+// or open plains), and the map carries landmarks worth expanding towards: Ancient Ruins (a free
+// discovery) and Treasure (a lump of gold), a few near each start and the richest in the
+// contested ground between, some of them inside hidden valleys or on islands in a lake.
+// Climate paints each square with a biome (temperate, snow, desert, marsh or autumn); biomes only
+// change how the map looks, never how it plays.
 
 import { hash2, nextFloat, nextInt, type RngHost } from './rng';
 import { Terrain, TOWER_SIZE, type Tuning } from './types';
 
-export const MAP_TYPES = ['continent', 'highlands', 'rivers', 'lakes', 'archipelago', 'crater', 'badlands', 'wildwood', 'endless'] as const;
+export const MAP_TYPES = ['continent', 'highlands', 'rivers', 'lakes', 'archipelago', 'crater', 'badlands', 'wildwood', 'valleys', 'tundra', 'desert', 'endless'] as const;
 export type MapType = (typeof MAP_TYPES)[number];
 export const MAP_NAMES: Record<MapType, string> = {
   continent: 'Continent',
@@ -27,11 +33,17 @@ export const MAP_NAMES: Record<MapType, string> = {
   crater: 'The Crater',
   badlands: 'Badlands',
   wildwood: 'Wildwood',
+  valleys: 'Hidden Valleys',
+  tundra: 'Frozen North',
+  desert: 'Dune Sea',
   endless: 'Endless World',
 };
 
 /** Landmarks on the map, until a city grows onto them. */
 export const Feature = { None: 0, Ruins: 1, Treasure: 2 } as const;
+
+/** How each square looks. Only the look: biomes never change the rules. */
+export const Biome = { Temperate: 0, Snow: 1, Desert: 2, Marsh: 3, Autumn: 4 } as const;
 
 /** What each colony finds beside its start. */
 export const FLAVOURS = ['mountains', 'lake', 'forest', 'plains'] as const;
@@ -44,6 +56,8 @@ export interface GeneratedMap {
   features: Uint8Array;
   /** Each colony's start flavour, by tower index. */
   flavours: string[];
+  /** The look of each square (see Biome). */
+  biome: Uint8Array;
 }
 
 /** A map type picked from the seed (Endless is only played when chosen). */
@@ -194,10 +208,37 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     waterShare = 0.06;
     mountainShare = 0.05;
     forestShare = 0.62;
+  } else if (type === 'valleys') {
+    // Gentle land between the valleys: the walls are raised around each start further down.
+    waterShare = 0.07;
+    mountainShare = 0.04;
+    forestShare = 0.26;
+  } else if (type === 'tundra') {
+    waterShare = 0.13;
+    mountainShare = 0.09;
+    forestShare = 0.34;
+  } else if (type === 'desert') {
+    // Few trees, scattered mesas and the odd oasis.
+    waterShare = 0.05;
+    mountainShare = 0.1;
+    forestShare = 0.1;
   }
   const waterLevel = quantile(elev, waterShare);
   const mountainLevel = quantile(elev, 1 - mountainShare);
   const forestLevel = quantile(moist, 1 - forestShare);
+  // Every flat map is ringed by ocean: the land sinks towards the edges along a ragged coast
+  // (after the levels are set, so the lakes and ranges inland stay as they were).
+  const shore = (x: number, y: number) => Math.min(x, y, w - 1 - x, h - 1 - y);
+  const rim = (c: number) => !wrap && shore(c % w, (c / w) | 0) < 2;
+  if (!wrap) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const ragged = shore(x, y) + (fbm(seed ^ 0x1c0a57, x / 6, y / 6, 2, 0) - 0.5) * 7;
+        const sink = Math.max(0, Math.min(1, 1 - (ragged - 2) / 6));
+        elev[y * w + x] -= 0.7 * sink ** 1.5;
+      }
+    }
+  }
   for (let c = 0; c < n; c++) {
     if (elev[c] < waterLevel) terrain[c] = Terrain.Water;
     else if (elev[c] > mountainLevel) terrain[c] = Terrain.Mountain;
@@ -273,7 +314,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   const candidates: Array<[number, number]> = [];
   // On a looping map anywhere will do; on a flat one, keep clear of the edges.
   // A continent's edges are ocean, so its colonies start further in.
-  const margin = wrap ? 0.03 : type === 'continent' ? 0.22 : 0.12;
+  const margin = wrap ? 0.03 : type === 'continent' || type === 'valleys' ? 0.2 : 0.13;
   for (let i = 0; i < 600; i++) candidates.push([margin + nextFloat(rng) * (1 - 2 * margin), margin + nextFloat(rng) * (1 - 2 * margin)]);
   const gapBetween = (p: [number, number], q: [number, number]) => Math.hypot(span(p[0], q[0], 1), span(p[1], q[1], 1));
   /** Greedy spread from one starting candidate; returns the layout and its closest pair. */
@@ -322,7 +363,9 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     let bestScore = -1;
     for (let y = cy - jitter; y <= cy + jitter; y++) {
       for (let x = cx - jitter; x <= cx + jitter; x++) {
-        if (x < 2 || y < 2 || x >= w - 3 || y >= h - 3) continue;
+        // Clear of the ocean rim, with room for the open ground around the tower.
+        const edge = wrap ? 2 : 7;
+        if (x < edge || y < edge || x >= w - edge - 1 || y >= h - edge - 1) continue;
         const c = y * w + x;
         // The tower is 2x2 with this cell as its top-left corner: all four must be open land.
         if (!open(c) || !open(c + 1) || !open(c + w) || !open(c + w + 1)) continue;
@@ -374,6 +417,30 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
   };
 
+  /** A ragged ring: true where a wall of radius `r` around (cx, cy) stands, given the angle. */
+  const wobble = (salt: number, angle: number, size: number) => (valueNoise(seed + salt, (angle / (Math.PI * 2) + 0.5) * 6, 0.5, 6) - 0.5) * size;
+  const sameAngle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  // 0. Hidden Valleys: every start sits in its own valley, walled in by mountains and open only
+  // at one or two passes (the same number for everyone). The first pass faces the middle.
+  if (type === 'valleys') {
+    const radius = 11;
+    const passes = 1 + (seed % 2);
+    towers.forEach((tower, i) => {
+      const tx = (tower % w) + 1;
+      const ty = ((tower / w) | 0) + 1;
+      const toward = Math.atan2(h / 2 - ty, w / 2 - tx);
+      const gaps = passes === 1 ? [toward] : [toward - 1.2, toward + 1.2];
+      disc(tx, ty, radius + 3, (c, d) => {
+        const a = Math.atan2(((c / w) | 0) - ty, (c % w) - tx);
+        const r = radius + wobble(i * 7 + 3, a, 3);
+        const pass = gaps.some((g) => sameAngle(a, g) * d < 1.6);
+        if (Math.abs(d - r) < 1.6) terrain[c] = pass ? Terrain.Grass : Terrain.Mountain;
+        else if (d < r && terrain[c] !== Terrain.Forest) terrain[c] = Terrain.Grass;
+      });
+    });
+  }
+
   // 1. Every start gets the same open ground around its tower, and a flavour beside it.
   const flavours: string[] = [];
   towers.forEach((tower, i) => {
@@ -413,8 +480,72 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
   });
 
-  // 2. Landmarks. Each colony has Ancient Ruins at the same distance from its tower...
+  // The ocean rim: the outermost squares of a flat map are always sea.
+  for (let c = 0; c < n; c++) {
+    if (!rim(c)) continue;
+    terrain[c] = Terrain.Water;
+    features[c] = Feature.None;
+  }
+
   const openLand = (c: number) => c >= 0 && (terrain[c] === Terrain.Grass || terrain[c] === Terrain.Forest);
+  const spanX = (a: number, b: number) => (wrap ? Math.min(Math.abs(a - b), w - Math.abs(a - b)) : Math.abs(a - b));
+  const spanY = (a: number, b: number) => (wrap ? Math.min(Math.abs(a - b), h - Math.abs(a - b)) : Math.abs(a - b));
+  /** The open square furthest from every one of `spots` (of a few hundred tried), and how far. */
+  const furthest = (spots: Array<[number, number]>, m: number): [[number, number] | null, number] => {
+    let best: [number, number] | null = null;
+    let bestGap = -1;
+    for (let tries = 0; tries < 300; tries++) {
+      const p: [number, number] = [Math.floor((m + nextFloat(rng) * (1 - 2 * m)) * w), Math.floor((m + nextFloat(rng) * (1 - 2 * m)) * h)];
+      if (!openLand(at(p[0], p[1]))) continue;
+      let gap = Infinity;
+      for (const q of spots) gap = Math.min(gap, Math.hypot(spanX(p[0], q[0]), spanY(p[1], q[1])));
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = p;
+      }
+    }
+    return [best, bestGap];
+  };
+
+  // Set pieces in the wild, out of everyone's way: a hidden valley walled by mountains, or an
+  // island in a lake joined to the shore by a causeway, each with a prize at its heart.
+  const pieces = [[0], [1], [0, 1], [0, 0]][(seed >>> 3) % 4];
+  const taken: Array<[number, number]> = towers.map((tw) => [(tw % w) + 1, ((tw / w) | 0) + 1]);
+  pieces.forEach((piece, k) => {
+    const [spot, gap] = furthest(taken, 0.16);
+    if (!spot || gap < 15) return;
+    taken.push(spot);
+    const [sx, sy] = spot;
+    const door = hash2(seed + 131, k, 9) * Math.PI * 2;
+    if (piece === 0) {
+      disc(sx, sy, 7.5, (c, d) => {
+        const a = Math.atan2(((c / w) | 0) - sy, (c % w) - sx);
+        const r = 5 + wobble(k * 11 + 41, a, 1.6);
+        const pass = sameAngle(a, door) * d < 1.2;
+        if (Math.abs(d - r) < 1.3) terrain[c] = pass ? Terrain.Grass : Terrain.Mountain;
+        else if (d < r) terrain[c] = d < 2.5 ? Terrain.Grass : terrain[c] === Terrain.Forest ? Terrain.Forest : Terrain.Grass;
+        if (terrain[c] === Terrain.Mountain) features[c] = Feature.None;
+      });
+    } else {
+      disc(sx, sy, 6, (c, d) => {
+        const a = Math.atan2(((c / w) | 0) - sy, (c % w) - sx);
+        const r = 4.6 + wobble(k * 13 + 59, a, 1.4);
+        const causeway = sameAngle(a, door) * d < 1;
+        if (d < 1.8 || (causeway && d < r + 1)) terrain[c] = Terrain.Grass;
+        else if (d < r) {
+          terrain[c] = Terrain.Water;
+          features[c] = Feature.None;
+        }
+      });
+    }
+    const heart = at(sx, sy);
+    if (heart >= 0) features[heart] = Feature.Treasure;
+    const beside = at(sx + 1, sy);
+    if (beside >= 0) features[beside] = Feature.Ruins;
+  });
+  if (!wrap) for (let c = 0; c < n; c++) if (rim(c)) terrain[c] = Terrain.Water;
+
+  // 2. Landmarks. Each colony has Ancient Ruins at the same distance from its tower...
   const placeNear = (x: number, y: number, kind: number) => {
     for (let r = 0; r <= 4; r++) {
       for (let k = 0; k < 8 * Math.max(1, r); k++) {
@@ -433,22 +564,8 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   });
   // ...and the richest ones lie in the contested ground between colonies: the spots furthest from every tower.
   const spots: Array<[number, number]> = towers.map((tw) => [tw % w, (tw / w) | 0]);
-  const spanX = (a: number, b: number) => (wrap ? Math.min(Math.abs(a - b), w - Math.abs(a - b)) : Math.abs(a - b));
-  const spanY = (a: number, b: number) => (wrap ? Math.min(Math.abs(a - b), h - Math.abs(a - b)) : Math.abs(a - b));
   for (let k = 0; k < colonies + 1; k++) {
-    let best: [number, number] | null = null;
-    let bestGap = -1;
-    for (let tries = 0; tries < 300; tries++) {
-      const m = 0.1;
-      const p: [number, number] = [Math.floor((m + nextFloat(rng) * (1 - 2 * m)) * w), Math.floor((m + nextFloat(rng) * (1 - 2 * m)) * h)];
-      if (!openLand(at(p[0], p[1]))) continue;
-      let gap = Infinity;
-      for (const q of spots) gap = Math.min(gap, Math.hypot(spanX(p[0], q[0]), spanY(p[1], q[1])));
-      if (gap > bestGap) {
-        bestGap = gap;
-        best = p;
-      }
-    }
+    const [best] = furthest(spots, 0.1);
     if (!best) continue;
     spots.push(best);
     features[at(best[0], best[1])] = k % 2 === 0 ? Feature.Ruins : Feature.Treasure;
@@ -518,7 +635,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
         break;
       }
       for (const nb of neighbours(c)) {
-        if (nb < 0) continue;
+        if (nb < 0 || rim(nb)) continue;
         const step = isOpen(nb) ? 1 : terrain[nb] === Terrain.Mountain ? 6 : 8;
         const nd = d + step;
         if (nd >= cost[nb]) continue;
@@ -538,10 +655,32 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     for (let c = goal; c >= 0; c = from[c]) {
       const x = c % w;
       const y = (c / w) | 0;
-      for (const k of [c, at(x + 1, y), at(x, y + 1)]) if (k >= 0 && !isOpen(k)) terrain[k] = Terrain.Grass;
+      for (const k of [c, at(x + 1, y), at(x, y + 1)]) if (k >= 0 && !isOpen(k) && !rim(k)) terrain[k] = Terrain.Grass;
     }
     seen = reach();
   }
 
-  return { terrain, towers, features, flavours };
+  // 4. Climate. Each map leans warm one way and cold the other (a looping map has no poles, only
+  // patches), and each kind of map has its own weather: snow, desert, autumn woods, marshes.
+  const biome = new Uint8Array(n);
+  const bias = type === 'tundra' ? -0.5 : type === 'desert' ? 0.5 : 0;
+  const tilt = (hash2(seed, 11, 13) * 2 - 1) * (type === 'tundra' || type === 'desert' ? 0.5 : 1.25);
+  const across = hash2(seed, 17, 19) < 0.5;
+  const tempCells = Math.max(2, Math.round(w / 30));
+  const marshMoist = quantile(moist, type === 'wildwood' ? 0.7 : 0.84);
+  const marshElev = quantile(elev, Math.min(0.6, waterShare + 0.16));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = y * w + x;
+      const lat = wrap ? 0.5 : (across ? x / w : y / h) - 0.5;
+      const noise = fbm(seed ^ 0x6e3a1d, (x * tempCells) / w, (y * tempCells) / h, 3, wrap ? tempCells : 0) - 0.5;
+      const temp = 0.5 + bias + lat * tilt + noise * (wrap ? 1.6 : 0.9);
+      if (temp < 0.2) biome[c] = Biome.Snow;
+      else if (temp > 0.8) biome[c] = Biome.Desert;
+      else if (temp > 0.3 && temp < 0.72 && moist[c] > marshMoist && elev[c] < marshElev) biome[c] = Biome.Marsh;
+      else if (temp < 0.32) biome[c] = Biome.Autumn;
+    }
+  }
+
+  return { terrain, towers, features, flavours, biome };
 }

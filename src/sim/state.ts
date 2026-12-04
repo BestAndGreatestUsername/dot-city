@@ -35,6 +35,7 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     wrap: false,
     mapType: 'custom',
     feature: new Uint8Array(n),
+    biome: new Uint8Array(n),
     seed,
     tick: 0,
     rng: seed >>> 0,
@@ -150,6 +151,7 @@ export function createGame(o: GameOptions): GameState {
   s.mapType = type;
   s.terrain.set(map.terrain);
   s.feature.set(map.features);
+  s.biome.set(map.biome);
   map.towers.forEach((tower, i) => {
     const colony = addColony(s, tower, tuning);
     colony.flavour = map.flavours[i] ?? '';

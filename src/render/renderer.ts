@@ -8,6 +8,7 @@ import { hash2 } from '../sim/rng';
 import { formed } from '../sim/disasters';
 import { ownFarmNeighbours } from '../sim/state';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Strike, type Tuning, type Unit } from '../sim/types';
+import { GROUND } from './biomes';
 import { COLONY, PAL } from './palette';
 import { buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
 import { buildingYield, earningAt } from '../sim/economy';
@@ -261,6 +262,38 @@ export class Renderer {
 
   // ---------- cached layers ----------
 
+  /** Open sea beyond a flat map's edge: deep water in two frames, as a repeating pattern. */
+  private seaPatterns: CanvasPattern[] = [];
+  private seaPattern(frame: number): CanvasPattern | string {
+    if (this.seaPatterns.length === 0) {
+      const cells = 8;
+      for (let f = 0; f < 2; f++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = cells * TILE;
+        canvas.height = cells * TILE;
+        const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+        for (let ty = 0; ty < cells; ty++) {
+          for (let tx = 0; tx < cells; tx++) {
+            const px = tx * TILE;
+            const py = ty * TILE;
+            g.fillStyle = PAL.waterDark;
+            g.fillRect(px, py, TILE, TILE);
+            g.fillStyle = PAL.water;
+            g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+            g.fillStyle = PAL.waterLight;
+            for (let i = 0; i < 2; i++) {
+              if (hash2(71 + i, tx, ty) < 0.35) continue;
+              g.fillRect(px + ((Math.floor(hash2(97 + i, tx, ty) * 6) + f) % 6), py + 2 + i * 3, 2, 1);
+            }
+          }
+        }
+        const pattern = this.ctx.createPattern(canvas, 'repeat');
+        if (pattern) this.seaPatterns.push(pattern);
+      }
+    }
+    return this.seaPatterns[frame] ?? PAL.waterDark;
+  }
+
   private paintTerrain(c: number): void {
     const s = this.state;
     const w = s.width;
@@ -269,15 +302,28 @@ export class Renderer {
     const px = x * TILE;
     const py = y * TILE;
     const kind = s.terrain[c];
-    const isWater = (n: number, nx: number, ny: number) => {
-      if (s.wrap) return s.terrain[(((ny % s.height) + s.height) % s.height) * w + (((nx % w) + w) % w)] === Terrain.Water;
-      return nx < 0 || ny < 0 || nx >= w || ny >= s.height || s.terrain[n] === Terrain.Water;
+    const biome = s.biome[c] ?? 0;
+    const ground = GROUND[biome] ?? GROUND[0];
+    /** The cell at (nx, ny), or -1 off the edge of a flat map. */
+    const cellOf = (nx: number, ny: number) => {
+      if (s.wrap) return (((ny % s.height) + s.height) % s.height) * w + (((nx % w) + w) % w);
+      return nx < 0 || ny < 0 || nx >= w || ny >= s.height ? -1 : ny * w + nx;
     };
+    // Off the edge of a flat map is open sea.
+    const isWater = (nx: number, ny: number) => {
+      const n = cellOf(nx, ny);
+      return n < 0 || s.terrain[n] === Terrain.Water;
+    };
+    const isRock = (nx: number, ny: number) => {
+      const n = cellOf(nx, ny);
+      return n < 0 || s.terrain[n] === Terrain.Mountain;
+    };
+    const hash = (salt: number) => hash2(s.seed + salt, x, y);
     for (let frame = 0; frame < 2; frame++) {
       const g = this.terrainCtx[frame];
       if (kind === Terrain.Water) {
         // Deeper water away from the shore.
-        const deep = !(!isWater(c - w, x, y - 1) || !isWater(c + w, x, y + 1) || !isWater(c - 1, x - 1, y) || !isWater(c + 1, x + 1, y));
+        const deep = isWater(x, y - 1) && isWater(x, y + 1) && isWater(x - 1, y) && isWater(x + 1, y);
         g.fillStyle = deep ? PAL.waterDark : PAL.water;
         g.fillRect(px, py, TILE, TILE);
         if (deep) {
@@ -285,36 +331,113 @@ export class Renderer {
           g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
         }
         // A darker lip where a bank casts its shadow from the north.
-        if (!isWater(c - w, x, y - 1)) {
+        if (!isWater(x, y - 1)) {
           g.fillStyle = PAL.waterDark;
           g.fillRect(px, py, TILE, 1);
         }
-        // Foam lapping at the shore, moving between the two frames.
-        g.fillStyle = PAL.waterLight;
-        const foam = (nx: number, ny: number, n: number) => !isWater(n, nx, ny);
-        for (let i = frame; i < TILE; i += 2) {
-          if (foam(x, y + 1, c + w)) g.fillRect(px + i, py + TILE - 1, 1, 1);
-          if (foam(x - 1, y, c - 1)) g.fillRect(px, py + i, 1, 1);
-          if (foam(x + 1, y, c + 1)) g.fillRect(px + TILE - 1, py + i, 1, 1);
+        if (biome === 1) {
+          // Cold water: ice shelves along the shore and floes drifting out on the open water.
+          g.fillStyle = '#e2f1fb';
+          if (!isWater(x, y + 1)) g.fillRect(px, py + TILE - 2, TILE, 2);
+          if (!isWater(x - 1, y)) g.fillRect(px, py, 2, TILE);
+          if (!isWater(x + 1, y)) g.fillRect(px + TILE - 2, py, 2, TILE);
+          if (!isWater(x, y - 1)) g.fillRect(px, py + 1, TILE, 1);
+          if (hash(23) < 0.16) {
+            const fx = 1 + Math.floor(hash(29) * 4) + (frame === 1 && hash(37) < 0.5 ? 1 : 0);
+            const fy = 2 + Math.floor(hash(31) * 3);
+            g.fillStyle = '#f4faff';
+            g.fillRect(px + fx, py + fy, 3, 2);
+            g.fillStyle = '#a9cde8';
+            g.fillRect(px + fx, py + fy + 2, 3, 1);
+          }
+        } else {
+          // Foam lapping at the shore, moving between the two frames.
+          g.fillStyle = PAL.waterLight;
+          for (let i = frame; i < TILE; i += 2) {
+            if (!isWater(x, y + 1)) g.fillRect(px + i, py + TILE - 1, 1, 1);
+            if (!isWater(x - 1, y)) g.fillRect(px, py + i, 1, 1);
+            if (!isWater(x + 1, y)) g.fillRect(px + TILE - 1, py + i, 1, 1);
+          }
         }
+        if (biome === 3) {
+          // Marsh water: murky green, with lily pads.
+          g.fillStyle = 'rgba(70, 112, 58, 0.3)';
+          g.fillRect(px, py, TILE, TILE);
+          if (hash(41) < 0.3) {
+            const lx = 1 + Math.floor(hash(43) * 5);
+            const ly = 1 + Math.floor(hash(47) * 5);
+            g.fillStyle = '#5f9a4a';
+            g.fillRect(px + lx, py + ly, 2, 1);
+            g.fillRect(px + lx, py + ly + 1, 1, 1);
+            if (hash(53) < 0.4) {
+              g.fillStyle = '#f2a6c6';
+              g.fillRect(px + lx + 1, py + ly + 1, 1, 1);
+            }
+          }
+        }
+        g.fillStyle = biome === 1 ? '#bfe0f6' : PAL.waterLight;
         for (let i = 0; i < 2; i++) {
-          if (hash2(s.seed + 31 + i, x, y) < 0.35) continue;
+          if (hash(31 + i) < 0.35) continue;
           const row = 2 + i * 3;
-          const col = (Math.floor(hash2(s.seed + 57 + i, x, y) * 6) + frame) % 6;
+          const col = (Math.floor(hash(57 + i) * 6) + frame) % 6;
           g.fillRect(px + col, py + row, 2, 1);
         }
         continue;
       }
-      // Grass in broad patches of two shades, with tufts and the odd flower.
+      // Ground in broad patches of two shades, with tufts and the odd speck (flowers, pebbles,
+      // fallen leaves), in the colours of its biome.
       const patch = hash2(s.seed + 11, x >> 2, y >> 2) + hash2(s.seed + 12, (x + 2) >> 2, (y + 1) >> 2);
-      g.fillStyle = kind === Terrain.Forest ? PAL.grassDark : patch > 1.15 ? PAL.grassLight : PAL.grass;
+      g.fillStyle = kind === Terrain.Forest ? ground.dark : patch > 1.15 ? ground.light : ground.base;
       g.fillRect(px, py, TILE, TILE);
       for (let i = 0; i < 5; i++) {
-        const r = hash2(s.seed + 101 + i, x, y);
-        const sx = Math.floor(hash2(s.seed + 211 + i, x, y) * TILE);
-        const sy = Math.floor(hash2(s.seed + 307 + i, x, y) * (TILE - 1));
-        g.fillStyle = r < 0.5 ? PAL.grassDark : r < 0.93 ? PAL.grassLight : PAL.flower;
+        const r = hash(101 + i);
+        const sx = Math.floor(hash(211 + i) * TILE);
+        const sy = Math.floor(hash(307 + i) * (TILE - 1));
+        g.fillStyle = r < 0.5 ? ground.dark : r < 0.93 ? ground.light : ground.speck;
         g.fillRect(px + sx, py + sy, 1, r < 0.5 ? 2 : 1);
+      }
+      if (kind === Terrain.Grass) {
+        if (biome === 2 && hash(601) < 0.45) {
+          // Ripples in the sand.
+          const ry = 1 + Math.floor(hash(603) * 6);
+          const rx = Math.floor(hash(605) * 4);
+          g.fillStyle = ground.dark;
+          g.fillRect(px + rx, py + ry, 3, 1);
+          g.fillRect(px + rx + 3, py + ry - 1, 2, 1);
+        } else if (biome === 3) {
+          // Puddles and reeds.
+          if (hash(611) < 0.14) {
+            const mx = 1 + Math.floor(hash(613) * 4);
+            const my = 2 + Math.floor(hash(617) * 4);
+            g.fillStyle = '#3f6f80';
+            g.fillRect(px + mx, py + my, 3, 2);
+            g.fillStyle = '#86baee';
+            g.fillRect(px + mx, py + my, 1, 1);
+          }
+          if (hash(619) < 0.3) {
+            const rx = 1 + Math.floor(hash(623) * 6);
+            g.fillStyle = '#8f8c42';
+            g.fillRect(px + rx, py + 3, 1, 4);
+            g.fillStyle = '#5a4630';
+            g.fillRect(px + rx, py + 2, 1, 2);
+          }
+        } else if (biome === 1 && hash(631) < 0.12) {
+          // A stone poking through the snow.
+          const sx = 1 + Math.floor(hash(633) * 5);
+          const sy = 2 + Math.floor(hash(637) * 4);
+          g.fillStyle = PAL.rockMid;
+          g.fillRect(px + sx, py + sy, 2, 1);
+          g.fillStyle = PAL.rockDark;
+          g.fillRect(px + sx, py + sy + 1, 2, 1);
+        }
+        // A strip of beach (or mud) where the land meets the water.
+        if (ground.beach) {
+          g.fillStyle = ground.beach;
+          if (isWater(x, y - 1)) g.fillRect(px, py, TILE, 2);
+          if (isWater(x, y + 1)) g.fillRect(px, py + TILE - 2, TILE, 2);
+          if (isWater(x - 1, y)) g.fillRect(px, py, 2, TILE);
+          if (isWater(x + 1, y)) g.fillRect(px + TILE - 2, py, 2, TILE);
+        }
       }
       // Landmarks sit on open ground until a city grows over them.
       if (s.feature[c] !== 0 && kind !== Terrain.Forest) {
@@ -322,18 +445,20 @@ export class Renderer {
         continue;
       }
       if (kind === Terrain.Forest) {
-        const trees = this.sprites.trees;
-        const tree = trees[Math.floor(hash2(s.seed + 401, x, y) * trees.length)];
-        g.fillStyle = 'rgba(18, 40, 26, 0.45)';
+        const trees = this.sprites.biomeTrees[biome] ?? this.sprites.trees;
+        const tree = trees[Math.floor(hash(401) * trees.length)];
+        g.fillStyle = biome === 1 ? 'rgba(70, 90, 130, 0.3)' : 'rgba(18, 40, 26, 0.45)';
         g.fillRect(px + 1, py + 6, 6, 2);
         // Leaves stir between frames.
-        g.drawImage(tree, px + (frame === 1 && hash2(s.seed + 409, x, y) < 0.3 ? 1 : 0), py);
+        g.drawImage(tree, px + (frame === 1 && hash(409) < 0.3 ? 1 : 0), py);
         if (s.feature[c] !== 0) g.drawImage(s.feature[c] === 1 ? this.sprites.ruins : this.sprites.treasure, px, py);
       } else if (kind === Terrain.Mountain) {
-        const rocks = this.sprites.mountains;
+        const rocks = this.sprites.biomeMountains[biome] ?? this.sprites.mountains;
         g.fillStyle = 'rgba(18, 19, 31, 0.3)';
         g.fillRect(px + 1, py + 7, 7, 1);
-        g.drawImage(rocks[Math.floor(hash2(s.seed + 503, x, y) * rocks.length)], px, py);
+        // Deep inside a range the rock rises to snow-capped peaks (except in the desert).
+        const heart = biome !== 2 && isRock(x, y - 1) && isRock(x, y + 1) && isRock(x - 1, y) && isRock(x + 1, y);
+        g.drawImage(heart ? this.sprites.peak : rocks[Math.floor(hash(503) * rocks.length)], px, py);
       }
     }
   }
@@ -536,9 +661,16 @@ export class Renderer {
           this.float({ x: lx, y: ly - 0.6, text: ruins ? 'DISCOVERY!' : `+${e.gold}`, color: ruins ? PAL.holyLight : PAL.gold, start: now, life: 1600 });
           break;
         }
-        case 'terrain':
-          this.paintTerrain(e.cell);
+        case 'terrain': {
+          // Neighbours too: shores and snow-capped peaks depend on the squares around them.
+          const tx = e.cell % this.state.width;
+          const ty = (e.cell / this.state.width) | 0;
+          for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const n = cellAt(this.state, tx + dx, ty + dy);
+            if (n >= 0) this.paintTerrain(n);
+          }
           break;
+        }
         case 'launch': {
           // Smoke billows from the silo as the warhead leaves.
           const strike = this.state.strikes[this.state.strikes.length - 1];
@@ -833,10 +965,23 @@ export class Renderer {
         }
       }
     } else {
-      // A dark frame so the map reads as an object on the table.
-      g.fillStyle = PAL.ink;
-      g.fillRect(-ox - 2 * z, -oy - 2 * z, s.width * size + 4 * z, s.height * size + 4 * z);
-      this.blit(this.terrain[Math.floor(now / 700) % 2], ox, oy);
+      // Beyond the coast the open sea goes on, darkening into the distance.
+      const frame = Math.floor(now / 700) % 2;
+      g.save();
+      g.setTransform(z, 0, 0, z, -ox, -oy);
+      g.fillStyle = this.seaPattern(frame);
+      g.fillRect(ox / z, oy / z, this.canvas.width / z, this.canvas.height / z);
+      g.restore();
+      // Darker in blocky bands, every three squares further out.
+      g.fillStyle = 'rgba(11, 12, 22, 0.11)';
+      for (let band = 1; band <= 6; band++) {
+        const grow = band * 3 * size;
+        g.beginPath();
+        g.rect(0, 0, this.canvas.width, this.canvas.height);
+        g.rect(-ox - grow, -oy - grow, s.width * size + 2 * grow, s.height * size + 2 * grow);
+        g.fill('evenodd');
+      }
+      this.blit(this.terrain[frame], ox, oy);
       this.blit(this.town, ox, oy);
     }
 
@@ -950,6 +1095,7 @@ export class Renderer {
     this.drawHarvest(now, size, ox, oy);
     this.drawParticles(now, size, ox, oy);
     this.drawFx(now, size, ox, oy);
+    this.drawAmbient(now, size, ox, oy);
     this.drawCloudShadows(now, size, ox, oy);
     this.drawFlock(now);
     this.drawFog(now, size, ox, oy);
@@ -1264,6 +1410,17 @@ export class Renderer {
       const x = Math.round(cx - unitSize / 2);
       const y = Math.round(feet - unitSize);
       if (!onScreen(x, y)) continue;
+      if (walking && !flying && !climbing && under >= 0) {
+        // Dust kicked up at the heels: sand in the desert, powder in the snow, mud in the marsh.
+        const biome = s.biome[under];
+        const p = (now % (gait * 2)) / (gait * 2);
+        const behind = facing === 0 ? -1 : 1;
+        g.globalAlpha = 0.6 * (1 - p);
+        g.fillStyle = biome === 1 ? '#ffffff' : biome === 2 ? '#f0d9a0' : biome === 3 ? '#6e5c3c' : '#d8c8a0';
+        const puff = Math.max(1, Math.round(z * (0.6 + p)));
+        g.fillRect(Math.round(cx + behind * (unitSize * 0.25 + p * 2 * z)), Math.round(feet - z - p * 2 * z), puff, puff);
+        g.globalAlpha = 1;
+      }
       // A knight's horse bounds at the gallop; an idle warrior hops, itching for a fight.
       let bob = walking && step && !climbing ? (u.type === UnitType.Knight ? 2 * z : z) : 0;
       if (idle && u.type === UnitType.Warrior && (now + u.id * 977) % 2600 < 160) bob = 2 * z;
@@ -1680,6 +1837,141 @@ export class Renderer {
       }
     }
     g.globalAlpha = 1;
+  }
+
+  /**
+   * The land alive, worked out from the clock alone (nothing to store): snow falling on cold
+   * ground, sand blowing over the desert, fireflies over the marsh, leaves drifting down from
+   * autumn woods, butterflies in the meadows, glints and leaping fish on the water, and smoke
+   * curling from chimneys.
+   */
+  private drawAmbient(now: number, size: number, ox: number, oy: number): void {
+    const g = this.ctx;
+    const s = this.state;
+    const z = this.zoom;
+    const x0 = Math.floor(ox / size) - 1;
+    const y0 = Math.floor(oy / size) - 1;
+    const x1 = Math.ceil((ox + this.canvas.width) / size) + 1;
+    const y1 = Math.ceil((oy + this.canvas.height) / size) + 1;
+    const seed = s.seed;
+    const block = Math.max(1, Math.round(z * 0.75));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = cellAt(s, x, y);
+        if (c < 0) continue;
+        // Most squares have nothing going on: one hash rules them out quickly.
+        const pick = hash2(seed + 7001, c, 3);
+        if (pick > 0.12) continue;
+        const px = x * size - ox;
+        const py = y * size - oy;
+        const terrain = s.terrain[c];
+        const biome = s.biome[c];
+        const kind = s.kind[c];
+        const r = hash2(seed + 7013, c, 5);
+        if (kind === Kind.House && s.owner[c] !== 0) {
+          // Chimney smoke: grey puffs rising and swelling as they fade.
+          if (pick > 0.06) continue;
+          for (let k = 0; k < 3; k++) {
+            const p = (now / 2600 + r + k / 3) % 1;
+            const puff = Math.max(block, Math.round(z * (0.8 + p * 1.4)));
+            g.globalAlpha = 0.55 * (1 - p);
+            g.fillStyle = p < 0.3 ? '#e8e6ee' : '#b9bac8';
+            g.fillRect(Math.round(px + 5 * z + Math.sin(p * 5 + r * 6) * z * 1.5), Math.round(py - p * size * 1.6), puff, puff);
+          }
+          g.globalAlpha = 1;
+          continue;
+        }
+        if (kind !== Kind.Empty && terrain !== Terrain.Water) continue;
+        if (terrain === Terrain.Water) {
+          if (pick < 0.03) {
+            // A glint of sun on the water, now and then.
+            const tw = Math.sin(now / 260 + r * 40);
+            if (tw > 0.85) {
+              g.fillStyle = '#ffffff';
+              const gx = Math.round(px + (1 + r * 5) * z);
+              const gy = Math.round(py + (2 + hash2(seed + 7019, c, 7) * 4) * z);
+              g.fillRect(gx, gy, block, block);
+              if (tw > 0.95) {
+                g.fillRect(gx - block, gy, block, block);
+                g.fillRect(gx + block, gy, block, block);
+              }
+            }
+          } else if (pick < 0.034 && biome !== 1) {
+            // A fish leaps in a little arc, and splashes back in.
+            const cycle = 9000 + r * 7000;
+            const p = ((now + r * cycle) % cycle) / 900;
+            if (p < 1) {
+              const fx = px + (1 + p * 5) * z;
+              const fy = py + (5 - Math.sin(p * Math.PI) * 5) * z;
+              g.fillStyle = '#c9d7e6';
+              g.fillRect(Math.round(fx), Math.round(fy), 2 * block, block);
+              g.fillStyle = '#7a8ca6';
+              g.fillRect(Math.round(fx - block), Math.round(fy), block, block);
+            } else if (p < 1.5) {
+              const q = (p - 1) / 0.5;
+              g.globalAlpha = 1 - q;
+              this.ring(px + 6 * z, py + 5 * z, (1 + q * 3) * z, block, PAL.waterLight, 1);
+              g.globalAlpha = 1;
+            }
+          }
+          continue;
+        }
+        if (biome === 1) {
+          // Snow falling, drifting from side to side.
+          for (let k = 0; k < 2; k++) {
+            const p = (now / (4200 + r * 1800) + r + k * 0.5) % 1;
+            const sx = px + (r * 8 + k * 3 + Math.sin(now / 700 + r * 9 + k) * 1.5) * z;
+            const sy = py + (p * 3 - 1.5) * size;
+            g.globalAlpha = Math.min(1, (1 - p) * 3, p * 4);
+            g.fillStyle = '#ffffff';
+            g.fillRect(Math.round(sx), Math.round(sy), block, block);
+          }
+          g.globalAlpha = 1;
+        } else if (biome === 2) {
+          // A wisp of sand skimming along the ground.
+          if (pick > 0.05) continue;
+          const p = (now / (2600 + r * 1500) + r) % 1;
+          g.globalAlpha = Math.sin(p * Math.PI) * 0.7;
+          g.fillStyle = '#f6e3b0';
+          const sx = Math.round(px + (p * 3 - 1) * size);
+          const sy = Math.round(py + (3 + r * 4) * z + Math.sin(p * 9) * z);
+          g.fillRect(sx, sy, 3 * block, block);
+          g.fillRect(sx + 4 * block, sy - block, 2 * block, block);
+          g.globalAlpha = 1;
+        } else if (biome === 3) {
+          // Fireflies, blinking as they wander.
+          if (pick > 0.06) continue;
+          const on = Math.sin(now / 330 + r * 50);
+          if (on < 0.3) continue;
+          const fx = Math.round(px + (4 + Math.sin(now / 900 + r * 11) * 4) * z);
+          const fy = Math.round(py + (3 + Math.cos(now / 1100 + r * 7) * 3) * z);
+          g.globalAlpha = 0.35 * on;
+          g.fillStyle = '#e8ff7a';
+          g.fillRect(fx - block, fy - block, 3 * block, 3 * block);
+          g.globalAlpha = 1;
+          g.fillRect(fx, fy, block, block);
+        } else if (biome === 4 && terrain === Terrain.Forest) {
+          // A leaf drifting down out of the autumn trees.
+          const p = (now / (3600 + r * 2000) + r) % 1;
+          const lx = px + (2 + r * 4 + Math.sin(p * 12) * 2) * z;
+          const ly = py + (p * 1.4 - 0.2) * size;
+          g.globalAlpha = Math.min(1, (1 - p) * 4);
+          g.fillStyle = r < 0.5 ? '#e0782c' : '#f0c040';
+          g.fillRect(Math.round(lx), Math.round(ly), block * (Math.sin(p * 12) > 0 ? 2 : 1), block);
+          g.globalAlpha = 1;
+        } else if (biome === 0 && terrain === Terrain.Grass && pick < 0.012) {
+          // A butterfly flitting about the meadow.
+          const bx = Math.round(px + (4 + Math.sin(now / 1300 + r * 13) * 6) * z);
+          const by = Math.round(py + (2 + Math.sin(now / 900 + r * 5) * 3) * z);
+          const flap = Math.floor(now / 160 + r * 10) % 2 === 0;
+          g.fillStyle = r < 0.5 ? '#fff6d2' : '#ffb7d8';
+          g.fillRect(bx - block, by - (flap ? block : 0), block, block);
+          g.fillRect(bx + block, by - (flap ? block : 0), block, block);
+          g.fillStyle = PAL.ink;
+          g.fillRect(bx, by, block, block);
+        }
+      }
+    }
   }
 
   /** Now and then a flock of birds crosses high over the map, wings beating. */

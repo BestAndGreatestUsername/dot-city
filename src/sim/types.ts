@@ -786,6 +786,8 @@ export interface GameState {
   mapType: string;
   /** Landmark on each cell, until a city grows onto it: 0 none, 1 Ancient Ruins, 2 Treasure. */
   feature: Uint8Array;
+  /** How each square looks (0 temperate, 1 snow, 2 desert, 3 marsh, 4 autumn). Looks only. */
+  biome: Uint8Array;
   seed: number;
   tick: number;
   /** State of the single seeded random generator. */

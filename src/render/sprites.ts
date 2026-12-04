@@ -37,6 +37,38 @@ const MOUNTAINS: string[][] = [
   ['........', '....sS..', '...sMMm.', '.s.MMMm.', 'sSMMMmmm', 'SMMmMMmm', 'MMMMmMmm', 'mmmmmmmm'],
 ];
 
+// Snowy pines for cold lands (s is snow on the branches).
+const PINES: string[][] = [
+  ['...s....', '..sDs...', '..dDD...', '.sDDDs..', '.dDDDD..', 'sDDDDDs.', 'ddDDDdd.', '...t....'],
+  ['....s...', '...dDs..', '..sDDD..', '..dDDDs.', '.sDDDDD.', '.dDDDDDd', '....t...', '........'],
+  ['..s.....', '.sDs..s.', '.dDd.sDs', 'sDDDsdDd', 'dDDDdDDD', '..t..dt.', '..t...t.', '........'],
+];
+
+// Palms and cacti for hot lands.
+const PALMS: string[][] = [
+  ['.LL..LL.', 'L.LDDL.L', '..DttD..', '.L.t..L.', '...t....', '...t....', '..t.....', '..t.....'],
+  ['....C...', '.C..Cc..', '.Cc.Cc.C', '.CcCCcCc', '..CCCc..', '....Cc..', '....Cc..', '........'],
+  ['..L.LL..', '.LDLDDL.', 'L..tt..L', '....t...', '....t...', '...t....', '...t....', '........'],
+];
+
+// Snow-capped rock, flat-topped mesas and the high peaks in the middle of a range.
+const SNOWY_MOUNTAINS: string[][] = [
+  ['...sS...', '..sssS..', '..sSSm..', '.sSMMSm.', '.MMmMMm.', 'MMMMmMmm', 'MMmMMmmm', 'mmmmmmmm'],
+  ['........', '....sS..', '...ssSm.', '.s.sSMm.', 'sSSMMmmm', 'SMMmMMmm', 'MMMMmMmm', 'mmmmmmmm'],
+];
+const MESAS: string[][] = [
+  ['........', '.tttttt.', 'RRRRRRRr', 'RRrRRRrr', 'RRRRrRrr', 'RrRRRRrr', 'RRRRRrrr', 'rrrrrrrr'],
+  ['........', '..tttt..', '..RRRr..', '..RRrr..', '.tRRRrt.', 'RRRRRrrr', 'RRrRRrrr', 'rrrrrrrr'],
+];
+const PEAK = ['....s...', '...ssS..', '..ssSSm.', '..sMMSm.', '.MsMMmm.', 'MMMMmMmm', 'MMmMMmmm', 'mmmmmmmm'];
+
+/** Leaf colours for the broadleaf trees of each biome that has them. */
+const AUTUMN_LEAVES = [
+  { d: '#a04a22', D: '#d0702c', L: '#f0a848', t: PAL.trunk },
+  { d: '#a07a1c', D: '#d2a530', L: '#f2d466', t: PAL.trunk },
+];
+const MARSH_LEAVES = { d: '#33503a', D: '#46683f', L: '#6a8c50', t: '#5a4630' };
+
 // Each house has one window and an off-centre door, so none of them reads as a face.
 const HOUSES: string[][] = [
   ['........', '..HRRr..', '.HRRRRr.', 'HRRRRRRr', '.WWWWWw.', '.WnWWdw.', '.WWWWdw.', '........'],
@@ -220,6 +252,11 @@ export interface ColonySprites {
 export interface SpriteSet {
   trees: Sprite[];
   mountains: Sprite[];
+  /** Trees and rock by biome (temperate, snow, desert, marsh, autumn). */
+  biomeTrees: Sprite[][];
+  biomeMountains: Sprite[][];
+  /** Snow-capped peak, for rock in the heart of a range. */
+  peak: Sprite;
   rubble: Sprite;
   colonies: ColonySprites[];
   icons: { gold: Sprite; science: Sprite };
@@ -484,9 +521,23 @@ function mirror(sprite: Sprite): Sprite {
 export function buildSprites(): SpriteSet {
   const leaves = { d: PAL.leafDark, D: PAL.leafMid, L: PAL.leafLight, t: PAL.trunk };
   const rock = { s: PAL.snow, S: PAL.snowShade, M: PAL.rockLight, m: PAL.rockDark };
+  const trees = TREES.map((rows) => paint(rows, leaves));
+  const mountains = MOUNTAINS.map((rows) => paint(rows, rock));
+  const pine = { s: PAL.snow, D: '#2f6a52', d: '#1e4a3c', t: PAL.trunk };
+  const palm = { L: '#5aa848', D: '#3c7c3a', t: '#9a6a38', C: '#5ea852', c: '#3a7a40' };
+  const mesa = { t: '#ecb07a', R: '#c4703e', r: '#8e4a2a' };
   return {
-    trees: TREES.map((rows) => paint(rows, leaves)),
-    mountains: MOUNTAINS.map((rows) => paint(rows, rock)),
+    trees,
+    mountains,
+    biomeTrees: [
+      trees,
+      PINES.map((rows) => paint(rows, pine)),
+      PALMS.map((rows) => paint(rows, palm)),
+      TREES.map((rows) => paint(rows, MARSH_LEAVES)),
+      AUTUMN_LEAVES.flatMap((colors) => TREES.map((rows) => paint(rows, colors))),
+    ],
+    biomeMountains: [mountains, SNOWY_MOUNTAINS.map((rows) => paint(rows, rock)), MESAS.map((rows) => paint(rows, mesa)), mountains, mountains],
+    peak: paint(PEAK, rock),
     rubble: paint(RUBBLE, { M: PAL.rockMid, m: PAL.rockDark }),
     colonies: COLONY.map(colonySprites),
     horde: colonySprites({ name: 'Horde', main: '#5e4b70', dark: '#3a2f48', light: '#a597b8' }),

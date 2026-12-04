@@ -7,6 +7,7 @@ import '@fontsource/silkscreen/700.css';
 import './ui/style.css';
 
 import tuningJson from './data/tuning.json';
+import { terrainRGB } from './render/biomes';
 import { COLONY } from './render/palette';
 import { Renderer } from './render/renderer';
 import { SoundSystem, type Listener } from './audio/audio';
@@ -701,10 +702,8 @@ let record = freshRecord();
 /** When the player was last warned that their tower is being hit. */
 let lastTowerAlarm = -Infinity;
 let lastMissileWarning = 0;
-let lastCharmNote = 0;
-/** Rivals attacking the player right now, with how many troops they had when they set out. */
-const attackers = new Map<number, number>();
-const armyOf = (owner: number) => state.units.reduce((n, u) => n + (u.owner === owner ? 1 : 0), 0);
+/** Rivals attacking the player right now. */
+const attackers = new Set<number>();
 
 function clock(ticks: number): string {
   const seconds = Math.floor(ticks / tuning.tickRate);
@@ -879,14 +878,6 @@ function noteEvents(): void {
       }
       continue;
     }
-    if (e.type === 'charm' && (e.owner === PLAYER || e.from === PLAYER)) {
-      const now = performance.now();
-      if (now - lastCharmNote > 20000) {
-        lastCharmNote = now;
-        showToast(e.owner === PLAYER ? 'YOUR HEX TOWER BEWITCHED AN ENEMY: IT FIGHTS FOR YOU NOW' : 'A HEX TOWER TURNED ONE OF YOUR UNITS AGAINST YOU', e.from === PLAYER, [e.x, e.y]);
-      }
-      continue;
-    }
     if (e.type === 'airborne') {
       const who = e.owner === PLAYER ? 'YOU HAVE' : `${colonyName(e.owner).toUpperCase()} HAS`;
       showToast(`${who} AIRCRAFT! ANTI-AIR CAN NOW TURN UP IN RESEARCH`, e.owner !== PLAYER);
@@ -929,22 +920,14 @@ function noteEvents(): void {
       const style = doctrineOf(rival).name.toUpperCase();
       const name = colonyName(e.owner).toUpperCase();
       if (e.target === PLAYER) {
-        // A war campaign brings the whole army it spent a minute building.
+        // A war campaign (the whole army at once) only sounds different: a war horn.
         const allIn = rival.campaign === 2 && rival.campaignTarget === PLAYER;
-        attackers.set(e.owner, armyOf(e.owner));
-        showToast(allIn ? `${name} (${style}) MARCHES ON YOU WITH ITS WHOLE ARMY!` : `${name} (${style}) IS ATTACKING YOU!`, true, towerSpot(PLAYER));
+        attackers.add(e.owner);
+        showToast(`${name} (${style}) IS ATTACKING YOU!`, true, towerSpot(PLAYER));
         sound.play(allIn ? 'horn' : 'warn');
-        if (allIn) renderer.flashAlarm();
-      } else if (attackers.has(e.owner)) {
-        // The attack on you is over: they fell back (or turned elsewhere) and you are still standing.
-        const before = attackers.get(e.owner) ?? 0;
-        attackers.delete(e.owner);
-        const lost = Math.max(0, before - armyOf(e.owner));
-        if (rival.alive) {
-          record.held++;
-          showToast(lost > 0 ? `YOU HELD! ${name} FALLS BACK, ${lost} OF ITS TROOPS LOST` : `YOU HELD! ${name} FALLS BACK`, false, towerSpot(PLAYER));
-          sound.play('treasure', 0.7);
-        }
+      } else if (attackers.delete(e.owner) && rival.alive) {
+        // The attack on you is over and you are still standing: counted quietly for the end screen.
+        record.held++;
       }
       continue;
     }
@@ -1138,12 +1121,6 @@ function rgb(hex: string): [number, number, number] {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
-const TERRAIN_RGB: Record<number, [number, number, number]> = {
-  [Terrain.Grass]: [62, 104, 58],
-  [Terrain.Forest]: [38, 74, 42],
-  [Terrain.Water]: [36, 70, 128],
-  [Terrain.Mountain]: [104, 104, 120],
-};
 const TEAM_RGB = COLONY.map((c) => ({ main: rgb(c.main), dark: rgb(c.dark), light: rgb(c.light) }));
 
 /** The whole map at one pixel per square: land, colonies, armies, and the part on screen. */
@@ -1169,7 +1146,8 @@ function drawMinimap(): void {
     } else if (state.kind[c] === Kind.Rubble) {
       col = [70, 66, 62];
     } else {
-      col = TERRAIN_RGB[state.terrain[c]] ?? TERRAIN_RGB[Terrain.Grass];
+      // The land, a little dimmed so colonies and landmarks stand out on it.
+      col = terrainRGB(state.terrain[c], state.biome[c], 0.66);
     }
     d[c * 4] = col[0];
     d[c * 4 + 1] = col[1];
@@ -1531,9 +1509,7 @@ function refreshHud(): void {
   state.colonies.forEach((c, i) => {
     setText(`legend-${i}`, c.alive ? colonySize(c) : 'FALLEN');
     // Who each colony is at war with, so alliances of convenience are visible at a glance.
-    // An all-out march (a war campaign) says WAR.
-    const allOut = c.campaign === 2 && c.order === c.campaignTarget ? 'WAR ' : '';
-    const war = c.alive && c.order > 0 ? `${allOut}→ ${c.order === PLAYER ? 'YOU' : colonyName(c.order).toUpperCase()}` : '';
+    const war = c.alive && c.order > 0 ? `→ ${c.order === PLAYER ? 'YOU' : colonyName(c.order).toUpperCase()}` : '';
     setText(`legend-war-${i}`, war);
     // Playstyle, age and army on the second line; hover the row for the discoveries.
     const style = c.id === PLAYER ? 'YOU' : c.doctrine >= 0 ? doctrineOf(c).name.toUpperCase() : 'RIVAL';

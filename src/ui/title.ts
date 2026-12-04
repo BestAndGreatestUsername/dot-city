@@ -1,10 +1,11 @@
 // The title screen's pieces: a logo that builds itself house by house, and a live preview of
 // the map you are about to play.
 
+import { terrainRGB } from '../render/biomes';
 import { COLONY, PAL } from '../render/palette';
 import { TILE, type Sprite, type SpriteSet } from '../render/sprites';
 import { generateMap, mapSize, type MapType } from '../sim/mapgen';
-import { Terrain, type Tuning } from '../sim/types';
+import type { Tuning } from '../sim/types';
 
 /** A 5x7 pixel font, just the letters the title needs. */
 const LETTERS: Record<string, string[]> = {
@@ -132,13 +133,6 @@ export class Logo {
   }
 }
 
-const TERRAIN_RGB: Record<number, [number, number, number]> = {
-  [Terrain.Grass]: [95, 155, 74],
-  [Terrain.Forest]: [56, 120, 74],
-  [Terrain.Mountain]: [127, 134, 154],
-  [Terrain.Water]: [63, 116, 198],
-};
-
 /**
  * A small picture of the map a seed and map type would make, with every colony's start. The
  * player's start (the first) is ringed in white. Returns what the player finds beside them.
@@ -151,11 +145,10 @@ export function drawMapPreview(canvas: HTMLCanvasElement, t: Tuning, seed: numbe
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   const image = g.createImageData(size, size);
   for (let c = 0; c < map.terrain.length; c++) {
-    const [r, gg, b] = TERRAIN_RGB[map.terrain[c]] ?? [0, 0, 0];
-    const shade = map.features[c] ? 1.4 : 1;
-    image.data[c * 4] = Math.min(255, r * shade);
-    image.data[c * 4 + 1] = Math.min(255, gg * shade);
-    image.data[c * 4 + 2] = Math.min(255, b * shade);
+    const [r, gg, b] = terrainRGB(map.terrain[c], map.biome[c], map.features[c] ? 1.4 : 1);
+    image.data[c * 4] = r;
+    image.data[c * 4 + 1] = gg;
+    image.data[c * 4 + 2] = b;
     image.data[c * 4 + 3] = 255;
   }
   g.putImageData(image, 0, 0);

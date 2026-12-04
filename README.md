@@ -25,7 +25,7 @@ Other commands: `npm test` (simulation tests), `npm run typecheck`, `npm run bui
 The game opens on a title screen with a live game of six AI rivals fighting it out behind it, the camera drifting from battle to battle. The **DOT CITY** logo builds itself house by house, from the middle outwards, each letter in a different colony's colours, with a Center Tower rising in the O. From there you pick:
 
 - **Game mode** (six cards, below).
-- **Map:** any of nine kinds, or let the seed choose. A live preview shows the map you will play, every colony's start, and yours ringed in white.
+- **Map:** any of twelve kinds, or let the seed choose. A live preview shows the map you will play, every colony's start, and yours ringed in white.
 - **Rivals:** 1 to 7.
 - **Level:** Easy, Normal, Hard, Brutal or Nightmare.
 - **Seed:** type one to replay a map, or roll a new one.
@@ -63,11 +63,11 @@ Getting ahead is never safe for long. Whoever leads the map (usually you) draws 
 
 Even when nobody is ahead, rivals go to war of their own accord. Every few minutes (sooner on harder levels) each rival picks a fight with whoever has been left alone longest, nearer cities first, so sooner or later that is you. For a minute it **arms**: it spends its own gold on army buildings first (well past its usual number) and keeps its troops at home so they mass. Then it **marches with the whole army** and keeps pressing until most of it is gone. Sometimes a second rival joins in and the two march together. Nothing is free: it is just a rival spending its gold on an army and using all of it at once, which you can do too.
 
-What you see: the rivals list shows every colony's army size, so a rival suddenly fielding twice its usual army is worth watching. When it marches, war banners go up over its tower, a war horn sounds and the message says it **marches on you with its whole army**; the list shows **WAR → YOU**. Beat it off and you get a **YOU HELD!** message with how many troops it lost, and the end screen counts the attacks you held.
+There is no special message. The rivals list shows every colony's army size, so a rival suddenly fielding twice its usual army is worth watching. When it marches, war banners go up over its tower and a war horn sounds instead of the usual alarm. The end screen counts the attacks you held.
 
 ## How it plays
 
-- **Nine kinds of map** (pick one on the title screen, or let the seed choose among all but the Endless World):
+- **Twelve kinds of map** (pick one on the title screen, or let the seed choose among all but the Endless World). Every flat map is ringed by ocean, with a ragged coast, and the sea runs on past the edge.
   - **Continent:** one great landmass in the ocean, with mountain spines across it.
   - **Highlands:** ridges of mountains with valleys and passes between them.
   - **River Lands:** wide rivers cut the land, crossed only at fords.
@@ -76,7 +76,12 @@ What you see: the rivals list shows every colony's army size, so a rival suddenl
   - **The Crater:** a great ring of mountains around a lake basin, crossed at four passes.
   - **Badlands:** a maze of rocky ridges. Sappers earn their keep.
   - **Wildwood:** deep forest everywhere: slow to grow, rich in timber: every square cleared pays.
+  - **Hidden Valleys:** every colony starts in its own valley, walled in by mountains and open at one or two passes (the same for everyone). The first pass faces the middle of the map.
+  - **Frozen North:** snow, pine forest and icy lakes.
+  - **Dune Sea:** sand, palms and red mesas, with oases and a desert river.
   - **Endless World:** the map loops at its edges, with no corner to hide in.
+- **Set pieces in the wild:** out in the open ground there may be a **hidden valley** (a ring of mountains with one way in) or an **island in a lake** (reached by a causeway), each with Treasure and Ancient Ruins at its heart.
+- **Biomes:** each map leans warm one way and cold the other. Expect snow and snowy pines, deserts with palms, cacti and mesas, marshes with reeds and lily pads, and autumn woods. High ranges get snow-capped peaks, and land meets water at a beach. Biomes change only the look, never the rules.
 - **Every start is different but fair.** Each colony gets the same open ground around its tower, plus one flavour beside it:
   - a mountain range (Mines, Observatories and richer houses);
   - a lake (Fisheries and richer houses);
@@ -284,6 +289,8 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Shells hit when they land.** Cannon and mortar shells, boulders, artillery, tank shells, rockets, SAM missiles, napalm and fireballs do their damage at the moment the explosion shows, at any game speed.
 - **Muzzle flashes:** every tower and gun flashes a pixel star as it fires; cannons, mortars, ballistas, railguns and the Ion Cannon throw a shock ring, heavy guns belch smoke, launchers puff exhaust and energy towers crackle cyan.
 - **Units have character:** monks wear a halo and send up green crosses, mages have sparks orbiting them, assassins trail shadow, hounds weave as they run and kick up dust, knights gallop, giants, titans and juggernauts raise dust with every heavy step, tanks, mechs and guns puff exhaust, golems' runes glow, dragons drip embers, bombers and gunships leave contrails, drones blink, sappers' fuses fizz, snipers' scopes glint, flamethrowers' pilot lights flicker, engineers tinker, the dead shamble and drip, idle warriors hop, and foot soldiers look about while they wait.
+- **Marching kicks up the ground:** sand in the desert, powder in the snow, mud in the marsh, dust elsewhere.
+- **The land is alive:** snow falls on cold ground, sand blows over the desert, fireflies blink over the marsh, leaves drift down from autumn woods, butterflies flit about the meadows, the water glints and the odd fish leaps, and smoke curls from chimneys.
 - **Badly hurt units** limp along trailing blood; badly hurt machines burn and pour black smoke.
 - **Deaths:** a fallen soldier's little ghost drifts up and away; machines go up in a fireball and smoke; giants, titans and other heavies fall with a thud and a ring of dust.
 - **Buildings** come down in a rolling cloud of dust, and finish building with a ring of gold light and twinkling sparkles.
