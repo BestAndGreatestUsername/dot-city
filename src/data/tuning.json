@@ -222,9 +222,9 @@
       "goal": "walls"
     },
     "giant": {
-      "hp": 420,
-      "speed": 0.6,
-      "damage": 40,
+      "hp": 520,
+      "speed": 0.65,
+      "damage": 50,
       "cooldownSeconds": 2,
       "cap": 1,
       "spawnSeconds": 40,
@@ -425,15 +425,15 @@
       "noFight": true
     },
     "golem": {
-      "hp": 480,
-      "speed": 0.55,
-      "damage": 18,
+      "hp": 580,
+      "speed": 0.6,
+      "damage": 24,
       "cooldownSeconds": 1.6,
       "cap": 1,
       "spawnSeconds": 30,
       "armor": 0.5,
       "siege": 1.6,
-      "regen": 4
+      "regen": 6
     },
     "elephant": {
       "hp": 340,

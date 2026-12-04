@@ -165,7 +165,7 @@ function sail(s: GameState, t: Tuning, u: Unit, tx: number, ty: number, speed: n
 
 /** Each boat keeps to its own spot in a square, so a fleet spreads out instead of stacking. */
 function spread(u: Unit): [number, number] {
-  return [(((u.id * 37) % 7) / 7 - 0.43) * 0.5, (((u.id * 53) % 5) / 5 - 0.4) * 0.5];
+  return [(((u.id * 37) % 7) / 7 - 0.43) * 0.8, (((u.id * 53) % 5) / 5 - 0.4) * 0.8];
 }
 
 /** Follow a sea field one square downhill. False if there is no way from here. */
@@ -250,11 +250,38 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
     const toward = deltaX(s, u.x, tx);
     if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
   }
+  // Ships give each other room, so a fleet fans out along the coast instead of piling up.
+  keepApart(s, u, blocks);
   // A ship in a fight holds its spot; otherwise it sails to the enemy's coast, or home.
   if (fighting) return;
   const speed = def.speed * colony.mods.unitSpeed;
   if (attacking && follow(s, t, u, colony.nav.sea, speed)) return;
   follow(s, t, u, colony.nav.seaHome, speed);
+}
+
+/** Nudge a warship away from friendly ships crowding it, onto open water only. */
+function keepApart(s: GameState, u: Unit, blocks: Blocks): void {
+  const room = 1.1;
+  let px = 0;
+  let py = 0;
+  forEachNearby(blocks, u.x, u.y, room, (o) => {
+    if (o === u || o.owner !== u.owner || o.hp <= 0 || o.type === UnitType.FishingBoat) return;
+    if (o.type !== UnitType.Longship && o.type !== UnitType.Frigate && o.type !== UnitType.Battleship) return;
+    const dx = deltaX(s, o.x, u.x);
+    const dy = deltaY(s, o.y, u.y);
+    const d = Math.hypot(dx, dy);
+    if (d >= room) return;
+    // Exactly on top of each other: part by id.
+    const [nx, ny] = d > 1e-3 ? [dx / d, dy / d] : [Math.cos(u.id), Math.sin(u.id)];
+    px += nx * (room - d) * 0.12;
+    py += ny * (room - d) * 0.12;
+  });
+  if (px === 0 && py === 0) return;
+  const c = cellOfPoint(s, u.x + px, u.y + py);
+  if (c < 0 || s.terrain[c] !== Terrain.Water) return;
+  u.x += px;
+  u.y += py;
+  wrapPoint(s, u);
 }
 
 /** The nearest square of colony `target` within reach, an attacking tower before anything else. */

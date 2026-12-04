@@ -312,7 +312,8 @@ export interface ColonySprites {
   /** A white silhouette of each unit, flashed when it is hit. */
   unitsFlash: Record<number, [Sprite, Sprite]>;
   /** Champions: a red silhouette, drawn round them as an outline. */
-  unitsOutline: Record<number, [Sprite, Sprite]>;
+  /** A champion's red outline, standing and walking: a deep crimson edge, a bright rim on top, and a glint. */
+  unitsOutline: Record<number, [ChampionRing, ChampionRing]>;
 }
 
 export interface SpriteSet {
@@ -437,14 +438,22 @@ function colonySprites(c: ColonyColors): ColonySprites {
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
   const champions: Record<number, [Sprite, Sprite]> = {};
-  const unitsOutline: Record<number, [Sprite, Sprite]> = {};
+  const unitsOutline: Record<number, [ChampionRing, ChampionRing]> = {};
   for (const [type, rows] of Object.entries(unitRows)) {
     unitsWalk[Number(type)] = both(walkFrame(rows));
     const [right, left] = both(rows);
     unitsFlash[Number(type)] = [silhouette(right, '#ffffff'), silhouette(left, '#ffffff')];
     // Champions and boats are only ever drawn from here (they have no entry of their own below).
     if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
-    if (CHAMPIONS.includes(Number(type))) unitsOutline[Number(type)] = [silhouette(right, '#e0242c'), silhouette(left, '#e0242c')];
+    if (CHAMPIONS.includes(Number(type))) {
+      const ring = (r: Sprite, l: Sprite): ChampionRing => ({
+        dark: [silhouette(r, '#7a1020'), silhouette(l, '#7a1020')],
+        rim: [silhouette(r, '#f0383c'), silhouette(l, '#f0383c')],
+        glint: [silhouette(r, '#ffb09a'), silhouette(l, '#ffb09a')],
+      });
+      const [walkR, walkL] = unitsWalk[Number(type)];
+      unitsOutline[Number(type)] = [ring(right, left), ring(walkR, walkL)];
+    }
   }
   return {
     houses: HOUSES.map((rows) => paint(rows, colors)),
@@ -590,6 +599,13 @@ function colonySprites(c: ColonyColors): ColonySprites {
 }
 
 /** The second step of a walk: the feet swap places. */
+/** A champion's outline in three tones, each facing right then left. */
+export interface ChampionRing {
+  dark: [Sprite, Sprite];
+  rim: [Sprite, Sprite];
+  glint: [Sprite, Sprite];
+}
+
 function walkFrame(rows: string[]): string[] {
   const last = rows[rows.length - 1];
   let feet = last.split('').reverse().join('');

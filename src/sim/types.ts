@@ -806,6 +806,8 @@ export interface Unit {
   raidUntil?: number;
   /** Dragging a landmark home: the cell it was found on (-1 / undefined: not dragging). */
   drag?: number;
+  /** Champions: where they are on their patrol loop round the city (an angle). */
+  patrol?: number;
   /** Bombers and drones: the colony they were last sent at, which they keep striking on Hold. */
   strikeAt?: number;
   /** Cosmetic: the tick this unit last fired (for recoil). */

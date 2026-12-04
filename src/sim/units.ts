@@ -37,7 +37,7 @@ import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
 import { haulSpot } from './hauls';
-import { campCentre, campGap, championPost, guardMaxHp, guardPost, hitCamp } from './camps';
+import { campCentre, campGap, guardMaxHp, guardPost, hitCamp } from './camps';
 import { shoreWater, stepBoat } from './sea';
 
 /** D13: every finished army building keeps a fixed number of units alive, for free. */
@@ -1949,7 +1949,9 @@ function stepChampion(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
   const w = s.width;
   const tx = (colony.tower % w) + TOWER_SIZE / 2;
   const ty = ((colony.tower / w) | 0) + TOWER_SIZE / 2;
-  const guard = t.camps.championReach;
+  // It patrols a loop round the city, wider as the city grows, and guards all of it.
+  const patrolR = Math.max(3, Math.min(14, Math.sqrt((colony.houses + colony.buildings) / Math.PI) * 0.7));
+  const guard = Math.max(t.camps.championReach, patrolR + 5);
   const damage = def.damage * colony.mods.unitDamage;
   const armorOf = (o: Unit) => unitTuning(t, o.type).armor ?? 1;
   const hits = (o: Unit) => o.owner !== u.owner && o.hp > 0 && (def.antiAir || !unitTuning(t, o.type).flies);
@@ -2061,8 +2063,28 @@ function stepChampion(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
     }
     if (!offGround(t, enemy.type) && walkTo(s, t, u, enemy.x, enemy.y, def.speed, separation(s, blocks, u), 12)) return;
   }
-  const [px, py] = championPost(s, colony, -2 - u.home);
-  if (dist(s, u.x, u.y, px, py) > 0.3) walkTo(s, t, u, px, py, def.speed * 0.8, separation(s, blocks, u), 14);
+  // Nothing to fight: walk the patrol, a stroll from one point on the loop to the next.
+  if (u.patrol === undefined) u.patrol = (-2 - u.home) * 2.2 + 0.6;
+  let [px, py] = patrolPoint(s, colony, tx, ty, u.patrol, patrolR);
+  if (dist(s, u.x, u.y, px, py) < 0.8) {
+    u.patrol += 0.55;
+    [px, py] = patrolPoint(s, colony, tx, ty, u.patrol, patrolR);
+  }
+  if (!walkTo(s, t, u, px, py, def.speed * 0.55, separation(s, blocks, u), 14)) u.patrol += 0.55;
+}
+
+/**
+ * A point on a champion's patrol loop: round the tower at the given angle, pulled in until it
+ * stands on the colony's own open land (never out over water, rock or a rival's squares).
+ */
+function patrolPoint(s: GameState, colony: Colony, tx: number, ty: number, angle: number, radius: number): [number, number] {
+  for (let r = radius; r > 2.2; r -= 0.75) {
+    const x = tx + Math.cos(angle) * r;
+    const y = ty + Math.sin(angle) * r;
+    const c = cellOfPoint(s, x, y);
+    if (c >= 0 && s.owner[c] === colony.id && s.terrain[c] !== Terrain.Water && s.terrain[c] !== Terrain.Mountain && s.kind[c] !== Kind.Tower) return [x, y];
+  }
+  return [tx + Math.cos(angle) * 2.2, ty + Math.sin(angle) * 2.2];
 }
 
 /**

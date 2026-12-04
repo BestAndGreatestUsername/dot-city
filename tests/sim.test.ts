@@ -599,6 +599,23 @@ describe('barbarian camps and champions', () => {
     expect(s.units.some((u) => u.owner === 1 && u.home <= -2)).toBe(true);
   });
 
+  it('a champion with nothing to fight patrols round its own city', () => {
+    const s = campGame();
+    const me = s.colonies[0];
+    me.championOffer = [UnitType.Warlord, UnitType.Ranger];
+    expect(applyCommand(s, tuning, { type: 'champion', owner: 1, choice: 0 }, [])).toBe(true);
+    s.units = s.units.filter((u) => u.owner !== 1 || u.home <= -2);
+    const champ = s.units.find((u) => u.owner === 1 && u.home <= -2) as (typeof s.units)[number];
+    const spots = new Set<number>();
+    for (let k = 0; k < 40; k++) {
+      run(s, 10);
+      spots.add(cellAt(s, Math.floor(champ.x), Math.floor(champ.y)));
+      // Always close round its own city.
+      expect(dist(s, (me.tower % s.width) + 1, ((me.tower / s.width) | 0) + 1, champ.x, champ.y)).toBeLessThan(15);
+    }
+    expect(spots.size).toBeGreaterThan(6);
+  });
+
   it('Hold calls a raid off; nobody can walk through a stockade', () => {
     const s = campGame();
     applyCommand(s, tuning, { type: 'raid', owner: 1, camp: 1 }, []);
@@ -749,6 +766,25 @@ describe('boats', () => {
     expect(s.units.filter((u) => u.owner === 1 && u.type === UnitType.Longship).length).toBeGreaterThan(0);
     expect(dry).toBe(0);
     expect(hit || coast.some((c) => s.owner[c] !== 2 || s.hp[c] < 1)).toBe(true);
+  });
+
+  it('a fleet fans out instead of piling onto one spot', () => {
+    const s = strait();
+    const w = s.width;
+    // Six frigates stacked on one square of open water, at peace.
+    let wx = -1;
+    let wy = -1;
+    for (let c = 0; c < s.terrain.length && wx < 0; c++) if (s.terrain[c] === Terrain.Water && s.terrain[c + 1] === Terrain.Water && s.terrain[c - 1] === Terrain.Water) [wx, wy] = [c % w, (c / w) | 0];
+    const fleet = [];
+    for (let i = 0; i < 6; i++) {
+      fleet.push({ id: s.nextUnitId++, owner: 1, type: UnitType.Frigate, x: wx + 0.5, y: wy + 0.5, hp: 300, home: -1, cooldown: 0, facing: 1, vx: 0, vy: 0, target: -1 });
+    }
+    s.units.push(...fleet);
+    run(s, 60, []);
+    let closest = Infinity;
+    for (let i = 0; i < fleet.length; i++) for (let j = i + 1; j < fleet.length; j++) closest = Math.min(closest, dist(s, fleet[i].x, fleet[i].y, fleet[j].x, fleet[j].y));
+    expect(closest).toBeGreaterThan(0.35);
+    for (const u of fleet) expect(s.terrain[cellAt(s, Math.floor(u.x), Math.floor(u.y))]).toBe(Terrain.Water);
   });
 
   it("a wharf's fishing boats bring gold home, and never count as army", () => {

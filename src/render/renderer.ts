@@ -94,6 +94,9 @@ interface Seen {
   lungeY: number;
   /** How far a lunge reaches, in squares: negative for a gun's recoil, which kicks backwards. */
   lungeK?: number;
+  /** Which way it is heading (smoothed), for a boat's wake. */
+  hx?: number;
+  hy?: number;
   /** The health bar's fading "just lost" chunk, as a share of full health. */
   trail: number;
 }
@@ -139,7 +142,8 @@ const SHOT_MS: Record<ShotStyle, number> = {
   meteor: 1100,
 };
 /** The four directions a champion's outline is drawn in. */
-const OUTLINE_STEPS: Array<[number, number]> = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+/** A champion outline's four sides, in drawing order: shadowed (right, bottom) then lit (left, top). */
+const RING_SIDES: Array<[number, number, boolean]> = [[1, 0, false], [0, 1, false], [-1, 0, true], [0, -1, true]];
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
 
@@ -1549,6 +1553,14 @@ export class Renderer {
         this.burst(u.x, u.y - 0.2, lost >= 15 ? 6 : 3, [PAL.bad, PAL.paper], now, 1.6, 1);
         if (lost >= 12) this.float({ x: u.x, y: u.y - 0.5, text: `-${Math.round(lost)}`, color: lost >= 30 ? PAL.fireLight : PAL.paper, start: now, life: 650 });
       }
+      // Its heading, smoothed: a boat's wake trails straight out behind it, whichever way it sails.
+      const mdx = u.x - seen.x;
+      const mdy = u.y - seen.y;
+      const moved = Math.hypot(mdx, mdy);
+      if (moved > 1e-3 && moved < 2) {
+        seen.hx = (seen.hx ?? 0) * 0.8 + (mdx / moved) * 0.2;
+        seen.hy = (seen.hy ?? 0) * 0.8 + (mdy / moved) * 0.2;
+      }
       seen.x = u.x;
       seen.y = u.y;
       seen.hp = u.hp;
@@ -1619,16 +1631,27 @@ export class Renderer {
       if (!onScreen(x, y)) continue;
       if (naval) {
         // On the water: a white wake trailing behind while it sails, and ripples when it rests.
-        const behind = facing === 0 ? -1 : 1;
         const line = Math.round(feet - z);
         if (walking) {
+          // Straight out behind it, spreading into a V as it falls away.
+          let hx = seen.hx ?? (facing === 0 ? 1 : -1);
+          let hy = seen.hy ?? 0;
+          const hl = Math.hypot(hx, hy) || 1;
+          hx /= hl;
+          hy /= hl;
+          const sternX = cx - hx * unitSize * 0.4;
+          const sternY = line - z - hy * unitSize * 0.25;
           for (let k = 0; k < 4; k++) {
             const p = ((now / 600 + k / 4 + u.id * 0.13) % 1);
             g.globalAlpha = 0.75 * (1 - p);
             g.fillStyle = k % 2 ? PAL.waterLight : '#ffffff';
-            const dx = Math.round(cx + behind * (unitSize * 0.45 + p * unitSize * 0.6));
-            g.fillRect(dx, line - Math.round(p * z), z, z);
-            g.fillRect(dx, line + Math.round(p * z), z, z);
+            const back = p * unitSize * 0.7;
+            const wide = (0.5 + p * 1.5) * z;
+            const bx = sternX - hx * back;
+            const by = sternY - hy * back;
+            // The two arms of the V, either side of the line it sailed.
+            g.fillRect(Math.round(bx - hy * wide), Math.round(by + hx * wide), z, z);
+            g.fillRect(Math.round(bx + hy * wide), Math.round(by - hx * wide), z, z);
           }
         } else if (Math.floor(now / 700 + u.id) % 3 === 0) {
           g.globalAlpha = 0.45;
@@ -1685,11 +1708,19 @@ export class Renderer {
         const show = Math.max(1, Math.round(sprite.height * risen));
         g.drawImage(sprite, 0, 0, sprite.width, show, x, y - bob + unitSize - (unitSize * show) / sprite.height, unitSize, (unitSize * show) / sprite.height);
       } else {
-        // Champions wear a red outline, so they stand out from any crowd.
-        const outline = champion ? team.unitsOutline[u.type]?.[facing] : undefined;
-        if (outline) {
+        // Champions wear a red outline, so they stand out from any crowd: lit bright along the top
+        // and left, deep crimson below and right, with a glint that runs round it now and then.
+        const ring = champion ? team.unitsOutline[u.type]?.[step ? 1 : 0] : undefined;
+        if (ring) {
           const px = Math.max(1, Math.round(unitSize / sprite.width));
-          for (const [dx, dy] of OUTLINE_STEPS) g.drawImage(outline, x + dx * px, y - bob - lift + dy * px, unitSize, unitSize);
+          const oy = y - bob - lift;
+          const beat = (now + u.id * 397) % 2200;
+          // Shadowed sides first, so the lit rim wins the corners; the glint goes round clockwise.
+          RING_SIDES.forEach(([dx, dy, lit], k) => {
+            const glint = beat < 480 && Math.floor(beat / 120) === k;
+            const tone = glint ? ring.glint : lit ? ring.rim : ring.dark;
+            g.drawImage(tone[facing], x + dx * px, oy + dy * px, unitSize, unitSize);
+          });
         }
         g.drawImage(sprite, x, y - bob - lift, unitSize, unitSize);
       }

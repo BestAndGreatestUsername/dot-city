@@ -1932,7 +1932,12 @@ function checkChampion(): boolean {
     icon.className = 'champ-icon';
     const g = icon.getContext('2d') as CanvasRenderingContext2D;
     const ring = team.unitsOutline[type]?.[0];
-    if (ring) for (const [ox, oy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(ring, ox, oy);
+    if (ring) {
+      g.drawImage(ring.dark[0], 2, 1);
+      g.drawImage(ring.dark[0], 1, 2);
+      g.drawImage(ring.rim[0], 0, 1);
+      g.drawImage(ring.rim[0], 1, 0);
+    }
     g.drawImage(body, 1, 1);
     const name = document.createElement('span');
     name.className = 'card-name';
