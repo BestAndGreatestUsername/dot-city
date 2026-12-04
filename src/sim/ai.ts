@@ -1367,10 +1367,11 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     const camp = s.camps[colony.campOrder - 1];
     if (!camp?.alive || strength < colony.launchStrength * a.retreatShare) return { type: 'order', owner: colony.id, target: 0 };
   }
-  if (colony.campOrder > 0) return warOrder(s, t, colony, strength, threat, aggressor, grudge);
+  // Otherwise it sees the raid through: no turning off to a war with the stockade half down.
+  if (colony.campOrder > 0) return null;
   // A rival with fewer than two champions goes for a camp it clearly outmatches before war.
   const raid = campRaid(s, t, colony, strength, threat);
-  if (raid && colony.champions.length < 2) return raid;
+  if (raid && colony.champions.length < 3) return raid;
   const war = warOrder(s, t, colony, strength, threat, aggressor, grudge);
   return war ?? raid;
 }
@@ -1386,7 +1387,7 @@ function campRaid(s: GameState, t: Tuning, colony: Colony, strength: number, thr
   let bestScore = -Infinity;
   s.camps.forEach((camp, i) => {
     if (!camp.alive) return;
-    if (strength < campStrength(s, i, (type) => UNIT_WEIGHT[type] ?? 1) * 1.7) return;
+    if (strength < campStrength(s, i, (type) => UNIT_WEIGHT[type] ?? 1) * 1.4) return;
     const [cx, cy] = campCentre(s, camp);
     const score = camp.tier * 8 - dist(s, tx, ty, cx, cy);
     if (score > bestScore) {
@@ -1424,15 +1425,15 @@ function warOrder(s: GameState, t: Tuning, colony: Colony, strength: number, thr
 }
 
 /**
- * A rival at home with troops to spare sends a few to drag the nearest landmark home, or to pull
- * against someone else's haul close by.
+ * A rival with a few troops to spare sends three of them to drag the nearest landmark home, or to
+ * pull against someone else's haul. It does this even while its army is away fighting.
  */
 function haulOrder(s: GameState, colony: Colony): Command | null {
-  if (colony.haul || colony.order > 0 || colony.campOrder > 0 || armyStrength(s, colony.id) < 6) return null;
+  if (colony.haul || armyStrength(s, colony.id) < 3) return null;
   const [tx, ty] = towerCentre(s, colony);
   const w = s.width;
   let best = -1;
-  let bestD = 18;
+  let bestD = 32;
   for (const l of s.loads) {
     const d = dist(s, tx, ty, l.x, l.y);
     if (d < bestD) {
@@ -1469,7 +1470,7 @@ export function aiCommands(s: GameState, t: Tuning): Command[] {
       const command = militaryOrder(s, t, colony);
       if (command) commands.push(command);
     }
-    if ((s.tick + id * 13) % (15 * t.tickRate) === 0) {
+    if ((s.tick + id * 13) % (8 * t.tickRate) === 0) {
       const command = haulOrder(s, colony);
       if (command) commands.push(command);
     }

@@ -700,6 +700,7 @@ function buildOrders(): void {
     button.append(label);
     button.addEventListener('click', () => {
       applyCommand(state, tuning, { type: 'order', owner: PLAYER, target }, events);
+      if (target === 0) applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: -1 }, events);
       syncControls();
       button.blur();
     });
@@ -1659,8 +1660,8 @@ function describe(cell: number): string {
       ? `<span><b>Interior house</b> — no empty neighbour, so it has no growth left to lose.</span>`
       : `<span><b>${who} interior house</b> — it cannot grow any more.</span>`;
   }
-  if (state.feature[cell] === 1) return '<span><b>Ancient Ruins</b>: a <b>free discovery</b>. Click to send troops to drag it home, or grow onto it.</span>';
-  if (state.feature[cell] === 2) return `<span><b>Treasure</b>: <b>+${tuning.map.treasureGold} gold</b>. Click to send troops to drag it home, or grow onto it.</span>`;
+  if (state.feature[cell] === 1) return '<span><b>Ancient Ruins</b>: a <b>free discovery</b>. Click to send three troops to drag it home (Hold calls them back), or grow onto it.</span>';
+  if (state.feature[cell] === 2) return `<span><b>Treasure</b>: <b>+${tuning.map.treasureGold} gold</b>. Click to send three troops to drag it home (Hold calls them back), or grow onto it.</span>`;
   if (kind === Kind.Rubble) return '<span><b>Rubble</b> — nothing can grow here until it clears. Units can cross it.</span>';
   const terrain = state.terrain[cell];
   if (terrain === Terrain.Water) return '<span><b>Water</b> — closed to growth; armies on foot cannot cross it (aircraft fly over). Houses beside it earn 50% more.</span>';
@@ -2023,7 +2024,13 @@ function landmarkAt(cell: number): number {
   const w = state.width;
   const x = (cell % w) + 0.5;
   const y = ((cell / w) | 0) + 0.5;
-  return state.loads.some((l) => Math.hypot(l.x - x, l.y - y) < 1.2) ? cell : -1;
+  if (state.loads.some((l) => Math.hypot(l.x - x, l.y - y) < 1.6)) return cell;
+  // A square off still counts: the chest's sprite spills over its square.
+  for (const d of [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]) {
+    const n = cell + d;
+    if (n >= 0 && n < state.feature.length && state.feature[n] !== 0 && Math.abs((n % w) - (cell % w)) <= 1) return n;
+  }
+  return -1;
 }
 
 /** A plain click on a camp or a rival's tower sends the army against it (or calls it off). */
@@ -2065,8 +2072,8 @@ window.addEventListener('mouseup', (e) => {
     const rival = rivalTowerAt(cell);
     const landmark = landmarkAt(cell);
     if (landmark >= 0) {
-      // A few troops go and drag it home (a second click calls them back).
-      applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events);
+      // Three troops go and drag it home (Hold calls them back).
+      if (applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events)) sound.play('horn');
     } else if (camp >= 0) {
       const off = me().campOrder === camp + 1;
       applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);
@@ -2078,8 +2085,9 @@ window.addEventListener('mouseup', (e) => {
       applyCommand(state, tuning, { type: 'order', owner: PLAYER, target: off ? 0 : rival }, events);
       syncControls();
     } else if (ownTowerAt(cell)) {
-      // Your own tower: everyone home, on Hold.
+      // Your own tower: everyone home, on Hold, haulers too.
       applyCommand(state, tuning, { type: 'order', owner: PLAYER, target: 0 }, events);
+      applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: -1 }, events);
       syncControls();
     }
   }

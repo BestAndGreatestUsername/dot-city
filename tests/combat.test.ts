@@ -725,6 +725,24 @@ describe('the AI at war', () => {
     expect(s.colonies[1].gold).toBeGreaterThanOrEqual(gold + calm.map.treasureGold);
   });
 
+  it('haulers find their way round water between them, the load and home', () => {
+    const s = arena();
+    // A lake wall across the map between the chest and colony 2, open only at the far bottom.
+    for (let y = 0; y < H - 1; y++) s.terrain[at(18, y)] = Terrain.Water;
+    s.navDirty = true;
+    const chest = at(14, 2);
+    s.feature[chest] = 2;
+    for (let i = 0; i < 3; i++) spawn(s, 2, UnitType.Shield, 21.5, 2.5 + i * 0.3);
+    const gold = s.colonies[1].gold;
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    let paid = false;
+    for (let k = 0; k < 10 * 240 && !paid; k++) paid = run(s, 1).some((e) => e.type === 'landmark');
+    expect(paid).toBe(true);
+    expect(s.colonies[1].gold).toBeGreaterThanOrEqual(gold + calm.map.treasureGold);
+    // Never through the water.
+    for (const u of s.units) expect(s.terrain[at(Math.floor(u.x), Math.floor(u.y))]).not.toBe(Terrain.Water);
+  });
+
   it('a Wild Lodge trains the beast native to the ground it stands on', () => {
     const s = arena();
     const c = placeBuilding(s, 22, 2, 2, Kind.Lodge);

@@ -1390,22 +1390,47 @@ export class Renderer {
       const lx = this.wx(load.x) * size - ox;
       const ly = this.wy(load.y) * size - oy;
       if (lx < -size * 3 || ly < -size * 3 || lx > this.canvas.width + size * 3 || ly > this.canvas.height + size * 3) continue;
-      for (const u of s.units) {
-        if (u.drag !== load.id || u.hp <= 0) continue;
-        const ux = this.wx(u.x) * size - ox;
-        const uy = this.wy(u.y) * size - oy;
-        const steps = Math.max(2, Math.round(Math.hypot(ux - lx, uy - ly) / z));
-        g.fillStyle = PAL.trunk;
-        for (let k = 0; k <= steps; k++) {
-          const q = k / steps;
-          // The rope sags a little between them.
-          g.fillRect(Math.round(lx + (ux - lx) * q), Math.round(ly + (uy - ly) * q - z + Math.sin(q * Math.PI) * z), z, z);
-        }
-      }
       const jolt = load.owner > 0 && Math.floor(now / 260) % 2 === 0 ? z : 0;
       g.fillStyle = 'rgba(18, 19, 31, 0.3)';
       g.fillRect(Math.round(lx - size * 0.45), Math.round(ly + size * 0.35), Math.round(size * 0.9), z);
       g.drawImage(load.feature === 1 ? this.sprites.ruins : this.sprites.treasure, Math.round(lx - size / 2), Math.round(ly - size / 2) - jolt, size, size);
+      // A braided rope from the side of the load to each hauler's hands: pulled straight while
+      // it is on the move (the braid creeping towards the haulers), sagging when it is slack.
+      for (const u of s.units) {
+        // Only once it has reached the load and taken hold of the rope.
+        if (u.drag !== load.id || u.hp <= 0 || Math.hypot(u.x - load.x, u.y - load.y) > 2.2) continue;
+        const ux = this.wx(u.x) * size - ox;
+        const uy = this.wy(u.y) * size - oy - size * 0.1;
+        const ddx = ux - lx;
+        const ddy = uy - ly;
+        const len = Math.hypot(ddx, ddy);
+        if (len < size * 0.5) continue;
+        const nx = ddx / len;
+        const ny = ddy / len;
+        const ax = lx + nx * size * 0.42;
+        const ay = ly + ny * size * 0.3 + size * 0.1 - jolt;
+        const bx = ux - nx * size * 0.12;
+        // A cord, thinner than an art pixel, so it reads as rope rather than a plank.
+        const cord = Math.max(1, Math.round(z * 0.5));
+        const steps = Math.max(2, Math.round(Math.hypot(bx - ax, uy - ay) / cord));
+        const taut = Math.hypot(u.x - load.x, u.y - load.y) < 2 && load.owner === u.owner;
+        const sag = taut ? 0 : 2.5 * z;
+        const creep = taut ? Math.floor(now / 140) : 0;
+        for (const pass of [0, 1]) {
+          for (let k = 0; k <= steps; k++) {
+            const q = k / steps;
+            const px = Math.round(ax + (bx - ax) * q);
+            const py = Math.round(ay + (uy - ay) * q + Math.sin(q * Math.PI) * sag);
+            if (pass === 0) {
+              g.fillStyle = 'rgba(18, 19, 31, 0.3)';
+              g.fillRect(px, py + cord, cord, cord);
+            } else {
+              g.fillStyle = Math.floor((k - creep) / 3) % 2 === 0 ? '#e0c084' : '#a87a40';
+              g.fillRect(px, py, cord, cord);
+            }
+          }
+        }
+      }
     }
     for (let c = 0; c < s.feature.length; c++) {
       const f = s.feature[c];

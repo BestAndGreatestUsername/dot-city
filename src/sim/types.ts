@@ -1117,6 +1117,9 @@ export interface Load {
   owner: number;
   /** Walks the way a unit would, so the load goes round water and rock. */
   body: Unit;
+  /** Which way it is being dragged (smoothed), so its crew walks out ahead of it. */
+  hx?: number;
+  hy?: number;
 }
 
 /** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */

@@ -36,7 +36,7 @@ import { passableFor, solidFor, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
-import { haulSpot } from './hauls';
+import { haulWaypoint } from './hauls';
 import { campCentre, campGap, guardMaxHp, guardPost, hitCamp } from './camps';
 import { shoreWater, stepBoat } from './sea';
 
@@ -803,6 +803,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       u.type !== UnitType.Sapper &&
       u.type !== UnitType.Bearer &&
       !def.noFight &&
+      // Haulers keep both hands on the rope.
+      !u.drag &&
       !(u.type === UnitType.Hound && colony.order > 0) &&
       // On the attack an assassin only fights an enemy that has caught up with it.
       !(u.type === UnitType.Assassin && colony.order > 0 && !cornered(s, blocks, u));
@@ -967,10 +969,10 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // On a rope: walk to the landmark being hauled and pull it along.
     if (u.drag) {
-      const spot = haulSpot(s, u);
-      if (!spot) u.drag = 0;
+      const way = haulWaypoint(s, u);
+      if (!way) u.drag = 0;
       else {
-        if (dist(s, u.x, u.y, spot[0], spot[1]) > 0.2) walkTo(s, t, u, spot[0], spot[1], speed, separation(s, blocks, u), 20);
+        if (dist(s, u.x, u.y, way[0], way[1]) > 0.2) moveToward(s, t, u, way[0], way[1], speed, separation(s, blocks, u));
         continue;
       }
     }
