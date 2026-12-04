@@ -4,7 +4,7 @@
 // onto its hauler's land. (A city that grows onto a landmark still claims it as before.)
 
 import { offGround } from './catalog';
-import { passableFor } from './nav';
+import { groundFor, passableFor } from './nav';
 import { cellOfPoint, deltaX, deltaY, dist, step, wrapPoint } from './topo';
 import { UnitType, type GameState, type Load, type SimEvent, type Tuning, type Unit } from './types';
 
@@ -156,24 +156,50 @@ export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
   s.loads.length = keep;
 }
 
-/** Distances (in steps) from the goals over ground this colony can walk; -1 where it cannot get. */
+/** Steps a square costs a hauler: open ground 1; a city is gone round if at all possible. */
+const OPEN_COST = 1;
+const OWN_COST = 3;
+const RIVAL_COST = 20;
+
+function stepCost(s: GameState, c: number, owner: number): number {
+  const o = s.owner[c];
+  return o === 0 ? OPEN_COST : o === owner ? OWN_COST : RIVAL_COST;
+}
+
+/**
+ * Cost of the cheapest way from each square to the goals over open ground (cities count, but
+ * cost more, so haulers go round them unless there is no other way); -1 where it cannot get.
+ */
 function walkField(s: GameState, goals: number[], owner: number): Int32Array {
   const field = new Int32Array(s.kind.length).fill(-1);
-  const queue: number[] = [];
+  // Costs are small whole numbers, so a ring of buckets is all the queue it needs.
+  const buckets: number[][] = Array.from({ length: RIVAL_COST + 1 }, () => []);
   for (const g of goals) {
     if (field[g] !== 0) {
       field[g] = 0;
-      queue.push(g);
+      buckets[0].push(g);
     }
   }
-  for (let i = 0; i < queue.length; i++) {
-    const c = queue[i];
-    for (let dir = 0; dir < 4; dir++) {
-      const n = step(s, c, dir);
-      if (n < 0 || field[n] >= 0 || !passableFor(s, n, owner)) continue;
-      field[n] = field[c] + 1;
-      queue.push(n);
+  let d = 0;
+  let pending = buckets[0].length;
+  while (pending > 0) {
+    const bucket = buckets[d % buckets.length];
+    while (bucket.length > 0) {
+      const c = bucket.pop() as number;
+      pending--;
+      if (field[c] !== d) continue;
+      for (let dir = 0; dir < 4; dir++) {
+        const n = step(s, c, dir);
+        if (n < 0 || !groundFor(s, n, owner)) continue;
+        // (A square's cost goes on the square itself, so a way down the field steps round cities.)
+        const nd = d + stepCost(s, n, owner);
+        if (field[n] >= 0 && field[n] <= nd) continue;
+        field[n] = nd;
+        buckets[nd % buckets.length].push(n);
+        pending++;
+      }
     }
+    d++;
   }
   return field;
 }
@@ -220,7 +246,7 @@ function homeward(s: GameState, load: Load, owner: number): [number, number] | n
   const p = pathsOf(load);
   if (!p.home || p.homeFor !== owner || s.tick - p.homeTick >= REFRESH_TICKS) {
     const goals: number[] = [];
-    for (let c = 0; c < s.owner.length; c++) if (s.owner[c] === owner && passableFor(s, c, owner)) goals.push(c);
+    for (let c = 0; c < s.owner.length; c++) if (s.owner[c] === owner && groundFor(s, c, owner)) goals.push(c);
     p.home = walkField(s, goals, owner);
     p.homeFor = owner;
     p.homeTick = s.tick;
@@ -236,7 +262,7 @@ export function haulWaypoint(s: GameState, u: Unit): [number, number] | null {
   const load = s.loads.find((l) => l.id === u.drag);
   if (!load) return null;
   const spot = haulSpot(s, u) as [number, number];
-  if (dist(s, u.x, u.y, load.x, load.y) < 2.5) return spot;
+  if (dist(s, u.x, u.y, load.x, load.y) < 2.5 && clearWalk(s, u, spot[0], spot[1])) return spot;
   const p = pathsOf(load);
   const cell = cellOfPoint(s, load.x, load.y);
   let way = p.to.get(u.owner);
@@ -247,6 +273,18 @@ export function haulWaypoint(s: GameState, u: Unit): [number, number] | null {
     p.to.set(u.owner, way);
   }
   return downhill(s, way.field, u.x, u.y) ?? spot;
+}
+
+/** Can this hauler walk straight to (x, y) without stepping on water, rock or a city? */
+function clearWalk(s: GameState, u: Unit, x: number, y: number): boolean {
+  const dx = deltaX(s, u.x, x);
+  const dy = deltaY(s, u.y, y);
+  const n = Math.ceil(Math.hypot(dx, dy) * 4);
+  for (let i = 1; i <= n; i++) {
+    const c = cellOfPoint(s, u.x + (dx * i) / n, u.y + (dy * i) / n);
+    if (c < 0 || !passableFor(s, c, u.owner)) return false;
+  }
+  return true;
 }
 
 /** Where a hauler stands: round the load, each at its own spot on the rope. */
@@ -284,7 +322,8 @@ export function haulSpot(s: GameState, u: Unit): [number, number] | null {
     const x = load.x + hx * ahead - hy * side;
     const y = load.y + hy * ahead + hx * side;
     const c = cellOfPoint(s, x, y);
-    if (k === 0 || (c >= 0 && passableFor(s, c, u.owner))) return [x, y];
+    // (Off the city squares too, unless the load itself is crossing one.)
+    if (k === 0 || (c >= 0 && groundFor(s, c, u.owner) && (s.owner[c] === 0 || s.owner[c] === u.owner))) return [x, y];
   }
   return [load.x, load.y];
 }

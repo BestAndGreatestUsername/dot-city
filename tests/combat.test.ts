@@ -9,6 +9,7 @@ import { countFarmLinks } from '../src/sim/economy';
 import { growInto } from '../src/sim/growth';
 import { damageCell, isActive, maxHealth } from '../src/sim/health';
 import { passableFor, raidGoals, solidFor } from '../src/sim/nav';
+import { coastGoals } from '../src/sim/sea';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, hashState, isGrowable, refreshAround } from '../src/sim/state';
 import { Kind, Terrain, UnitType, type GameState, type SimEvent, type Tuning, type Unit } from '../src/sim/types';
@@ -743,6 +744,27 @@ describe('the AI at war', () => {
     for (const u of s.units) expect(s.terrain[at(Math.floor(u.x), Math.floor(u.y))]).not.toBe(Terrain.Water);
   });
 
+  it('haulers go round a rival city if they can, and through it if they must', () => {
+    const haulPast = (gap: boolean) => {
+      const s = arena();
+      // A line of the rival's houses between the chest and colony 2 (with or without a gap at the bottom).
+      for (let y = 0; y < (gap ? H - 2 : H); y++) placeHouse(s, 18, y, 1);
+      const chest = at(14, 2);
+      s.feature[chest] = 2;
+      for (let i = 0; i < 3; i++) spawn(s, 2, UnitType.Shield, 21.5, 2.5 + i * 0.3);
+      expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+      let paid = false;
+      let crossed = false;
+      for (let k = 0; k < 10 * 300 && !paid; k++) {
+        paid = run(s, 1).some((e) => e.type === 'landmark');
+        for (const u of s.units) if (u.owner === 2 && s.owner[at(Math.floor(u.x), Math.floor(u.y))] === 1) crossed = true;
+      }
+      return { paid, crossed };
+    };
+    expect(haulPast(true)).toEqual({ paid: true, crossed: false });
+    expect(haulPast(false).paid).toBe(true);
+  });
+
   it('a Wild Lodge trains the beast native to the ground it stands on', () => {
     const s = arena();
     const c = placeBuilding(s, 22, 2, 2, Kind.Lodge);
@@ -1089,6 +1111,26 @@ describe('orders stick', () => {
     const fresh = spawn(s, 1, UnitType.Shield, 6.5, 4.5);
     run(s, 10);
     expect(fresh.assign ?? 0).toBe(0);
+  });
+});
+
+describe('warships', () => {
+  it('sent at a rival with no coast, they roam the shores and shell another city', () => {
+    const s = arena();
+    addColony(s, at(10, 7), calm);
+    for (let y = 0; y <= 2; y++) for (let x = 6; x <= 18; x++) s.terrain[at(x, y)] = Terrain.Water;
+    const house = placeHouse(s, 8, 3, 3);
+    expect(coastGoals(s, 2)).toHaveLength(0);
+    const ship: Unit = { id: s.nextUnitId++, owner: 1, type: UnitType.Frigate, x: 17.5, y: 0.5, hp: calm.units.frigate.hp, home: -1, cooldown: 0, facing: 1 };
+    s.units.push(ship);
+    s.navDirty = true;
+    expect(order(s, 1, 2)).toBe(true);
+    let hit = false;
+    for (let k = 0; k < 1500 && !hit; k++) {
+      run(s, 1);
+      hit = s.kind[house] !== Kind.House || s.hp[house] < calm.health.house;
+    }
+    expect(hit).toBe(true);
   });
 });
 

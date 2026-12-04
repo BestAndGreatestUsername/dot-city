@@ -32,7 +32,7 @@ import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
 import { raiseMountains } from './terrain';
-import { orderCode, passableFor, solidFor, targetStands, terrainSpeed } from './nav';
+import { groundFor, orderCode, passableFor, solidFor, targetStands, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type ColonyNav, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
@@ -193,9 +193,12 @@ function moveToward(s: GameState, t: Tuning, u: Unit, tx: number, ty: number, sp
   wrapPoint(s, next);
   const nx = next.x;
   const ny = next.y;
+  const aim = u.drag ? cellOfPoint(s, tx, ty) : -1;
+  const crossing = u.drag ? (aim >= 0 && !passableFor(s, aim, u.owner)) || (here >= 0 && !passableFor(s, here, u.owner)) : false;
   const open = (x: number, y: number) => {
     const there = cellOfPoint(s, x, y);
-    return there === here || (there >= 0 && passableFor(s, there, u.owner));
+    // Haulers keep to the rope: they cross a city when their way leads through one (it avoids them if it can).
+    return there === here || (there >= 0 && (crossing ? groundFor(s, there, u.owner) : passableFor(s, there, u.owner)));
   };
   if (Math.abs(dx) > 0.01) u.facing = dx > 0 ? 1 : -1;
   if (open(nx, ny)) {

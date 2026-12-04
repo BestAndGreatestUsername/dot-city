@@ -785,8 +785,16 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     if (c >= 0) walkable[c] = 0;
   }
   const campCell = (c: number) => placed.slice(towers.length).some(([cx, cy]) => Math.abs((c % w) - cx + 0.5) <= 1 && Math.abs(((c / w) | 0) - cy + 0.5) <= 1);
+  // Landmarks also keep two clear squares between them, so a click never lands between two.
+  const crowded = (c: number) => {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const k = (dx !== 0 || dy !== 0) && at((c % w) + dx, ((c / w) | 0) + dy);
+      if (k !== false && k >= 0 && features[k] !== Feature.None) return true;
+    }
+    return false;
+  };
   for (let c = 0; c < n; c++) {
-    if (features[c] === Feature.None || (walkable[c] && !campCell(c))) continue;
+    if (features[c] === Feature.None || (walkable[c] && !campCell(c) && !crowded(c))) continue;
     const kind = features[c];
     features[c] = Feature.None;
     let moved = false;
@@ -795,7 +803,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
         for (let dx = -r; dx <= r && !moved; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const k = at((c % w) + dx, ((c / w) | 0) + dy);
-          if (k < 0 || !walkable[k] || campCell(k) || features[k] !== Feature.None || towers.some((tw) => Math.abs((k % w) - (tw % w) - 0.5) <= 3 && Math.abs(((k / w) | 0) - ((tw / w) | 0) - 0.5) <= 3)) continue;
+          if (k < 0 || !walkable[k] || campCell(k) || features[k] !== Feature.None || crowded(k) || towers.some((tw) => Math.abs((k % w) - (tw % w) - 0.5) <= 3 && Math.abs(((k / w) | 0) - ((tw / w) | 0) - 0.5) <= 3)) continue;
           features[k] = kind;
           moved = true;
         }

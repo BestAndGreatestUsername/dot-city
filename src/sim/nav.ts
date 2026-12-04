@@ -26,6 +26,14 @@ export function passableFor(s: GameState, c: number, owner: number): boolean {
   return o === 0 || o === owner;
 }
 
+/** Open ground underfoot, whoever's land it is: no water, rock (unless Roads) or stockade. Haulers walk on this. */
+export function groundFor(s: GameState, c: number, owner: number): boolean {
+  const ground = s.terrain[c];
+  if (ground === Terrain.Water) return false;
+  if (ground === Terrain.Mountain && !((s.colonies[owner - 1]?.mods.roads ?? 0) > 0)) return false;
+  return s.campAt[c] === 0;
+}
+
 /** Is this cell a square of some other colony, which must be destroyed to get through? */
 export function solidFor(s: GameState, c: number, owner: number): boolean {
   const o = s.owner[c];

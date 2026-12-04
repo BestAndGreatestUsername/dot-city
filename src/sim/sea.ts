@@ -8,7 +8,8 @@
 //
 // Warships follow their colony's orders: on the attack they sail to the target's coast (over
 // water only) and shell whatever they can reach from there; on Hold they wait in the water by
-// their yards and shoot any enemy that comes close.
+// their yards and shoot any enemy that comes close. Sent at a rival they cannot reach by sea,
+// they roam the coasts instead and shell any rival city they come across.
 
 import { isAttacking, unitMaxHp, unitTuning } from './catalog';
 import { isActive } from './health';
@@ -227,9 +228,12 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
       foe = o;
     }
   });
+  // No way by sea to the target's coast (it has none on this water): roam, and hit any rival.
+  const here = cellOfPoint(s, u.x, u.y);
+  const roaming = attacking && (!colony.nav.sea || here < 0 || colony.nav.sea[here] === Infinity);
   // Then, on the attack, the target's buildings within reach: towers that shoot back first.
   let square = -1;
-  if (!foe && attacking) square = buildingInReach(s, u, colony.order, range);
+  if (!foe && attacking) square = buildingInReach(s, u, roaming ? -1 : colony.order, range);
   const fighting = foe !== null || square >= 0;
 
   if (fighting && u.cooldown === 0) {
@@ -255,8 +259,75 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
   // A ship in a fight holds its spot; otherwise it sails to the enemy's coast, or home.
   if (fighting) return;
   const speed = def.speed * colony.mods.unitSpeed;
-  if (attacking && follow(s, t, u, colony.nav.sea, speed)) return;
+  if (attacking && !roaming && follow(s, t, u, colony.nav.sea, speed)) return;
+  if (roaming) {
+    roam(s, t, u, here, speed);
+    return;
+  }
+  u.roam = -1;
   follow(s, t, u, colony.nav.seaHome, speed);
+}
+
+/** How far out (in squares of water) a roaming warship looks for its next stretch of coast. */
+const ROAM_REACH = 16;
+
+/** Wander from one stretch of coast to another, rivals' shores most of all. */
+function roam(s: GameState, t: Tuning, u: Unit, here: number, speed: number): void {
+  if (here < 0) return;
+  if (u.roam === undefined || u.roam < 0 || here === u.roam || s.tick >= (u.roamUntil ?? 0)) {
+    u.roam = coastSpot(s, u, here);
+    u.roamUntil = s.tick + Math.round(40 * t.tickRate);
+  }
+  if (u.roam < 0) return;
+  // The way there, worked out once per stretch of coast.
+  let way = ROAM_WAYS.get(u);
+  if (!way || way.goal !== u.roam) {
+    way = { goal: u.roam, field: localField(s, u.roam, ROAM_REACH + 2) };
+    ROAM_WAYS.set(u, way);
+  }
+  const d = way.field.get(here);
+  if (d === undefined) {
+    u.roam = -1;
+    return;
+  }
+  let best = here;
+  let bestD = d;
+  for (let dir = 0; dir < 4; dir++) {
+    const n = step(s, here, dir);
+    const nd = n >= 0 ? way.field.get(n) : undefined;
+    if (nd !== undefined && nd < bestD) {
+      bestD = nd;
+      best = n;
+    }
+  }
+  const [ox, oy] = spread(u);
+  sail(s, t, u, (best % s.width) + 0.5 + ox, ((best / s.width) | 0) + 0.5 + oy, speed);
+}
+
+const ROAM_WAYS = new WeakMap<Unit, { goal: number; field: Map<number, number> }>();
+
+/** A random bit of water by a shore, a few squares off; by a rival's land more often than not. */
+function coastSpot(s: GameState, u: Unit, here: number): number {
+  const w = s.width;
+  const options: number[] = [];
+  for (const [c, d] of localField(s, here, ROAM_REACH)) {
+    if (d < 5) continue;
+    let shore = false;
+    let rival = false;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const n = cellAt(s, (c % w) + dx, ((c / w) | 0) + dy);
+        if (n < 0 || s.terrain[n] === Terrain.Water) continue;
+        if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) shore = true;
+        const o = s.owner[n];
+        if (o !== 0 && o !== u.owner) rival = true;
+      }
+    }
+    if (!shore && !rival) continue;
+    options.push(c);
+    if (rival) options.push(c, c, c);
+  }
+  return options.length > 0 ? options[nextInt(s, options.length)] : -1;
 }
 
 /** Nudge a warship away from friendly ships crowding it, onto open water only. */
@@ -284,7 +355,7 @@ function keepApart(s: GameState, u: Unit, blocks: Blocks): void {
   wrapPoint(s, u);
 }
 
-/** The nearest square of colony `target` within reach, an attacking tower before anything else. */
+/** The nearest square of colony `target` (any rival, if -1) within reach, an attacking tower before anything else. */
 function buildingInReach(s: GameState, u: Unit, target: number, range: number): number {
   const r = Math.ceil(range);
   const ux = Math.floor(u.x);
@@ -294,7 +365,7 @@ function buildingInReach(s: GameState, u: Unit, target: number, range: number): 
   for (let dy = -r; dy <= r; dy++) {
     for (let dx = -r; dx <= r; dx++) {
       const c = cellAt(s, ux + dx, uy + dy);
-      if (c < 0 || s.owner[c] !== target) continue;
+      if (c < 0 || (target < 0 ? s.owner[c] === 0 || s.owner[c] === u.owner : s.owner[c] !== target)) continue;
       const d = Math.hypot(dx, dy);
       if (d > range) continue;
       const kind = s.kind[c];

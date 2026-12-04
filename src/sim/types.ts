@@ -815,6 +815,9 @@ export interface Unit {
    * order number (-1 for the first camp). 0 or unset: on Hold, free to take the next order.
    */
   assign?: number;
+  /** Warships roaming the coasts: the water they are making for (-1 none), and when to pick anew. */
+  roam?: number;
+  roamUntil?: number;
   /** Cosmetic: the tick this unit last fired (for recoil). */
   firedAt?: number;
   /** Warlord's leap: where it lands, and the tick it lands. */
