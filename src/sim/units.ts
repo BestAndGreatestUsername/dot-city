@@ -833,8 +833,6 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       u.type !== UnitType.Sapper &&
       u.type !== UnitType.Bearer &&
       !def.noFight &&
-      // Haulers keep both hands on the rope.
-      !u.drag &&
       !(u.type === UnitType.Hound && colony.order > 0) &&
       // On the attack an assassin only fights an enemy that has caught up with it.
       !(u.type === UnitType.Assassin && colony.order > 0 && !cornered(s, blocks, u));
@@ -854,6 +852,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         Math.max(notice, 7),
         (other) => {
           if (other.owner === u.owner || other.hp <= 0) return;
+          // Haulers keep their hands on the rope, except to fight a rival's crew for the same load.
+          if (u.drag && other.drag !== u.drag) return;
           // Anti-air troops shoot down aircraft in range too (boats stay out of the land fight).
           const above = offGround(t, other.type);
           if (above && !(skyShot && unitTuning(t, other.type).flies)) return;
@@ -870,7 +870,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         u.owner,
       );
       // Snipers pick off the back line first (healers, banners, siege crews) if any is in range.
-      if (u.type === UnitType.Sniper) {
+      if (u.type === UnitType.Sniper && !u.drag) {
         let mark: Unit | null = null;
         let markD = def.range ?? 0;
         forEachNearby(blocks, u.x, u.y, markD, (o) => {
@@ -976,7 +976,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       // Defend the land. On Hold, any intruder on or beside our squares, within reach, is hunted
       // down. Whatever the order, a unit still on home ground turns on intruders close by.
       const guarding = colony.order === 0 || s.owner[cell] === u.owner;
-      if (!enemy && guarding && s.tick >= (u.noChaseUntil ?? 0)) {
+      if (!enemy && guarding && !u.drag && s.tick >= (u.noChaseUntil ?? 0)) {
         let target: Unit | null = null;
         let nearest = colony.order === 0 && colony.campOrder === 0 ? t.combat.defendRange : t.combat.guardRange;
         for (const v of intruders.get(u.owner) ?? []) {

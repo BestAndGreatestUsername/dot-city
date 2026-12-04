@@ -765,6 +765,23 @@ describe('the AI at war', () => {
     expect(haulPast(false).paid).toBe(true);
   });
 
+  it('rival crews on the same load fight for it, and the winners drag it home', () => {
+    const s = arena();
+    const chest = at(14, 4);
+    s.feature[chest] = 2;
+    const mine = [0, 1, 2].map((i) => spawn(s, 1, UnitType.Shield, 10.5, 3.5 + i * 0.5));
+    const theirs = [0, 1, 2].map((i) => spawn(s, 2, UnitType.Shield, 18.5, 3.5 + i * 0.5));
+    for (const u of theirs) u.hp = 10;
+    expect(applyCommand(s, calm, { type: 'haul', owner: 1, cell: chest }, [])).toBe(true);
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    let paid: SimEvent | undefined;
+    for (let k = 0; k < 10 * 300 && !paid; k++) paid = run(s, 1).find((e) => e.type === 'landmark');
+    // The weak crew was cut down on the rope, and the chest went to the side left standing.
+    expect(theirs.every((u) => u.hp <= 0)).toBe(true);
+    expect(mine.some((u) => u.hp < calm.units.shield.hp)).toBe(true); // they fought back
+    expect(paid && paid.type === 'landmark' ? paid.owner : 0).toBe(1);
+  });
+
   it('a Wild Lodge trains the beast native to the ground it stands on', () => {
     const s = arena();
     const c = placeBuilding(s, 22, 2, 2, Kind.Lodge);
