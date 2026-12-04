@@ -670,7 +670,7 @@ function buildOrders(): void {
   orders.append(make(0, 'HOLD', null, true));
   const campNote = document.createElement('p');
   campNote.className = 'note';
-  campNote.textContent = 'Click a barbarian camp to send your army against it.';
+  campNote.textContent = "Click a rival's tower or a barbarian camp on the map to send your army at it.";
   orders.append(campNote);
   const rivals = state.colonies.filter((c) => c.id !== PLAYER && c.alive);
   if (rivals.length === 0) {
@@ -1687,7 +1687,9 @@ function describe(cell: number): string {
     const dormant = state.cutOff[cell] ? ' Cut off from its tower: dormant until reconnected.' : '';
     const health = `${Math.max(0, Math.ceil(healthAt(state, cell)))}/${Math.round(maxHealthAt(state, tuning, cell))} health.${dormant}`;
     if (kind === Kind.Tower) {
-      return `<span><b>${who} Center Tower</b> — ${health} It shoots enemy units that come close. If it falls, the colony falls.</span>`;
+      const sent = me().order === owner && me().campOrder === 0;
+      const click = mine || !state.colonies[owner - 1]?.alive ? '' : sent ? ' Your army is on its way: click again to call it off.' : ' Click to send your army.';
+      return `<span><b>${who} Center Tower</b> — ${health} It shoots enemy units that come close. If it falls, the colony falls.${click}</span>`;
     }
     if (kind === Kind.Farm) {
       // A farm says plainly what it earns, and how much of that its neighbours add.
@@ -2047,7 +2049,15 @@ function campNear(cell: number): number {
   return -1;
 }
 
-/** A plain click on a camp sends the army against it (or calls it off). */
+/** The rival colony whose standing Center Tower covers this square (its id), or 0. */
+function rivalTowerAt(cell: number): number {
+  if (cell < 0 || state.kind[cell] !== Kind.Tower) return 0;
+  const owner = state.owner[cell];
+  if (owner === 0 || owner === PLAYER || !state.colonies[owner - 1]?.alive) return 0;
+  return owner;
+}
+
+/** A plain click on a camp or a rival's tower sends the army against it (or calls it off). */
 let clickStart: [number, number] | null = null;
 
 canvas.addEventListener('mousedown', (e) => {
@@ -2081,11 +2091,18 @@ window.addEventListener('mousemove', (e) => {
 
 window.addEventListener('mouseup', (e) => {
   if (clickStart && e.target === canvas && Math.hypot(pointer.x - clickStart[0], pointer.y - clickStart[1]) < 6 && me().alive) {
-    const camp = campNear(renderer.cellAt(pointer.x, pointer.y));
+    const cell = renderer.cellAt(pointer.x, pointer.y);
+    const camp = campNear(cell);
+    const rival = rivalTowerAt(cell);
     if (camp >= 0) {
       const off = me().campOrder === camp + 1;
       applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);
       if (!off) sound.play('horn');
+      syncControls();
+    } else if (rival > 0) {
+      // Same as the ATTACK button for that colony; a second click calls the army home.
+      const off = me().order === rival && me().campOrder === 0;
+      applyCommand(state, tuning, { type: 'order', owner: PLAYER, target: off ? 0 : rival }, events);
       syncControls();
     }
   }
@@ -2513,11 +2530,15 @@ function frame(now: number): void {
   }
 
   // A live camp under the mouse (with no building tool out) lights up, and the cursor says "click".
-  const hoverCamp = settings.tool === 0 && !pointer.panning && me().alive ? campNear(hover) : -1;
-  canvas.classList.toggle('target', hoverCamp >= 0);
+  // So does a rival's Center Tower.
+  const aiming = settings.tool === 0 && !pointer.panning && me().alive;
+  const hoverCamp = aiming ? campNear(hover) : -1;
+  const hoverTower = aiming && hoverCamp < 0 ? rivalTowerAt(hover) : 0;
+  canvas.classList.toggle('target', hoverCamp >= 0 || hoverTower > 0);
   renderer.draw(now, {
     hover,
     hoverCamp,
+    hoverTower,
     showEdge: settings.showEdge,
     toolKind: settings.tool,
     showRanges: settings.showRanges,
