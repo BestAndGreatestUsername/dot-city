@@ -2,6 +2,7 @@
 // The player and the AI both act only through commands, under the same rules and prices.
 
 import { aiCommands } from './ai';
+import { stepCamps, takeChampion } from './camps';
 import { stepDisasters } from './disasters';
 import { stepCoalition } from './coalition';
 import { buildingTuning, costOf, stepEconomy } from './economy';
@@ -68,8 +69,10 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
       const target = s.colonies[cmd.target - 1];
       if (!target || !target.alive || target.id === colony.id) return false;
     }
-    if (colony.order === cmd.target) return false;
+    // (Hold also calls off a raid on a barbarian camp.)
+    if (colony.order === cmd.target && !(cmd.target === 0 && colony.campOrder > 0)) return false;
     colony.order = cmd.target;
+    colony.campOrder = 0;
     if (cmd.target === 0) colony.launchStrength = 0;
     events.push({ type: 'order', owner: colony.id, target: cmd.target });
     // Units should react at once, not at the next scheduled path refresh.
@@ -88,6 +91,23 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     }
     return true;
   }
+
+  if (cmd.type === 'raid') {
+    // Send the whole army against a barbarian camp (the colony stops any attack on a rival).
+    if (cmd.camp !== 0) {
+      const camp = s.camps[cmd.camp - 1];
+      if (!camp || !camp.alive) return false;
+    }
+    if (colony.campOrder === cmd.camp && colony.order === 0) return false;
+    colony.campOrder = cmd.camp;
+    colony.order = 0;
+    events.push({ type: 'order', owner: colony.id, target: 0 });
+    s.navDirty = true;
+    s.navTick = -1000000;
+    return true;
+  }
+
+  if (cmd.type === 'champion') return takeChampion(s, t, colony, cmd.choice, events);
 
   if (cmd.type === 'reroll') {
     // D18: pay gold for a fresh set of options.
@@ -117,6 +137,7 @@ export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   stepResearch(s, t);
   stepStructures(s, t, events);
   stepProduction(s, t);
+  stepCamps(s, t, events);
   refreshNav(s, t);
   stepUnits(s, t, events);
   stepDefences(s, t, events);

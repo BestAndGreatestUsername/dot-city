@@ -34,6 +34,7 @@ import { nextFloat, nextInt } from './rng';
 import { colonySize, isGrowable, ownFarmNeighbours } from './state';
 import { inCoalition, massing } from './coalition';
 import { endCampaign, stepCampaign, War } from './campaign';
+import { campCentre, campStrength } from './camps';
 import { cellAt, deltaX, deltaY, dist, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type Command, type GameState, type Tuning } from './types';
 
@@ -1177,7 +1178,8 @@ export function pickResearch(offer: string[], colony?: Colony): number {
 
 function armyStrength(s: GameState, owner: number): number {
   let total = 0;
-  for (const u of s.units) if (u.owner === owner) total += UNIT_WEIGHT[u.type] ?? 1;
+  // (Champions never leave their tower: they are not part of the army that marches.)
+  for (const u of s.units) if (u.owner === owner && u.home > -2) total += UNIT_WEIGHT[u.type] ?? 1;
   return total;
 }
 
@@ -1289,11 +1291,12 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
     return colony.order === target ? null : { type: 'order', owner: colony.id, target };
   }
+  const holdAll: Command | null = colony.order === 0 && colony.campOrder === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
   // Massing for a coalition: hold everyone back so they all march at once.
-  if (massing(s, colony)) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
+  if (massing(s, colony)) return holdAll;
 
   // A war campaign: arm and hold everyone at home, then march with the lot and keep pressing.
-  if (colony.campaign === War.Arming) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
+  if (colony.campaign === War.Arming) return holdAll;
   if (colony.campaign === War.Marching) {
     const target = colony.campaignTarget;
     if (threat >= a.recallThreat * 2) return colony.order === 0 ? null : { type: 'order', owner: colony.id, target: 0 };
@@ -1313,7 +1316,6 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     return null;
   }
 
-  const style = doctrineOf(colony);
   if (colony.order > 0) {
     const victim = s.colonies[colony.order - 1];
     // A tower about to fall is worth finishing, even with a battered army.
@@ -1324,6 +1326,47 @@ export function militaryOrder(s: GameState, t: Tuning, colony: Colony): Command 
     return null;
   }
 
+  // Out against a barbarian camp: fall back if beaten there or needed at home.
+  if (colony.campOrder > 0) {
+    const camp = s.camps[colony.campOrder - 1];
+    if (!camp?.alive || strength < colony.launchStrength * a.retreatShare || threat >= a.recallThreat) return { type: 'order', owner: colony.id, target: 0 };
+  }
+  if (colony.campOrder > 0) return warOrder(s, t, colony, strength, threat, aggressor, grudge);
+  // A rival with fewer than two champions goes for a camp it clearly outmatches before war.
+  const raid = campRaid(s, t, colony, strength, threat);
+  if (raid && colony.champions.length < 2) return raid;
+  const war = warOrder(s, t, colony, strength, threat, aggressor, grudge);
+  return war ?? raid;
+}
+
+/**
+ * A rival with time on its hands and an army to spare clears a barbarian camp, for a champion:
+ * the nearest one its army clearly outmatches, stronger camps first when it can.
+ */
+function campRaid(s: GameState, t: Tuning, colony: Colony, strength: number, threat: number): Command | null {
+  if (s.camps.length === 0 || !s.aiAttacks || threat > 0 || strength < t.ai.attackMinStrength) return null;
+  const [tx, ty] = towerCentre(s, colony);
+  let best = -1;
+  let bestScore = -Infinity;
+  s.camps.forEach((camp, i) => {
+    if (!camp.alive) return;
+    if (strength < campStrength(s, i, (type) => UNIT_WEIGHT[type] ?? 1) * 1.7) return;
+    const [cx, cy] = campCentre(s, camp);
+    const score = camp.tier * 8 - dist(s, tx, ty, cx, cy);
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  if (best < 0) return null;
+  colony.launchStrength = strength;
+  return { type: 'raid', owner: colony.id, camp: best + 1 };
+}
+
+/** Whether (and whom) to attack, for a rival at home with no campaign or coalition on. */
+function warOrder(s: GameState, t: Tuning, colony: Colony, strength: number, threat: number, aggressor: number, grudge: number): Command | null {
+  const a = t.ai;
+  const style = doctrineOf(colony);
   // No fixed hour for war: after a short grace, a rival marches as soon as its army is ready.
   const grace = a.graceSeconds * (a.levelAttackDelay[s.aiLevel] ?? 1) * (s.mode === 'blitz' ? t.modes.blitzGrace : 1);
   if (!s.aiAttacks || s.tick < grace * t.tickRate) return null;

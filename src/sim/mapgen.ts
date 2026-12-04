@@ -1,16 +1,14 @@
-// Seeded map generation. Five kinds of map, each with its own shape:
-//   Continent   one great landmass in the ocean, mountain spines across it
-//   Highlands   ridges of mountains with valleys and passes between them
-//   River Lands wide rivers cut the land, crossed only at fords
-//   Lakes       a land of many lakes
-//   Archipelago islands in a wide sea, joined by causeways
-//   Crater      a great ring of mountains around a lake basin, crossed at four passes
-//   Badlands    a maze of rocky ridges: sappers earn their keep
-//   Wildwood    deep forest everywhere: slow growth, rich timber
-//   Valleys     every colony starts in its own valley, walled by mountains, open at a pass
-//   Frozen North snow and pine forest, with frozen lakes
-//   Dune Sea    sand, palms and red mesas, with oases and a desert river
+// Seeded map generation. Four kinds of map, and every one rolls its own shape and climate, so no
+// two play alike:
+//   Wilds       Lakelands (many lakes), River Lands (wide rivers crossed at fords) or Wildwood
+//               (deep forest everywhere: slow growth, rich timber)
+//   Seas        a Continent in the ocean with mountain spines, or an Archipelago of islands
+//   Mountains   Highlands (ridges with valleys between), the Crater (a ring of mountains round a
+//               lake basin, crossed at four passes), Badlands (a maze of rock) or Hidden Valleys
+//               (every colony starts in its own valley, walled by mountains, open at a pass)
 //   Endless     the map loops at its edges
+// On top of its shape a map may roll a climate (frozen: snow, pines and frozen lakes; or sunbaked:
+// sand, palms and red mesas), an extra river, thicker or thinner woods.
 // Every flat map is ringed by ocean. Every colony starts with the same amount of open land, but
 // a different flavour beside it (mountains for mines, a lake for fisheries, forest for timber,
 // or open plains), and the map carries landmarks worth expanding towards: Ancient Ruins (a free
@@ -22,22 +20,44 @@
 import { hash2, nextFloat, nextInt, type RngHost } from './rng';
 import { Terrain, TOWER_SIZE, type Tuning } from './types';
 
-export const MAP_TYPES = ['continent', 'highlands', 'rivers', 'lakes', 'archipelago', 'crater', 'badlands', 'wildwood', 'valleys', 'tundra', 'desert', 'endless'] as const;
+export const MAP_TYPES = ['wilds', 'seas', 'mountains', 'endless'] as const;
 export type MapType = (typeof MAP_TYPES)[number];
 export const MAP_NAMES: Record<MapType, string> = {
-  continent: 'Continent',
-  highlands: 'Highlands',
-  rivers: 'River Lands',
-  lakes: 'Lakes',
-  archipelago: 'Archipelago',
-  crater: 'The Crater',
-  badlands: 'Badlands',
-  wildwood: 'Wildwood',
-  valleys: 'Hidden Valleys',
-  tundra: 'Frozen North',
-  desert: 'Dune Sea',
+  wilds: 'Wilds',
+  seas: 'Seas',
+  mountains: 'Mountains',
   endless: 'Endless World',
 };
+/** One line on each kind of map, for the menu. */
+export const MAP_BLURBS: Record<MapType, string> = {
+  wilds: 'Lakes, rivers or deep woods.',
+  seas: 'A continent or a scatter of islands.',
+  mountains: 'Ridges, a crater, badlands or walled valleys.',
+  endless: 'The map loops at its edges.',
+};
+
+/** The land's shape. Each kind of map rolls one of its own; tests may ask for one directly. */
+export const SHAPES = ['lakes', 'rivers', 'wildwood', 'continent', 'archipelago', 'highlands', 'crater', 'badlands', 'valleys', 'endless'] as const;
+export type Shape = (typeof SHAPES)[number];
+const TYPE_SHAPES: Record<MapType, Shape[]> = {
+  wilds: ['lakes', 'rivers', 'wildwood'],
+  seas: ['continent', 'archipelago'],
+  mountains: ['highlands', 'crater', 'badlands', 'valleys'],
+  endless: ['endless'],
+};
+const SHAPE_NAMES: Record<Shape, string> = {
+  lakes: 'Lakelands',
+  rivers: 'River Lands',
+  wildwood: 'Wildwood',
+  continent: 'Continent',
+  archipelago: 'Archipelago',
+  highlands: 'Highlands',
+  crater: 'Crater',
+  badlands: 'Badlands',
+  valleys: 'Hidden Valleys',
+  endless: 'Endless World',
+};
+type Climate = 'temperate' | 'frozen' | 'sunbaked';
 
 /** Landmarks on the map, until a city grows onto them. */
 export const Feature = { None: 0, Ruins: 1, Treasure: 2 } as const;
@@ -58,6 +78,10 @@ export interface GeneratedMap {
   flavours: string[];
   /** The look of each square (see Biome). */
   biome: Uint8Array;
+  /** Barbarian camps: the top-left cell of each stockade, and how strong it is (1 to 3). */
+  camps: Array<{ cell: number; tier: number }>;
+  /** This map's own name, from its shape and climate ("Frozen Archipelago"). */
+  title: string;
 }
 
 /** A map type picked from the seed (Endless is only played when chosen). */
@@ -118,10 +142,19 @@ export function mapSize(t: Tuning, colonies: number): number {
   return Math.round(size / 16) * 16;
 }
 
-export function generateMap(seed: number, t: Tuning, colonies: number, size = t.map.width, wrap = false, type: MapType = wrap ? 'endless' : 'lakes'): GeneratedMap {
+export function generateMap(seed: number, t: Tuning, colonies: number, size = t.map.width, wrap = false, type: MapType | Shape = wrap ? 'endless' : 'lakes'): GeneratedMap {
   const w = size;
   const h = size;
   const n = w * h;
+  // A kind of map rolls its shape and climate from the seed; a shape asked for directly comes plain.
+  const direct = (SHAPES as readonly string[]).includes(type);
+  const options = direct ? [type as Shape] : TYPE_SHAPES[type as MapType];
+  const shape: Shape = options[Math.floor(hash2(seed, 53, 59) * options.length) % options.length];
+  const weather = hash2(seed, 23, 29);
+  const climate: Climate = direct || wrap ? 'temperate' : weather < 0.22 ? 'frozen' : weather > 0.78 ? 'sunbaked' : 'temperate';
+  // A second river now and then, and woods a little thicker or thinner than usual.
+  const extraRiver = !direct && shape !== 'rivers' && shape !== 'archipelago' && hash2(seed, 37, 41) < 0.3;
+  const woods = direct ? 1 : 0.75 + hash2(seed, 43, 47) * 0.5;
   const terrain = new Uint8Array(n);
   const elev = new Float32Array(n);
   const moist = new Float32Array(n);
@@ -141,7 +174,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   let waterShare = t.map.waterShare;
   let mountainShare = t.map.mountainShare;
   let forestShare = t.map.forestShare;
-  if (type === 'continent') {
+  if (shape === 'continent') {
     // Sink the edges into the ocean, and raise spines of rock through the middle.
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -153,20 +186,20 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
     waterShare = 0.24;
     mountainShare = 0.06;
-  } else if (type === 'highlands') {
+  } else if (shape === 'highlands') {
     // Ridged noise: sharp mountain lines with valleys between them.
     for (let c = 0; c < n; c++) elev[c] = 1 - Math.abs(elev[c] - 0.5) * 2;
     waterShare = 0.03;
     // Rock stops armies on foot: thin enough ridges that wars still flow through the valleys.
     mountainShare = 0.13;
     forestShare = 0.18;
-  } else if (type === 'rivers') {
+  } else if (shape === 'rivers') {
     waterShare = 0.02;
     mountainShare = 0.06;
-  } else if (type === 'lakes') {
+  } else if (shape === 'lakes') {
     waterShare = 0.16;
     mountainShare = 0.06;
-  } else if (type === 'archipelago') {
+  } else if (shape === 'archipelago') {
     // Finer, choppier land: many islands in a wide sea.
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -176,7 +209,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
     waterShare = 0.44;
     mountainShare = 0.05;
-  } else if (type === 'crater') {
+  } else if (shape === 'crater') {
     // A ring of mountains around the middle, broken by four passes, with a lake in the basin.
     const turn = hash2(seed, 3, 7) * Math.PI * 2;
     for (let y = 0; y < h; y++) {
@@ -193,7 +226,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
     waterShare = 0.05;
     mountainShare = 0.1;
-  } else if (type === 'badlands') {
+  } else if (shape === 'badlands') {
     // Sharp ridges at a finer scale: a maze of rock.
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -204,24 +237,24 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     waterShare = 0.02;
     mountainShare = 0.3;
     forestShare = 0.1;
-  } else if (type === 'wildwood') {
+  } else if (shape === 'wildwood') {
     waterShare = 0.06;
     mountainShare = 0.05;
     forestShare = 0.62;
-  } else if (type === 'valleys') {
+  } else if (shape === 'valleys') {
     // Gentle land between the valleys: the walls are raised around each start further down.
     waterShare = 0.07;
     mountainShare = 0.04;
     forestShare = 0.26;
-  } else if (type === 'tundra') {
-    waterShare = 0.13;
-    mountainShare = 0.09;
-    forestShare = 0.34;
-  } else if (type === 'desert') {
+  }
+  forestShare = Math.min(0.65, forestShare * woods);
+  if (climate === 'frozen') {
+    // Pine forest and frozen lakes.
+    forestShare = Math.max(forestShare, 0.3);
+  } else if (climate === 'sunbaked') {
     // Few trees, scattered mesas and the odd oasis.
-    waterShare = 0.05;
-    mountainShare = 0.1;
-    forestShare = 0.1;
+    forestShare = Math.min(forestShare, 0.1);
+    mountainShare += 0.03;
   }
   const waterLevel = quantile(elev, waterShare);
   const mountainLevel = quantile(elev, 1 - mountainShare);
@@ -281,8 +314,8 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
   }
 
-  if (type === 'rivers') {
-    const count = 2 + (seed % 2);
+  if (shape === 'rivers' || extraRiver) {
+    const count = shape === 'rivers' ? 2 + (seed % 2) : 1;
     for (let r = 0; r < count; r++) {
       const across = r % 2 === 0;
       const base = (0.2 + 0.6 * ((r + 0.5) / count)) * (across ? h : w);
@@ -314,7 +347,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
   const candidates: Array<[number, number]> = [];
   // On a looping map anywhere will do; on a flat one, keep clear of the edges.
   // A continent's edges are ocean, so its colonies start further in.
-  const margin = wrap ? 0.03 : type === 'continent' || type === 'valleys' ? 0.2 : 0.13;
+  const margin = wrap ? 0.03 : shape === 'continent' || shape === 'valleys' ? 0.2 : 0.13;
   for (let i = 0; i < 600; i++) candidates.push([margin + nextFloat(rng) * (1 - 2 * margin), margin + nextFloat(rng) * (1 - 2 * margin)]);
   const gapBetween = (p: [number, number], q: [number, number]) => Math.hypot(span(p[0], q[0], 1), span(p[1], q[1], 1));
   /** Greedy spread from one starting candidate; returns the layout and its closest pair. */
@@ -423,7 +456,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
 
   // 0. Hidden Valleys: every start sits in its own valley, walled in by mountains and open only
   // at one or two passes (the same number for everyone). The first pass faces the middle.
-  if (type === 'valleys') {
+  if (shape === 'valleys') {
     const radius = 11;
     const passes = 1 + (seed % 2);
     towers.forEach((tower, i) => {
@@ -660,14 +693,61 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     seen = reach();
   }
 
-  // 4. Climate. Each map leans warm one way and cold the other (a looping map has no poles, only
+  // 4. Barbarian camps, out in the wild and well away from every start: the first (the one
+  // furthest from everybody) is the strongest. Each stands on open land everyone can reach, with
+  // open ground all round its stockade. (Drawn from a generator of their own, so the rest of the
+  // map is the same with or without them.)
+  const camps: Array<{ cell: number; tier: number }> = [];
+  const campRng: RngHost = { rng: (seed ^ 0x5bd1e995) >>> 0 };
+  const placed: Array<[number, number]> = towers.map((tw) => [(tw % w) + 1, ((tw / w) | 0) + 1]);
+  const want = Math.max(2, Math.min(6, colonies + 1));
+  for (let k = 0; k < want; k++) {
+    let best = -1;
+    let bestGap = -1;
+    for (let tries = 0; tries < 400; tries++) {
+      const x = wrap ? nextInt(campRng, w) : 4 + nextInt(campRng, w - 9);
+      const y = wrap ? nextInt(campRng, h) : 4 + nextInt(campRng, h - 9);
+      let fits = true;
+      for (let dy = -1; dy <= 2 && fits; dy++) {
+        for (let dx = -1; dx <= 2 && fits; dx++) {
+          const c = at(x + dx, y + dy);
+          if (c < 0 || !isOpen(c) || rim(c) || !seen[c]) fits = false;
+        }
+      }
+      if (!fits) continue;
+      let gap = Infinity;
+      placed.forEach((p, i) => {
+        const d = Math.hypot(spanX(x + 1, p[0]), spanY(y + 1, p[1]));
+        // Never within 16 squares of a start, nor 12 of another camp.
+        gap = Math.min(gap, i < towers.length ? (d < 16 ? -1 : d) : d < 12 ? -1 : d + 6);
+      });
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = at(x, y);
+      }
+    }
+    if (best < 0 || bestGap < 0) break;
+    const bx = best % w;
+    const by = (best / w) | 0;
+    for (let dy = 0; dy < 2; dy++) {
+      for (let dx = 0; dx < 2; dx++) {
+        const c = at(bx + dx, by + dy);
+        terrain[c] = Terrain.Grass;
+        features[c] = Feature.None;
+      }
+    }
+    placed.push([bx + 1, by + 1]);
+    camps.push({ cell: best, tier: [3, 1, 2, 1, 2, 3][k] });
+  }
+
+  // 5. Climate. Each map leans warm one way and cold the other (a looping map has no poles, only
   // patches), and each kind of map has its own weather: snow, desert, autumn woods, marshes.
   const biome = new Uint8Array(n);
-  const bias = type === 'tundra' ? -0.5 : type === 'desert' ? 0.5 : 0;
-  const tilt = (hash2(seed, 11, 13) * 2 - 1) * (type === 'tundra' || type === 'desert' ? 0.5 : 1.25);
+  const bias = climate === 'frozen' ? -0.5 : climate === 'sunbaked' ? 0.5 : 0;
+  const tilt = (hash2(seed, 11, 13) * 2 - 1) * (climate === 'temperate' ? 1.25 : 0.5);
   const across = hash2(seed, 17, 19) < 0.5;
   const tempCells = Math.max(2, Math.round(w / 30));
-  const marshMoist = quantile(moist, type === 'wildwood' ? 0.7 : 0.84);
+  const marshMoist = quantile(moist, shape === 'wildwood' ? 0.7 : 0.84);
   const marshElev = quantile(elev, Math.min(0.6, waterShare + 0.16));
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -682,5 +762,7 @@ export function generateMap(seed: number, t: Tuning, colonies: number, size = t.
     }
   }
 
-  return { terrain, towers, features, flavours, biome };
+  const name = SHAPE_NAMES[shape];
+  const title = climate === 'frozen' ? `Frozen ${name}` : climate === 'sunbaked' ? `Sunbaked ${name}` : shape === 'crater' ? 'The Crater' : name;
+  return { terrain, towers, features, flavours, biome, camps, title: extraRiver ? `${title} & River` : title };
 }

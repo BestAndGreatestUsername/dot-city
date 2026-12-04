@@ -10,7 +10,8 @@ import { ownFarmNeighbours } from '../sim/state';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Strike, type Tuning, type Unit } from '../sim/types';
 import { GROUND } from './biomes';
 import { COLONY, PAL } from './palette';
-import { buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
+import { BARBARIAN, buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
+import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
 import { ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
 import { cellAt, deltaX, deltaY, step as neighbour } from '../sim/topo';
@@ -183,6 +184,8 @@ export class Renderer {
   private seen = new Map<number, Seen>();
   /** When each unit was first drawn: the dead take a moment to climb out of the ground. */
   private bornAt = new Map<number, number>();
+  /** Each camp's health when last drawn, to see it being struck. */
+  private campHp: number[] = [];
   private shakeUntil = 0;
   private shakeSize = 0;
   private shakeStart = 0;
@@ -661,6 +664,29 @@ export class Renderer {
           this.float({ x: lx, y: ly - 0.6, text: ruins ? 'DISCOVERY!' : `+${e.gold}`, color: ruins ? PAL.holyLight : PAL.gold, start: now, life: 1600 });
           break;
         }
+        case 'campDestroyed': {
+          // The stockade comes down: logs and embers fly, smoke rolls up, the ground shakes.
+          this.burst(e.x, e.y, 26, ['#c08a50', '#8a5a2c', '#5a3818', PAL.paper], now, 3.2, 0.8);
+          this.burst(e.x, e.y - 0.3, 18, [PAL.fire, PAL.fireLight, '#ffffff'], now + 60, 2.6, -0.5);
+          this.burst(e.x, e.y - 0.5, 12, [PAL.ink, PAL.rockDark, PAL.stoneLight], now + 200, 1, -0.9);
+          this.fx.push({ kind: 'dust', x: e.x, y: e.y + 0.5, start: now, life: 1100, color: PAL.stoneLight, color2: PAL.ground, seed: e.camp * 7 + 3 });
+          this.effects.push({ kind: 'blast', style: 'fire', radius: 1.6, start: now, cell: -1, x: e.x, y: e.y });
+          this.shake(now, 2, 320, e.x, e.y);
+          if (e.owner === this.player) {
+            const colours = [PAL.gold, PAL.fireLight, PAL.holy, '#ffffff'];
+            for (let i = 0; i < 4; i++) {
+              this.fx.push({ kind: 'firework', x: e.x + (i - 1.5) * 0.9, y: e.y, start: now + 250 + i * 260, life: 1600, color: colours[i], color2: '#ffffff', seed: i * 29 + e.camp });
+            }
+          }
+          break;
+        }
+        case 'champion': {
+          // A champion takes its post: a column of gold light where it stands.
+          this.burst(e.x, e.y, 20, [PAL.gold, PAL.goldDark, '#ffffff', PAL.holyLight], now, 2.4, -1);
+          this.fx.push({ kind: 'pop', x: e.x, y: e.y, start: now, life: 700, color: PAL.gold, color2: '#ffffff', seed: e.unitType });
+          this.effects.push({ kind: 'blast', style: 'heal', radius: 1.4, start: now, cell: -1, x: e.x, y: e.y });
+          break;
+        }
         case 'terrain': {
           // Neighbours too: shores and snow-capped peaks depend on the squares around them.
           const tx = e.cell % this.state.width;
@@ -861,6 +887,66 @@ export class Renderer {
     this.ctx.drawImage(layer, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0 * z - ox, sy0 * z - oy, (sx1 - sx0) * z, (sy1 - sy0) * z);
   }
 
+  /** Barbarian camps: stockade, campfire and smoke, a banner for each tier, and the health left. */
+  private drawCamps(now: number, size: number, ox: number, oy: number, onScreen: (x: number, y: number) => boolean): void {
+    const s = this.state;
+    if (s.camps.length === 0) return;
+    const g = this.ctx;
+    const z = this.zoom;
+    const w = s.width;
+    const ap = size / TILE;
+    const me = s.colonies[this.player - 1];
+    s.camps.forEach((camp, i) => {
+      const x = Math.round((this.wx((camp.cell % w) + 0.5) - 0.5) * size - ox);
+      const y = Math.round((this.wy(((camp.cell / w) | 0) + 0.5) - 0.5) * size - oy);
+      if (!onScreen(x, y) && !onScreen(x + size, y + size)) return;
+      if (!camp.alive) {
+        // Charred stakes and ash, until a city grows over the spot.
+        if (s.owner[camp.cell] === 0) g.drawImage(this.sprites.campRuin, x, y, 2 * size, 2 * size);
+        return;
+      }
+      // The camp the player's army is sent against: a ring of gold round it.
+      if (me && me.campOrder === i + 1) this.ring(x + size, y + size, size * (1.9 + 0.12 * Math.sin(now / 200)), z, PAL.gold, 0.7);
+      g.fillStyle = 'rgba(18, 19, 31, 0.3)';
+      g.fillRect(x + ap, y + 2 * size - ap, 2 * size - ap, ap);
+      g.drawImage(this.sprites.camp, x, y, 2 * size, 2 * size);
+      // The campfire flickers and smokes.
+      const flick = Math.floor(now / 110 + i * 3) % 3;
+      g.fillStyle = flick === 0 ? PAL.fireLight : flick === 1 ? '#ffffff' : PAL.fire;
+      g.fillRect(Math.round(x + (11 + (flick % 2)) * ap), Math.round(y + (7 + (flick === 2 ? 1 : 0)) * ap), Math.ceil(ap), Math.ceil(ap));
+      for (let k = 0; k < 3; k++) {
+        const p = (now / 2200 + k / 3 + i * 0.37) % 1;
+        g.globalAlpha = 0.45 * (1 - p);
+        g.fillStyle = '#d8d4cc';
+        const puff = Math.ceil(ap * (1 + p));
+        g.fillRect(Math.round(x + 12 * ap + Math.sin(now / 500 + k * 2) * ap * 1.5), Math.round(y + 7 * ap - p * size * 1.6), puff, puff);
+      }
+      g.globalAlpha = 1;
+      // One war banner for each tier, flapping on poles above the stakes.
+      const poles = [7, 1, 13];
+      for (let b = 0; b < camp.tier; b++) {
+        const px = Math.round(x + poles[b] * ap);
+        g.fillStyle = PAL.ink;
+        g.fillRect(px, y - ap, Math.ceil(ap), 5 * ap);
+        const flap = Math.floor(now / 180 + b * 2 + i) % 2;
+        g.fillStyle = BARBARIAN.main;
+        g.fillRect(px + Math.ceil(ap), y - ap, 3 * ap, 2 * ap);
+        g.fillStyle = BARBARIAN.dark;
+        g.fillRect(px + Math.ceil(ap) + 2 * ap, y - ap + (flap ? ap : 0), ap, ap);
+        g.fillStyle = '#ece4cc';
+        g.fillRect(px + Math.ceil(ap) + ap, y, ap, ap);
+      }
+      // Struck: splinters fly.
+      const last = this.campHp[i] ?? camp.hp;
+      if (camp.hp < last - 0.5) {
+        const [cx, cy] = campCentre(s, camp);
+        if ((now | 0) % 3 === 0 || last - camp.hp > 20) this.burst(cx + (Math.random() - 0.5) * 1.6, cy + 0.6, 3, ['#c08a50', '#8a5a2c', PAL.paper], now, 1.4, 0.8);
+      }
+      this.campHp[i] = camp.hp;
+      if (camp.hp < camp.maxHp - 0.5) this.bar(x + 2 * ap, y - 3 * ap, 2 * size - 4 * ap, camp.hp / camp.maxHp, PAL.bad);
+    });
+  }
+
   /** A small two-colour bar: `share` of it filled. */
   private bar(x: number, y: number, width: number, share: number, color: string): void {
     const g = this.ctx;
@@ -1050,6 +1136,7 @@ export class Renderer {
       }
     }
 
+    this.drawCamps(now, size, ox, oy, onScreen);
     this.drawScorches(now, size, ox, oy);
     this.drawFires(now, size, ox, oy);
     this.drawGlints(now, size, ox, oy);
@@ -1353,7 +1440,7 @@ export class Renderer {
         this.bornAt.set(u.id, now);
         this.seen.set(u.id, seen);
         // A new recruit arrives in a puff of its colony's colour.
-        const team = u.owner > 0 ? COLONY[(u.owner - 1) % COLONY.length] : HORDE;
+        const team = u.owner > 0 ? COLONY[(u.owner - 1) % COLONY.length] : (u.camp ?? -1) >= 0 ? BARBARIAN : HORDE;
         this.burst(u.x, u.y, 6, [team.light, PAL.paper], now, 1.2, -0.4);
       }
       if (Math.abs(u.x - seen.x) + Math.abs(u.y - seen.y) > 1e-3) seen.movedAt = now;
@@ -1367,7 +1454,9 @@ export class Renderer {
       seen.y = u.y;
       seen.hp = u.hp;
 
-      const team = u.owner > 0 ? this.sprites.colonies[(u.owner - 1) % COLONY.length] : this.sprites.horde;
+      const barbarian = u.owner === 0 && (u.camp ?? -1) >= 0;
+      const champion = u.home <= -2;
+      const team = u.owner > 0 ? this.sprites.colonies[(u.owner - 1) % COLONY.length] : barbarian ? this.sprites.barbarians : this.sprites.horde;
       let facing = u.facing >= 0 ? 0 : 1;
       const walking = now - seen.movedAt < 160;
       const flying = unitTuning(this.tuning, u.type).flies === true;
@@ -1381,7 +1470,7 @@ export class Renderer {
       const giant = u.type === UnitType.Giant || u.type === UnitType.Brute;
       // Assassins: barely visible, to their enemies most of all.
       const sneaky = u.type === UnitType.Assassin ? (u.owner === this.player ? 0.7 : 0.45) : 1;
-      const unitSize = sprite.width * z * (u.type === UnitType.Titan ? 2 : u.type === UnitType.Dragon ? 1.8 : giant ? 1.5 : u.type === UnitType.Tank ? 1.2 : 1);
+      const unitSize = sprite.width * z * (u.type === UnitType.Titan ? 2 : u.type === UnitType.Dragon ? 1.8 : giant ? 1.5 : u.type === UnitType.Behemoth ? 1.45 : champion ? 1.2 : u.type === UnitType.Tank ? 1.2 : 1);
       // Aircraft fly high above their shadow.
       let lift = flying ? Math.round(size * 0.9 + Math.sin(now / 240 + u.id) * z) : 0;
       // Crossing a mountain (with Roads, or a mountain-walker): it bounds from crag to crag,
@@ -1435,9 +1524,14 @@ export class Renderer {
       // Shadow on the ground.
       g.fillStyle = 'rgba(18, 19, 31, 0.32)';
       g.fillRect(Math.round(cx - unitSize * 0.35), Math.round(feet - z), Math.round(unitSize * 0.7), z * (giant ? 2 : 1));
+      // A champion stands in a slow-breathing ring of gold.
+      if (champion) {
+        const pulse = 0.25 + 0.15 * Math.sin(now / 420 + u.id);
+        this.ring(cx, feet - z, unitSize * 0.55, z, PAL.gold, pulse);
+      }
 
       g.globalAlpha = sneaky;
-      const risen = u.owner === 0 ? Math.min(1, (now - (this.bornAt.get(u.id) ?? 0)) / 900) : 1;
+      const risen = u.owner === 0 && !barbarian ? Math.min(1, (now - (this.bornAt.get(u.id) ?? 0)) / 900) : 1;
       if (risen < 1) {
         // Only the part above the ground shows, climbing out.
         const show = Math.max(1, Math.round(sprite.height * risen));
@@ -1465,8 +1559,13 @@ export class Renderer {
         g.fillStyle = PAL.ice;
         g.fillRect(x + ((u.id * 3) % 4) * z, y - bob, z, z);
       }
+      // A champion's crown glints now and then.
+      if (champion && (now + u.id * 613) % 2400 < 140) {
+        g.fillStyle = '#ffffff';
+        g.fillRect(Math.round(cx - z), Math.round(y - bob - lift - z), z, z);
+      }
       // Health, once it has been hurt.
-      const full = unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type);
+      const full = barbarian ? guardMaxHp(this.tuning, s, u) : unitMaxHp(this.tuning, s.colonies[u.owner - 1], u.type);
       const share = Math.max(0, u.hp / full);
       seen.trail = Math.max(share, seen.trail - 0.012);
       if (u.hp < full - 0.01) {

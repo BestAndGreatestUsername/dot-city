@@ -156,7 +156,36 @@ export const UnitType = {
   Mech: 29,
   Titan: 30,
   Dragon: 31,
+  // Champions: won by destroying a barbarian camp; they guard their Center Tower.
+  Warlord: 32,
+  Stormcaller: 33,
+  Ranger: 34,
+  Behemoth: 35,
+  Paladin: 36,
+  Wyrmknight: 37,
 } as const;
+
+/** Every champion a camp can offer. */
+export const CHAMPIONS: number[] = [32, 33, 34, 35, 36, 37];
+
+/** A barbarian camp: a stockade in the wild, guarded, that any colony's army can destroy. */
+export interface Camp {
+  /** Top-left cell of its 2x2 stockade. */
+  cell: number;
+  /** 1 (a war band) to 3 (a warlord's hold): more guards, tougher ones, stouter walls. */
+  tier: number;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  /** How many guards it keeps. */
+  guards: number;
+  /** The colony that last struck it: it wins the champion. */
+  lastHitBy: number;
+  /** Tick of the last hit on it or its guards. */
+  lastHit: number;
+  /** Tick the next missing guard comes out. */
+  nextGuard: number;
+}
 
 /** D1: "local" is the confirmed model; "pressure" exists only for comparison. */
 export type GrowthModel = 'local' | 'pressure';
@@ -324,6 +353,12 @@ export interface UnitTuning {
   flamer?: boolean;
   /** Titan: how many squares of mountain rise where it falls. */
   mountains?: number;
+  /** Stormcaller: extra foes its lightning jumps to. */
+  jumps?: number;
+  /** Ranger: also shoots aircraft. */
+  antiAir?: boolean;
+  /** Warlord: every swing hits all foes this close. */
+  cleave?: number;
 }
 
 export interface Tuning {
@@ -498,6 +533,26 @@ export interface Tuning {
   };
   /** Every unit type, keyed by catalog name (see UNIT_KEY in catalog.ts). */
   units: Record<string, UnitTuning> & { shield: UnitTuning; hound: UnitTuning };
+  /** Barbarian camps (camps.ts). Arrays are by tier (1 to 3). */
+  camps: {
+    hp: number[];
+    guards: number[];
+    /** Guards' health and damage, against the same unit in a colony's army. */
+    guardHealth: number[];
+    guardDamage: number[];
+    /** Guards never go further than this from their camp... */
+    leash: number;
+    /** ...and go for colony units this close to it. */
+    sight: number;
+    /** Seconds between new guards while the camp is left alone, and how long "alone" means. */
+    respawnSeconds: number;
+    quietSeconds: number;
+    /** Share of its health a camp left alone mends per second. */
+    regenPerSecond: number;
+    /** Champions: how far from the Center Tower they fight, and seconds before a fallen one returns. */
+    championReach: number;
+    championBackSeconds: number;
+  };
   /** Buildings that research unlocks, by catalog key. */
   unlockables: Record<string, UnlockTuning>;
   /** The builder AI that runs rival colonies. It plays by the same rules and prices as the player. */
@@ -687,6 +742,8 @@ export interface Unit {
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
   vx?: number;
   vy?: number;
+  /** Barbarians: the camp (index into s.camps) this unit guards. Champions have home -2 - slot. */
+  camp?: number;
 }
 
 /** Shortest-time fields for one colony's units. Derived data: rebuilt whenever the map changes. */
@@ -699,6 +756,8 @@ export interface ColonyNav {
   rock?: Float32Array | null;
   /** Back to this colony's own barracks and yards (Hold order). */
   home: Float32Array | null;
+  /** To the ground around the barbarian camp it was sent against. */
+  camp?: Float32Array | null;
   /** Tick at which `home` was last rebuilt. */
   homeTick?: number;
 }
@@ -726,6 +785,12 @@ export interface Colony {
   farmLinks: number;
   /** D12: 0 = Hold, otherwise the id of the colony under attack. */
   order: number;
+  /** While holding: the barbarian camp the army is sent against (index + 1), or 0. */
+  campOrder: number;
+  /** Champions won from camps: each one's type, and the tick a fallen one returns (0 = standing). */
+  champions: Array<{ type: number; back: number }>;
+  /** Two champions to choose from, after destroying a camp (null: none on offer). */
+  championOffer: number[] | null;
   /** AI bookkeeping: army strength when the current attack set out (0 while holding). */
   launchStrength: number;
   /** What this colony found beside its start: mountains, lake, forest or plains (empty on test boards). */
@@ -782,8 +847,15 @@ export interface GameState {
   height: number;
   /** The map loops at its edges (a torus): only on the Endless World map. */
   wrap: boolean;
-  /** Which kind of map this is (continent, highlands, rivers, lakes, endless; or custom for test boards). */
+  /** Which kind of map this is (wilds, seas, highlands, endless; or custom for test boards). */
   mapType: string;
+  /** This map's own name, from the shape and climate it rolled ("Frozen Archipelago"). */
+  mapTitle: string;
+  /** Barbarian camps, and which camp's stockade stands on each cell (index + 1; 0 none). */
+  camps: Camp[];
+  campAt: Uint8Array;
+  /** The ground around each standing camp (index + 1): no city grows there. */
+  campZone: Uint8Array;
   /** Landmark on each cell, until a city grows onto it: 0 none, 1 Ancient Ruins, 2 Treasure. */
   feature: Uint8Array;
   /** How each square looks (0 temperate, 1 snow, 2 desert, 3 marsh, 4 autumn). Looks only. */
@@ -866,7 +938,11 @@ export type Command =
   /** Take option `choice` (0 or 1) of the current research offer. */
   | { type: 'research'; owner: number; choice: number }
   /** Pay gold for a fresh research offer. */
-  | { type: 'reroll'; owner: number };
+  | { type: 'reroll'; owner: number }
+  /** Send the army against a barbarian camp (index + 1; 0 calls it off). */
+  | { type: 'raid'; owner: number; camp: number }
+  /** Take champion `choice` (0 or 1) of the current offer. */
+  | { type: 'champion'; owner: number; choice: number };
 
 /** A warhead in flight, from a Missile Silo or a Nuke Silo. */
 export interface Strike {
@@ -1027,4 +1103,8 @@ export type SimEvent =
   | { type: 'defeat'; owner: number; by: number[]; plunder: number }
   /** A colony changed its military order. target 0 = Hold. */
   | { type: 'order'; owner: number; target: number }
-  | { type: 'research'; owner: number; id: string };
+  | { type: 'research'; owner: number; id: string }
+  /** A barbarian camp fell to `owner`. */
+  | { type: 'campDestroyed'; camp: number; owner: number; x: number; y: number }
+  /** A champion took its post (or came back) beside `owner`'s tower. */
+  | { type: 'champion'; owner: number; unitType: number; x: number; y: number };

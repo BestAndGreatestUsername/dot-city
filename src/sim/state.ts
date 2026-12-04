@@ -1,11 +1,12 @@
 // Game state construction and the helpers every rule relies on.
 
-import { generateMap, mapSize, mapTypeFor, type MapType } from './mapgen';
+import { generateMap, mapSize, mapTypeFor, type MapType, type Shape } from './mapgen';
 import { step } from './topo';
 import { defaultMods } from './research';
 import { DOCTRINE_COUNT, Kind, KIND_COUNT, Terrain, TOWER_SIZE, type Colony, type GameState, type GrowthModel, type Tuning } from './types';
 import { setupMode, type GameMode } from './modes';
 import { enableDisasters } from './disasters';
+import { addCamp } from './camps';
 
 export interface GameOptions {
   seed: number;
@@ -21,10 +22,12 @@ export interface GameOptions {
   aiLevel?: number;
   /** The game mode (default Conquest). */
   mode?: GameMode;
-  /** Which kind of map: continent, highlands, rivers, lakes or endless (the looping one). By default one of the first four, picked from the seed. */
-  mapType?: MapType;
+  /** Which kind of map: wilds, seas, mountains or endless (the looping one); by default one of the first three, picked from the seed. Tests may ask for a shape directly. */
+  mapType?: MapType | Shape;
   /** Rare natural disasters (volcanoes, tornadoes, hail, fog). Off unless asked for. */
   disasters?: boolean;
+  /** Barbarian camps in the wild. Off unless asked for. */
+  camps?: boolean;
 }
 
 export function createEmptyState(width: number, height: number, seed: number, model: GrowthModel): GameState {
@@ -34,6 +37,10 @@ export function createEmptyState(width: number, height: number, seed: number, mo
     height,
     wrap: false,
     mapType: 'custom',
+    mapTitle: '',
+    camps: [],
+    campAt: new Uint8Array(n),
+    campZone: new Uint8Array(n),
     feature: new Uint8Array(n),
     biome: new Uint8Array(n),
     seed,
@@ -100,6 +107,9 @@ export function addColony(s: GameState, towerCell: number, t: Tuning): Colony {
     science: 0,
     farmLinks: 0,
     order: 0,
+    campOrder: 0,
+    champions: [],
+    championOffer: null,
     launchStrength: 0,
     doctrine: -1,
     flavour: '',
@@ -149,6 +159,7 @@ export function createGame(o: GameOptions): GameState {
   const s = createEmptyState(size, size, o.seed, o.model);
   s.wrap = wrap;
   s.mapType = type;
+  s.mapTitle = map.title;
   s.terrain.set(map.terrain);
   s.feature.set(map.features);
   s.biome.set(map.biome);
@@ -156,6 +167,7 @@ export function createGame(o: GameOptions): GameState {
     const colony = addColony(s, tower, tuning);
     colony.flavour = map.flavours[i] ?? '';
   });
+  if (o.camps) for (const camp of map.camps) addCamp(s, tuning, camp.cell, camp.tier);
   s.bots = (o.bots ?? []).filter((id) => id >= 1 && id <= s.colonies.length);
   s.aiAttacks = o.aiAttacks ?? true;
   s.aiLevel = o.aiLevel ?? 1;
@@ -188,7 +200,7 @@ export function colonySize(c: Colony): number {
 
 /** Empty, unowned, and on terrain a square may stand on (D21: mountains and water are closed). */
 export function isGrowable(s: GameState, c: number): boolean {
-  return s.kind[c] === Kind.Empty && (s.terrain[c] === Terrain.Grass || s.terrain[c] === Terrain.Forest);
+  return s.kind[c] === Kind.Empty && (s.terrain[c] === Terrain.Grass || s.terrain[c] === Terrain.Forest) && s.campZone[c] === 0;
 }
 
 /** D2: adjacency is the four orthogonal neighbours, everywhere. */

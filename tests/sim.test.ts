@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { costOf, countFarmLinks, farmYieldAt, goldPerSecond } from '../src/sim/economy';
 import { chooseTarget } from '../src/sim/ai';
-import { generateMap, MAP_TYPES } from '../src/sim/mapgen';
+import { generateMap, MAP_TYPES, SHAPES } from '../src/sim/mapgen';
+import { campCentre } from '../src/sim/camps';
+import { passableFor } from '../src/sim/nav';
 import { deadField, setupMode } from '../src/sim/modes';
 import { nextInt } from '../src/sim/rng';
 import { applyCommand, step } from '../src/sim/sim';
@@ -470,7 +472,8 @@ describe('game modes', () => {
 
 describe('maps', () => {
   it('every kind of map: all colonies can reach each other over open land, each has a flavour, and landmarks lie about', () => {
-    for (const type of MAP_TYPES) {
+    // Every kind of map, and every shape one can roll.
+    for (const type of [...MAP_TYPES, ...SHAPES.filter((m) => m !== 'endless')]) {
       for (const seed of [4, 9, 21, 33, 58]) {
         const s = createGame({ seed, model: 'local', colonies: 6, tuning, mapType: type });
         // Walk from the first tower over open land only: no mountains, no water.
@@ -523,6 +526,93 @@ describe('maps', () => {
     placeHouse(s, 12, 9);
     run(s, 10);
     expect(s.colonies[0].terrainHouses).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('barbarian camps and champions', () => {
+  /** A game with camps, and a band of the player's warriors and knights beside its tower. */
+  function campGame(): GameState {
+    const s = createGame({ seed: 9, model: 'local', colonies: 4, tuning, camps: true, mapType: 'wilds' });
+    const me = s.colonies[0];
+    const w = s.width;
+    for (let i = 0; i < 16; i++) {
+      s.units.push({ id: s.nextUnitId++, owner: 1, type: i % 4 === 0 ? UnitType.Knight : UnitType.Warrior, x: (me.tower % w) - 1 + (i % 4) * 0.3, y: ((me.tower / w) | 0) - 1 + ((i / 4) | 0) * 0.3, hp: 80, home: -1, cooldown: 0, facing: 1, target: -1 });
+    }
+    return s;
+  }
+
+  it('camps stand far from every start, guarded by barbarians who never leave them', () => {
+    const s = createGame({ seed: 21, model: 'local', colonies: 6, tuning, camps: true, mapType: 'mountains' });
+    expect(s.camps.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(s.camps.map((c) => c.tier)).size).toBeGreaterThan(1);
+    for (const camp of s.camps) {
+      const [cx, cy] = campCentre(s, camp);
+      for (const colony of s.colonies) expect(dist(s, cx, cy, (colony.tower % s.width) + 1, ((colony.tower / s.width) | 0) + 1)).toBeGreaterThanOrEqual(15);
+      expect(s.campAt[camp.cell]).toBeGreaterThan(0);
+    }
+    expect(s.units.filter((u) => u.owner === 0 && (u.camp ?? -1) >= 0).length).toBe(s.camps.reduce((n, c) => n + c.guards, 0));
+    run(s, 10 * 120);
+    // Two minutes on: every guard is still at its camp, and no city has grown onto camp ground.
+    for (const u of s.units) {
+      if (u.owner !== 0 || (u.camp ?? -1) < 0) continue;
+      const [cx, cy] = campCentre(s, s.camps[u.camp as number]);
+      expect(dist(s, cx, cy, u.x, u.y)).toBeLessThanOrEqual(tuning.camps.leash + 1);
+    }
+    for (let c = 0; c < s.kind.length; c++) if (s.campZone[c]) expect(s.owner[c]).toBe(0);
+  });
+
+  it('an army sent against a camp destroys it, and its colony chooses a champion who guards the tower', () => {
+    const s = campGame();
+    const weakest = s.camps.findIndex((c) => c.tier === 1);
+    expect(applyCommand(s, tuning, { type: 'raid', owner: 1, camp: weakest + 1 }, [])).toBe(true);
+    let fell = false;
+    for (let k = 0; k < 10 * 240 && !fell; k++) fell = run(s, 1, []).some((e) => e.type === 'campDestroyed' && e.camp === weakest && e.owner === 1);
+    expect(fell).toBe(true);
+    const me = s.colonies[0];
+    expect(me.campOrder).toBe(0);
+    expect(s.camps[weakest].alive).toBe(false);
+    expect(s.units.some((u) => u.owner === 0 && u.camp === weakest)).toBe(false);
+    expect(me.championOffer?.length).toBe(2);
+    const type = (me.championOffer as number[])[1];
+    expect(applyCommand(s, tuning, { type: 'champion', owner: 1, choice: 1 }, [])).toBe(true);
+    expect(me.championOffer).toBeNull();
+    const champion = s.units.find((u) => u.owner === 1 && u.home <= -2);
+    expect(champion?.type).toBe(type);
+    // It stays by its tower; struck down, it comes back a minute later.
+    run(s, 10 * 20);
+    const [tx, ty] = [(me.tower % s.width) + 1, ((me.tower / s.width) | 0) + 1];
+    const standing = s.units.find((u) => u.owner === 1 && u.home <= -2) as (typeof s.units)[number];
+    expect(dist(s, tx, ty, standing.x, standing.y)).toBeLessThan(tuning.camps.championReach + 1);
+    standing.hp = 0;
+    run(s, 2);
+    expect(s.units.some((u) => u.owner === 1 && u.home <= -2)).toBe(false);
+    run(s, Math.round(tuning.camps.championBackSeconds * tuning.tickRate) + 5);
+    expect(s.units.some((u) => u.owner === 1 && u.home <= -2)).toBe(true);
+  });
+
+  it('Hold calls a raid off; nobody can walk through a stockade', () => {
+    const s = campGame();
+    applyCommand(s, tuning, { type: 'raid', owner: 1, camp: 1 }, []);
+    expect(s.colonies[0].campOrder).toBe(1);
+    expect(applyCommand(s, tuning, { type: 'order', owner: 1, target: 0 }, [])).toBe(true);
+    expect(s.colonies[0].campOrder).toBe(0);
+    expect(passableFor(s, s.camps[0].cell, 1)).toBe(false);
+    expect(passableFor(s, s.camps[0].cell, 0)).toBe(false);
+  });
+
+  it('a rival that outmatches a camp goes and takes it for a champion', () => {
+    const s = createGame({ seed: 9, model: 'local', colonies: 2, tuning, camps: true, bots: [2], mapType: 'wilds' });
+    const rival = s.colonies[1];
+    const w = s.width;
+    for (let i = 0; i < 30; i++) {
+      s.units.push({ id: s.nextUnitId++, owner: 2, type: i % 3 === 0 ? UnitType.Knight : UnitType.Shield, x: (rival.tower % w) - 1 + (i % 6) * 0.3, y: ((rival.tower / w) | 0) - 1 + ((i / 6) | 0) * 0.3, hp: 90, home: -1, cooldown: 0, facing: 1, target: -1 });
+    }
+    let raided = false;
+    for (let k = 0; k < 10 * 60 && !raided; k++) {
+      run(s, 1);
+      raided = rival.campOrder > 0;
+    }
+    expect(raided).toBe(true);
   });
 });
 

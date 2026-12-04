@@ -27,7 +27,7 @@
 
 import { ECONOMY, isAttacking, isProducer, isTower, isWall, PRODUCES, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning } from './economy';
-import { damageCell, healthAt, isActive, maxHealthAt } from './health';
+import { damageCell, healthAt, isActive, maxHealthAt, towerMaxHealth } from './health';
 import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
@@ -35,7 +35,8 @@ import { raiseMountains } from './terrain';
 import { passableFor, solidFor, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
-import { Kind, Terrain, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
+import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
+import { campCentre, campGap, championPost, guardPost, hitCamp } from './camps';
 
 /** D13: every finished army building keeps a fixed number of units alive, for free. */
 export function stepProduction(s: GameState, t: Tuning): void {
@@ -593,6 +594,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
   const margin = t.combat.defendMargin;
   for (const v of s.units) {
     if (v.hp <= 0 || unitTuning(t, v.type).flies) continue;
+    // Barbarians never leave their camp: they are nobody's intruders.
+    if (v.owner === 0 && v.camp !== undefined && v.camp >= 0) continue;
     const vx = Math.floor(v.x);
     const vy = Math.floor(v.y);
     let marked = 0;
@@ -640,11 +643,18 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     }
     // The dead belong to nobody, and go their own way.
     if (u.owner === 0) {
-      stepZombie(s, t, u, def, blocks, events);
+      if (u.camp !== undefined && u.camp >= 0) stepBarbarian(s, t, u, def, blocks, events);
+      else stepZombie(s, t, u, def, blocks, events);
       continue;
     }
     const colony = s.colonies[u.owner - 1];
     const cooldownTicks = Math.round(def.cooldownSeconds * t.tickRate);
+
+    // Champions answer to nobody's orders: they guard their Center Tower.
+    if (u.home <= -2) {
+      stepChampion(s, t, u, def, colony, cooldownTicks, blocks, events);
+      continue;
+    }
 
     // Aircraft fly straight over everything and are not part of the ground battle.
     if (def.flies) {
@@ -883,6 +893,9 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // Engineers at home go to whatever of theirs is most damaged.
     if (u.type === UnitType.Engineer && !attacking && repairMove(s, t, u, blocks, speed)) continue;
     if ((u.type === UnitType.Monk || u.type === UnitType.Bearer || u.type === UnitType.Engineer) && supportMove(s, t, u, colony, blocks, speed, (intruders.get(u.owner)?.length ?? 0) > 0)) continue;
+
+    // Sent against a barbarian camp: march there and break its stockade.
+    if (!attacking && colony.campOrder > 0 && campMove(s, t, u, def, colony, cooldownTicks, blocks, speed, baseDamage * siege, events)) continue;
 
     // Catapult: anything of the target colony within range gets a boulder, shooting towers first.
     // Artillery outranges every tower and shells nothing but towers.
@@ -1562,6 +1575,273 @@ function repairMove(s: GameState, t: Tuning, u: Unit, blocks: Blocks, speed: num
 
 /** Modifiers for units that belong to no colony (the dead): none. */
 const DEAD_MODS = defaultMods();
+
+/** What a unit's shot at a camp's stockade looks like, for those that shoot from range. */
+const CAMP_SHOT: Record<number, ShotStyle> = {
+  [UnitType.Archer]: 'arrow',
+  [UnitType.Musketeer]: 'bolt',
+  [UnitType.Catapult]: 'rock',
+  [UnitType.Artillery]: 'cannon',
+  [UnitType.Rocketeer]: 'rocket',
+  [UnitType.Mage]: 'magic',
+  [UnitType.Tank]: 'cannon',
+  [UnitType.Sniper]: 'sniper',
+  [UnitType.Flamer]: 'flame',
+};
+
+/**
+ * A colony's unit sent against a barbarian camp: it follows the way there and breaks the
+ * stockade, from range if it shoots. Healers and bearers keep close behind. Returns false when
+ * there is nothing to do (the camp is gone).
+ */
+function campMove(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, cooldownTicks: number, blocks: Blocks, speed: number, damage: number, events: SimEvent[]): boolean {
+  const index = colony.campOrder - 1;
+  const camp = s.camps[index];
+  if (!camp || !camp.alive) return false;
+  const w = s.width;
+  const [cx, cy] = campCentre(s, camp);
+  const gap = campGap(s, camp, u.x, u.y);
+  const support = u.type === UnitType.Monk || u.type === UnitType.Bearer || u.type === UnitType.Engineer || (def.noFight && u.type !== UnitType.Ram);
+  const style = CAMP_SHOT[u.type];
+  const reach = support ? 2.5 : style && def.range ? def.range : t.combat.meleeRange + 0.2;
+  if (gap <= reach) {
+    if (!support && u.cooldown === 0) {
+      if (u.type === UnitType.Sapper) {
+        hitCamp(s, t, index, colony.id, damage * 2, events);
+        events.push({ type: 'blast', x: u.x, y: u.y, radius: def.splash ?? 1, style: 'cannon' });
+        u.hp = 0;
+        return true;
+      }
+      const tx = cx + Math.max(-0.8, Math.min(0.8, deltaX(s, cx, u.x)));
+      const ty = cy + Math.max(-0.8, Math.min(0.8, deltaY(s, cy, u.y)));
+      if (style) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style });
+      else events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx, ty, owner: u.owner, heavy: u.type === UnitType.Giant || u.type === UnitType.Ram });
+      hitCamp(s, t, index, colony.id, damage * strikeMultiplier(t, u, def), events);
+      u.cooldown = cooldownTicks;
+    }
+    const toward = deltaX(s, u.x, cx);
+    if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+    return true;
+  }
+  // On the way: follow the field round water and rock to the ground by the stockade.
+  const field = colony.nav.camp;
+  const cell = cellOfPoint(s, u.x, u.y);
+  if (field && cell >= 0 && field[cell] !== Infinity) {
+    let best = -1;
+    let bestTime = field[cell];
+    for (let dir = 0; dir < 4; dir++) {
+      const n = neighbour(s, cell, dir);
+      if (n < 0 || !passableFor(s, n, u.owner)) continue;
+      if (field[n] < bestTime) {
+        bestTime = field[n];
+        best = n;
+      }
+    }
+    if (best >= 0) {
+      const aim = lookahead(s, field, cell, u, 4);
+      const goal = aim === cell ? best : aim;
+      moveToward(s, t, u, (goal % w) + 0.5 + offsetX(u) * 0.6, ((goal / w) | 0) + 0.5 + offsetY(u) * 0.6, speed, separation(s, blocks, u));
+      return true;
+    }
+  }
+  walkTo(s, t, u, cx, cy, speed, separation(s, blocks, u), 14);
+  return true;
+}
+
+/**
+ * A barbarian guard: it fights any colony's unit that comes near its camp, chases no further than
+ * its leash, and otherwise walks back to its post. It never raids and never touches a city.
+ */
+function stepBarbarian(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: Blocks, events: SimEvent[]): void {
+  const camp = s.camps[u.camp as number];
+  if (u.cooldown > 0 && !(isSlowed(s, u) && s.tick % 2 === 1)) u.cooldown--;
+  if (!camp || !camp.alive) {
+    u.hp = 0;
+    return;
+  }
+  const ct = t.camps;
+  const [cx, cy] = campCentre(s, camp);
+  let foe: Unit | null = null;
+  let best = Infinity;
+  forEachNearby(
+    blocks,
+    cx,
+    cy,
+    ct.sight + 1,
+    (o) => {
+      if (o.owner === 0 || o.hp <= 0 || unitTuning(t, o.type).flies || dist(s, cx, cy, o.x, o.y) > ct.sight) return;
+      const d = dist(s, u.x, u.y, o.x, o.y);
+      if (d < best) {
+        best = d;
+        foe = o;
+      }
+    },
+    0,
+  );
+  const enemy = foe as Unit | null;
+  if (enemy) {
+    camp.lastHit = s.tick;
+    const reach = def.shoots ? (def.range ?? 0) : t.combat.meleeRange;
+    if (best <= reach) {
+      if (u.cooldown === 0) {
+        const damage = def.damage * (ct.guardDamage[camp.tier - 1] ?? 1) * (def.vsUnits ?? 1);
+        if (u.type === UnitType.Giant) {
+          const splash = def.splash ?? 1;
+          forEachNearby(blocks, u.x, u.y, splash, (o) => {
+            if (o.owner !== 0 && o.hp > 0 && !unitTuning(t, o.type).flies && dist(s, u.x, u.y, o.x, o.y) <= splash) o.hp -= damage * (unitTuning(t, o.type).armor ?? 1);
+          });
+          events.push({ type: 'blast', x: u.x, y: u.y, radius: splash, style: 'cannon' });
+        } else if (u.type === UnitType.Mage) {
+          const splash = def.splash ?? 1;
+          forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
+            if (o.owner !== 0 && o.hp > 0 && !unitTuning(t, o.type).flies && dist(s, enemy.x, enemy.y, o.x, o.y) <= splash) o.hp -= damage * (o === enemy ? 1 : 0.7);
+          });
+          events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: 0, style: 'magic' });
+          events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'magic' });
+        } else {
+          enemy.hp -= damage * (unitTuning(t, enemy.type).armor ?? 1);
+        }
+        if (u.type === UnitType.Archer) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: 0, style: 'arrow' });
+        else if (!def.shoots) events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: enemy.x, ty: enemy.y, owner: 0, heavy: u.type === UnitType.Giant || u.type === UnitType.Knight });
+        u.cooldown = Math.round(def.cooldownSeconds * t.tickRate);
+      }
+      const toward = deltaX(s, u.x, enemy.x);
+      if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+      return;
+    }
+    // Chase, but never past the leash.
+    if (dist(s, cx, cy, enemy.x, enemy.y) <= ct.leash) {
+      moveToward(s, t, u, enemy.x, enemy.y, def.speed, separation(s, blocks, u));
+      return;
+    }
+  }
+  const [px, py] = guardPost(s, camp, u.id);
+  if (dist(s, u.x, u.y, px, py) > 0.35) moveToward(s, t, u, px, py, def.speed * 0.6, separation(s, blocks, u));
+}
+
+/**
+ * A champion: it stands guard beside its Center Tower and fights every enemy that comes near it,
+ * each in its own way, but never marches off with the army.
+ *   Warlord      every swing cleaves through all the foes around him
+ *   Stormcaller  lightning that leaps from foe to foe
+ *   Ranger       long-range arrows, aircraft included
+ *   Behemoth     huge, armoured, nothing stops it; its stomp hits everyone around
+ *   Paladin      fights, and heals the army and the tower around him
+ *   Wyrm Knight  breathes fire over a whole group
+ */
+function stepChampion(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Colony, cooldownTicks: number, blocks: Blocks, events: SimEvent[]): void {
+  if (u.cooldown > 0 && !(isSlowed(s, u) && s.tick % 2 === 1)) u.cooldown--;
+  const w = s.width;
+  const tx = (colony.tower % w) + TOWER_SIZE / 2;
+  const ty = ((colony.tower / w) | 0) + TOWER_SIZE / 2;
+  const guard = t.camps.championReach;
+  const damage = def.damage * colony.mods.unitDamage;
+  const armorOf = (o: Unit) => unitTuning(t, o.type).armor ?? 1;
+  const hits = (o: Unit) => o.owner !== u.owner && o.hp > 0 && (def.antiAir || !unitTuning(t, o.type).flies);
+
+  // The Paladin's blessing, every few seconds: the army around him and the tower mend.
+  if (u.type === UnitType.Paladin && (s.tick + u.id) % (3 * t.tickRate) === 0) {
+    const heal = def.heal ?? 0;
+    const radius = 4;
+    let mended = 0;
+    forEachNearby(blocks, u.x, u.y, radius, (o) => {
+      if (o.owner !== u.owner || o.hp <= 0 || dist(s, u.x, u.y, o.x, o.y) > radius) return;
+      const full = unitMaxHp(t, colony, o.type);
+      if (o.hp < full) {
+        mended += Math.min(heal, full - o.hp);
+        o.hp = Math.min(full, o.hp + heal);
+      }
+    });
+    const towerFull = towerMaxHealth(t, colony);
+    if (dist(s, u.x, u.y, tx, ty) <= radius && colony.towerHp < towerFull) {
+      mended += Math.min(heal * 2, towerFull - colony.towerHp);
+      colony.towerHp = Math.min(towerFull, colony.towerHp + heal * 2);
+    }
+    if (mended > 0) {
+      events.push({ type: 'blast', x: u.x, y: u.y, radius, style: 'heal' });
+      events.push({ type: 'mend', x: u.x, y: u.y, amount: mended, owner: u.owner });
+    }
+  }
+
+  let foe: Unit | null = null;
+  let best = Infinity;
+  forEachNearby(
+    blocks,
+    tx,
+    ty,
+    guard,
+    (o) => {
+      if (!hits(o) || dist(s, tx, ty, o.x, o.y) > guard) return;
+      const d = dist(s, u.x, u.y, o.x, o.y);
+      if (d < best) {
+        best = d;
+        foe = o;
+      }
+    },
+    u.owner,
+  );
+  const enemy = foe as Unit | null;
+  if (enemy) {
+    const reach = def.shoots ? (def.range ?? 0) : t.combat.meleeRange + 0.25;
+    if (best <= reach) {
+      if (u.cooldown === 0) {
+        if (u.type === UnitType.Warlord || u.type === UnitType.Behemoth) {
+          // A cleave or a stomp: everyone close takes the full blow.
+          const radius = def.cleave ?? def.splash ?? 1;
+          forEachNearby(blocks, u.x, u.y, radius + 0.5, (o) => {
+            if (hits(o) && dist(s, u.x, u.y, o.x, o.y) <= radius) o.hp -= damage * armorOf(o);
+          });
+          events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: enemy.x, ty: enemy.y, owner: u.owner, heavy: true });
+          events.push({ type: 'blast', x: u.type === UnitType.Behemoth ? u.x : enemy.x, y: u.type === UnitType.Behemoth ? u.y : enemy.y, radius, style: 'cannon' });
+        } else if (u.type === UnitType.Stormcaller) {
+          // Lightning: it strikes the foe, then leaps to the next nearest, and the next.
+          const struck = new Set<Unit>([enemy]);
+          let from: Unit = enemy;
+          let hit = damage;
+          events.push({ type: 'shot', x0: u.x, y0: u.y - 0.4, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'lightning' });
+          enemy.hp -= hit;
+          for (let j = 0; j < (def.jumps ?? 0); j++) {
+            let next: Unit | null = null;
+            let nearest = 2.8;
+            forEachNearby(blocks, from.x, from.y, nearest, (o) => {
+              if (!hits(o) || struck.has(o)) return;
+              const d = dist(s, from.x, from.y, o.x, o.y);
+              if (d < nearest) {
+                nearest = d;
+                next = o;
+              }
+            });
+            const jump = next as Unit | null;
+            if (!jump) break;
+            hit *= 0.8;
+            jump.hp -= hit;
+            struck.add(jump);
+            events.push({ type: 'shot', x0: from.x, y0: from.y, x1: jump.x, y1: jump.y, owner: u.owner, style: 'lightning' });
+            from = jump;
+          }
+        } else if (u.type === UnitType.Wyrmknight) {
+          const splash = def.splash ?? 1;
+          forEachNearby(blocks, enemy.x, enemy.y, splash + 0.5, (o) => {
+            if (hits(o) && dist(s, enemy.x, enemy.y, o.x, o.y) <= splash) o.hp -= damage * armorOf(o);
+          });
+          events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'flame' });
+          events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'fire' });
+        } else {
+          enemy.hp -= damage * armorOf(enemy);
+          if (u.type === UnitType.Ranger) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'ballista' });
+          else events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: enemy.x, ty: enemy.y, owner: u.owner, heavy: true });
+        }
+        u.cooldown = cooldownTicks;
+      }
+      const toward = deltaX(s, u.x, enemy.x);
+      if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+      return;
+    }
+    if (!unitTuning(t, enemy.type).flies && walkTo(s, t, u, enemy.x, enemy.y, def.speed, separation(s, blocks, u), 12)) return;
+  }
+  const [px, py] = championPost(s, colony, -2 - u.home);
+  if (dist(s, u.x, u.y, px, py) > 0.3) walkTo(s, t, u, px, py, def.speed * 0.8, separation(s, blocks, u), 14);
+}
 
 /**
  * A zombie: bites any living unit within reach, chews on any square of any colony it touches,

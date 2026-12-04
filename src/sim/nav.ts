@@ -6,6 +6,7 @@
 // impassable, the field charges the time needed to destroy them, so "go around the wall" and
 // "break through the wall" are compared by the same search.
 
+import { campRing } from './camps';
 import { isAttacking, isProducer, towerRange } from './catalog';
 import { healthAt, isActive } from './health';
 import { cellAt, step } from './topo';
@@ -18,6 +19,8 @@ export function passableFor(s: GameState, c: number, owner: number): boolean {
   const ground = s.terrain[c];
   if (ground === Terrain.Water) return false;
   if (ground === Terrain.Mountain && !((s.colonies[owner - 1]?.mods.roads ?? 0) > 0)) return false;
+  // A barbarian camp's stockade: nobody walks through it.
+  if (s.campAt[c] !== 0) return false;
   const o = s.owner[c];
   return o === 0 || o === owner;
 }
@@ -150,7 +153,7 @@ export function computeField(s: GameState, t: Tuning, goals: number[], o: FieldO
       // Nobody can ever stand in water, so no path may pass through it.
       // Nobody walks on water; only sappers' fields go through stone.
       if (s.terrain[v] === Terrain.Mountain && !o.rock && !o.roads) continue;
-      if (s.terrain[v] === Terrain.Water) continue;
+      if (s.terrain[v] === Terrain.Water || s.campAt[v] !== 0) continue;
       if (next < field[v]) {
         field[v] = next;
         heap.push(next, v);
@@ -229,6 +232,9 @@ export function refreshNav(s: GameState, t: Tuning): void {
     }
 
     const roads = colony.mods.roads > 0;
+    // Sent against a barbarian camp: the way to the ground round its stockade.
+    const camp = colony.order === 0 && colony.campOrder > 0 ? s.camps[colony.campOrder - 1] : undefined;
+    colony.nav.camp = camp && camp.alive ? computeField(s, t, campRing(s, camp), { owner: colony.id, unit: t.units.shield, target: 0, roads }) : null;
     const target = colony.order > 0 ? s.colonies[colony.order - 1] : null;
     if (!target || !target.alive) {
       colony.nav.tower = null;

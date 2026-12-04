@@ -217,6 +217,52 @@ const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
 
+// Champions: bigger than the rank and file, each with a touch of gold.
+const WARLORD_UNIT = ['..gSg...', '..SffS..', 'W.Sff...', 'WRRRRRr.', 'WRRgRRr.', '.RRRRRr.', '..rr.rr.', '..pp.pp.'];
+const STORMCALLER_UNIT = ['.Z..gg..', '.Z.RRRR.', 'Zp.RffR.', '.pRRffR.', '.pRRRRR.', '.pRRgRR.', '.pRRRRRr', '.p.pp.p.'];
+const RANGER_UNIT = ['...GGg..', '..GGff.k', '..Gffk.k', '.GRRRk.k', 'GRRRRkk.', '.RRgR.k.', '..rr.r..', '..pp.p..'];
+const BEHEMOTH_UNIT = ['.MgggM..', 'MbbbbbM.', 'bbpbpbbb', 'bbbbbbbb', 'bRRRRRRb', 'bRRgRRRb', 'bbb..bbb', 'pp....pp'];
+const PALADIN_UNIT = ['..eEe...', '..SSSS..', '..SffS.E', 'SSRRRR.E', 'SEERRRSE', 'SSEgRR.E', '..rr.rr.', '..pp.pp.'];
+const WYRMKNIGHT_UNIT = ['......Op', '.gg..RRp', '.Sf.RRRo', 'RRRRRRR.', 'bRRRRRb.', 'bbbbbbb.', '.b...b..', '.p...p..'];
+// A barbarian stockade (16x16): sharpened stakes round a straw hut and a campfire, skulls over the gate.
+const STOCKADE = [
+  '................',
+  '................',
+  '................',
+  't.t.t.t.t.t.t.t.',
+  'tktktktktktktktk',
+  'kKkKkKkKkKkKkKkK',
+  'kKghhhhhggggggKk',
+  'kKhHHHHHhgggggKk',
+  'kKgdndddgggOogKk',
+  'kKgdndddggOooOKk',
+  'kKggggggggKOKgKk',
+  'kKggggggggggggKk',
+  'tktktkpsspktktkt',
+  'kKkKkKpnnpKkKkKk',
+  'kKkKkKpnnpKkKkKk',
+  '.KKKKKKKKKKKKKK.',
+];
+// What is left once it falls: charred stakes and ash.
+const CAMP_RUIN = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '..K.....K....K..',
+  '.KkK...K.K..KkK.',
+  '..a.aa.....a.a..',
+  '.aaKaAa..aaaAa..',
+  '..aaaaaKa.aa....',
+  '...a.aaaa.Ka....',
+  'K.K..........K.K',
+  'kKk.K.......KkKk',
+  '................',
+  '................',
+];
+
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
 const ARCHER_UNIT = ['..rr..', '..ffk.', '.RRk.k', '.RRRk.', '..rrk.', '.p.p..'];
 const SPEAR_UNIT = ['.....W', '..ff.k', '..ff.k', '.RRRRk', '..rr.k', '.p.p.k'];
@@ -265,7 +311,15 @@ export interface SpriteSet {
   treasure: Sprite;
   /** Apocalypse: the dead, in their own rotten colours. */
   horde: ColonySprites;
+  /** Barbarian guards, in rust and hide. */
+  barbarians: ColonySprites;
+  /** A barbarian camp's stockade (16x16), and its charred remains. */
+  camp: Sprite;
+  campRuin: Sprite;
 }
+
+/** The barbarians' colours. */
+export const BARBARIAN = { name: 'Barbarians', main: '#b4532a', dark: '#6a2c14', light: '#e8a070' };
 
 function colonySprites(c: ColonyColors): ColonySprites {
   const colors = {
@@ -343,13 +397,21 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Mech]: MECH_UNIT,
     [UnitType.Titan]: TITAN_UNIT,
     [UnitType.Dragon]: DRAGON_UNIT,
+    [UnitType.Warlord]: WARLORD_UNIT,
+    [UnitType.Stormcaller]: STORMCALLER_UNIT,
+    [UnitType.Ranger]: RANGER_UNIT,
+    [UnitType.Behemoth]: BEHEMOTH_UNIT,
+    [UnitType.Paladin]: PALADIN_UNIT,
+    [UnitType.Wyrmknight]: WYRMKNIGHT_UNIT,
   };
   const unitsWalk: Record<number, [Sprite, Sprite]> = {};
   const unitsFlash: Record<number, [Sprite, Sprite]> = {};
+  const champions: Record<number, [Sprite, Sprite]> = {};
   for (const [type, rows] of Object.entries(unitRows)) {
     unitsWalk[Number(type)] = both(walkFrame(rows));
     const [right, left] = both(rows);
     unitsFlash[Number(type)] = [silhouette(right, '#ffffff'), silhouette(left, '#ffffff')];
+    if (Number(type) >= UnitType.Warlord) champions[Number(type)] = [right, left];
   }
   return {
     houses: HOUSES.map((rows) => paint(rows, colors)),
@@ -481,6 +543,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Mech]: both(MECH_UNIT),
       [UnitType.Titan]: both(TITAN_UNIT),
       [UnitType.Dragon]: both(DRAGON_UNIT),
+      ...champions,
     },
     unitsWalk,
     unitsFlash,
@@ -541,6 +604,22 @@ export function buildSprites(): SpriteSet {
     rubble: paint(RUBBLE, { M: PAL.rockMid, m: PAL.rockDark }),
     colonies: COLONY.map(colonySprites),
     horde: colonySprites({ name: 'Horde', main: '#5e4b70', dark: '#3a2f48', light: '#a597b8' }),
+    barbarians: colonySprites(BARBARIAN),
+    camp: paint(STOCKADE, {
+      t: '#c08a50',
+      k: '#8a5a2c',
+      K: '#5a3818',
+      g: '#9a7a50',
+      h: '#e0bc68',
+      H: '#a8803a',
+      d: '#6a4424',
+      n: '#2a1a10',
+      O: PAL.fire,
+      o: PAL.fireLight,
+      s: '#ece4cc',
+      p: PAL.ink,
+    }),
+    campRuin: paint(CAMP_RUIN, { K: '#2e2420', k: '#4a3a30', a: '#5e5852', A: '#8e8880' }),
     icons: {
       gold: paint(COIN, { g: PAL.goldDark, G: PAL.gold }),
       science: paint(FLASK, { b: PAL.scienceDark, B: PAL.science, L: PAL.scienceLight }),

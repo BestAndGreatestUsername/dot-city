@@ -134,10 +134,11 @@ export class Logo {
 }
 
 /**
- * A small picture of the map a seed and map type would make, with every colony's start. The
- * player's start (the first) is ringed in white. Returns what the player finds beside them.
+ * A small picture of the map a seed and map type would make, with every colony's start and the
+ * barbarian camps. The player's start (the first) is ringed in white. Returns the map's name and
+ * what the player finds beside them.
  */
-export function drawMapPreview(canvas: HTMLCanvasElement, t: Tuning, seed: number, type: MapType, colonies: number): string {
+export function drawMapPreview(canvas: HTMLCanvasElement, t: Tuning, seed: number, type: MapType, colonies: number): { title: string; flavour: string } {
   const size = mapSize(t, colonies);
   const map = generateMap(seed, t, colonies, size, type === 'endless', type);
   canvas.width = size;
@@ -152,6 +153,15 @@ export function drawMapPreview(canvas: HTMLCanvasElement, t: Tuning, seed: numbe
     image.data[c * 4 + 3] = 255;
   }
   g.putImageData(image, 0, 0);
+  // Barbarian camps: a dark square with a red heart.
+  for (const camp of map.camps) {
+    const x = camp.cell % size;
+    const y = (camp.cell / size) | 0;
+    g.fillStyle = PAL.ink;
+    g.fillRect(x - 1, y - 1, 4, 4);
+    g.fillStyle = '#b4532a';
+    g.fillRect(x, y, 2, 2);
+  }
   map.towers.forEach((tower, i) => {
     const x = tower % size;
     const y = (tower / size) | 0;
@@ -164,7 +174,7 @@ export function drawMapPreview(canvas: HTMLCanvasElement, t: Tuning, seed: numbe
     g.fillStyle = COLONY[i % COLONY.length].main;
     g.fillRect(x - 1, y - 1, 4, 4);
   });
-  return map.flavours[0] ?? '';
+  return { title: map.title, flavour: map.flavours[0] ?? '' };
 }
 
 /** A sprite drawn big into its own little canvas, for buttons and cards. */

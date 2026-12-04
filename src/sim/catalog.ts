@@ -181,6 +181,12 @@ export const UNIT_KEY: Record<number, string> = {
   [UnitType.Mech]: 'mech',
   [UnitType.Titan]: 'titan',
   [UnitType.Dragon]: 'dragon',
+  [UnitType.Warlord]: 'warlord',
+  [UnitType.Stormcaller]: 'stormcaller',
+  [UnitType.Ranger]: 'ranger',
+  [UnitType.Behemoth]: 'behemoth',
+  [UnitType.Paladin]: 'paladin',
+  [UnitType.Wyrmknight]: 'wyrmknight',
 };
 
 export function unitTuning(t: Tuning, type: number): UnitTuning {

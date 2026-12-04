@@ -39,6 +39,7 @@ import { nextThreshold, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
 import { applyCommand, canConvert, step } from './sim/sim';
 import { colonySize, createGame, isGrowable, isSource, ownFarmNeighbours } from './sim/state';
+import { guardMaxHp } from './sim/camps';
 import { Kind, Terrain, UnitType, type BlastStyle, type GameState, type GrowthModel, type ShotStyle, type SimEvent, type Tuning, type Unit } from './sim/types';
 
 const tuning = tuningJson as Tuning;
@@ -327,6 +328,12 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
   [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
   [UnitType.Dragon]: 'Flies over everything and breathes fire on crowds and buildings.',
+  [UnitType.Warlord]: 'Every swing hits all the foes around him.',
+  [UnitType.Stormcaller]: 'Lightning that leaps from foe to foe.',
+  [UnitType.Ranger]: 'Long-range arrows. Shoots down aircraft too.',
+  [UnitType.Behemoth]: 'Huge and armoured. Its stomp hits everyone around it.',
+  [UnitType.Paladin]: 'Fights, and heals your troops and your tower.',
+  [UnitType.Wyrmknight]: 'Breathes fire over a whole group.',
 };
 
 /** The unit standing on (or nearest the middle of) this square, if any. */
@@ -379,6 +386,12 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Mech]: ['mech', 'mechs'],
   [UnitType.Titan]: ['titan', 'titans'],
   [UnitType.Dragon]: ['dragon', 'dragons'],
+  [UnitType.Warlord]: ['Warlord', 'Warlords'],
+  [UnitType.Stormcaller]: ['Stormcaller', 'Stormcallers'],
+  [UnitType.Ranger]: ['Ranger', 'Rangers'],
+  [UnitType.Behemoth]: ['Behemoth', 'Behemoths'],
+  [UnitType.Paladin]: ['Paladin', 'Paladins'],
+  [UnitType.Wyrmknight]: ['Wyrm Knight', 'Wyrm Knights'],
 };
 void UNIT_KEY;
 
@@ -501,6 +514,14 @@ function playEvents(): void {
       case 'defeat':
         sound.play('fallen', e.owner === PLAYER ? 1 : 0.7);
         break;
+      case 'campDestroyed':
+        sound.play('collapse', 1, { x: e.x, y: e.y }, ear);
+        sound.play('boom', 1, { x: e.x, y: e.y }, ear);
+        if (e.owner === PLAYER) sound.play('age');
+        break;
+      case 'champion':
+        sound.play('heal', 1, { x: e.x, y: e.y }, ear);
+        break;
     }
   }
 }
@@ -573,6 +594,7 @@ function newGame(): void {
     aiLevel: settings.level,
     mapType: settings.mapType === 'any' ? undefined : settings.mapType,
     mode: settings.mode,
+    camps: true,
   });
   samples = state.colonies.map((colony) => [colonySize(colony)]);
   events.length = 0;
@@ -646,6 +668,10 @@ function buildOrders(): void {
     return button;
   };
   orders.append(make(0, 'HOLD', null, true));
+  const campNote = document.createElement('p');
+  campNote.className = 'note';
+  campNote.textContent = 'Click a barbarian camp to send your army against it.';
+  orders.append(campNote);
   const rivals = state.colonies.filter((c) => c.id !== PLAYER && c.alive);
   if (rivals.length === 0) {
     const note = document.createElement('p');
@@ -741,7 +767,7 @@ function showEnd(won: boolean, headline?: string, line?: string): void {
   const picks = colony.picks.length > 0 ? colony.picks.map((id) => `<span class="chip">${researchOption(id).name}</span>`).join('') : '<span class="dim">No discoveries this game.</span>';
 
   banner.innerHTML =
-    `<div class="end-head ${won ? 'won' : 'lost'}"><h1>${title}</h1><p>${text}</p><p class="note">${modeInfo(tuning, state.mode).name} &middot; ${LEVELS[settings.level]} &middot; ${MAP_NAMES[state.mapType as MapType] ?? ''} &middot; ${settings.seedName}</p></div>` +
+    `<div class="end-head ${won ? 'won' : 'lost'}"><h1>${title}</h1><p>${text}</p><p class="note">${modeInfo(tuning, state.mode).name} &middot; ${LEVELS[settings.level]} &middot; ${state.mapTitle || (MAP_NAMES[state.mapType as MapType] ?? '')} &middot; ${settings.seedName}</p></div>` +
     `<div class="end-stats">${stat(clock(state.tick), 'TIME')}${stat(peak, 'PEAK SIZE')}${stat(conquered, 'TOWERS TAKEN')}${stat(colony.picks.length, 'DISCOVERIES')}` +
     `${stat(k(record.gold), 'GOLD EARNED')}${stat(record.built, 'BUILDINGS BUILT')}${stat(record.peakArmy, 'BIGGEST ARMY')}${stat(record.razed, 'ENEMY BUILDINGS DOWN')}${stat(record.held, 'ATTACKS HELD')}${stat(record.lost, 'TROOPS LOST')}</div>` +
     `<div class="end-body"><div class="end-graph"><h2>CITY SIZE OVER TIME</h2><canvas id="end-graph" width="360" height="190"></canvas></div>` +
@@ -1145,6 +1171,9 @@ function drawMinimap(): void {
       col = state.feature[c] === 1 ? [208, 130, 255] : [255, 215, 80];
     } else if (state.kind[c] === Kind.Rubble) {
       col = [70, 66, 62];
+    } else if (state.campAt[c] !== 0) {
+      // A barbarian camp: rust red.
+      col = [200, 90, 40];
     } else {
       // The land, a little dimmed so colonies and landmarks stand out on it.
       col = terrainRGB(state.terrain[c], state.biome[c], 0.66);
@@ -1157,8 +1186,8 @@ function drawMinimap(): void {
   // Armies: a bright dot per unit, in its colony's light colour.
   for (const u of state.units) {
     const c = Math.floor(u.y) * w + Math.floor(u.x);
-    // The dead show as sickly green.
-    const team = u.owner > 0 ? TEAM_RGB[(u.owner - 1) % TEAM_RGB.length].light : [150, 200, 90];
+    // The dead show as sickly green; barbarians as orange.
+    const team = u.owner > 0 ? TEAM_RGB[(u.owner - 1) % TEAM_RGB.length].light : (u.camp ?? -1) >= 0 ? [240, 150, 90] : [150, 200, 90];
     d[c * 4] = team[0];
     d[c * 4 + 1] = team[1];
     d[c * 4 + 2] = team[2];
@@ -1347,7 +1376,7 @@ function syncControls(): void {
     b.classList.toggle('on', b.dataset.tab === settings.tab);
   });
   document.querySelectorAll<HTMLButtonElement>('.btn.order').forEach((b) => {
-    b.classList.toggle('on', Number(b.dataset.target) === me().order);
+    b.classList.toggle('on', Number(b.dataset.target) === me().order && !(me().campOrder > 0 && b.dataset.target === '0'));
   });
   edgeButton.textContent = `EDGE VIEW: ${settings.showEdge ? 'ON' : 'OFF'}`;
   edgeButton.classList.toggle('on', settings.showEdge);
@@ -1360,7 +1389,7 @@ function syncControls(): void {
   levelButton.textContent = `LEVEL: ${LEVELS[settings.level]}`;
   // The map: which kind is chosen, and what this game's map and start are like.
   $('btn-maptype').textContent = `MAP: ${settings.mapType === 'any' ? 'ANY' : MAP_NAMES[settings.mapType].toUpperCase()}`;
-  const mapName = MAP_NAMES[state.mapType as MapType] ?? 'A custom map';
+  const mapName = state.mapTitle || (MAP_NAMES[state.mapType as MapType] ?? 'A custom map');
   setText('map-note', `This game: ${mapName}. You start beside ${FLAVOUR_TEXT[me().flavour] ?? 'open ground'}.`);
   levelButton.classList.toggle('on', settings.level >= 2);
 }
@@ -1461,6 +1490,7 @@ function refreshHud(): void {
   setText('res-science', `${Math.floor(colony.science)}/${nextThreshold(tuning, colony)}`);
   refreshResearch();
   checkDiscovery();
+  checkChampion();
   setText('res-science-rate', perSecond(sciencePerSecond(colony, tuning)));
 
   // The Center Tower's health: green, then gold, then red as it falls.
@@ -1494,7 +1524,7 @@ function refreshHud(): void {
   if (bar.style.width !== share) bar.style.width = share;
   // The order can change without a click (a target falls), so keep its buttons in step.
   document.querySelectorAll<HTMLButtonElement>('.btn.order').forEach((b) => {
-    b.classList.toggle('on', Number(b.dataset.target) === colony.order);
+    b.classList.toggle('on', Number(b.dataset.target) === colony.order && !(colony.campOrder > 0 && b.dataset.target === '0'));
   });
 
   setText('clock', clock(state.tick));
@@ -1629,11 +1659,20 @@ function describe(cell: number): string {
   if (cell >= 0 && !settings.tool) {
     const u = unitAt(cell);
     if (u) {
-      const owner = u.owner === 0 ? 'The dead' : u.owner === PLAYER ? 'Your' : `${colonyName(u.owner)}'s`;
+      const barbarian = u.owner === 0 && (u.camp ?? -1) >= 0;
+      const owner = barbarian ? 'Barbarian' : u.owner === 0 ? 'The dead' : u.owner === PLAYER ? 'Your' : `${colonyName(u.owner)}'s`;
       const name = UNIT_NAMES[u.type]?.[0] ?? 'unit';
-      const full = Math.round(unitTuning(tuning, u.type).hp * (u.owner > 0 ? state.colonies[u.owner - 1].mods.unitHealth : 1));
-      return `<span><b>${owner} ${name}</b> — ${Math.max(0, Math.ceil(u.hp))}/${full} health. ${UNIT_ROLES[u.type] ?? ''}</span>`;
+      const full = Math.round(barbarian ? guardMaxHp(tuning, state, u) : unitTuning(tuning, u.type).hp * (u.owner > 0 ? state.colonies[u.owner - 1].mods.unitHealth : 1));
+      const role = barbarian ? 'Guards its camp and never leaves it.' : u.home <= -2 ? `Champion. ${UNIT_ROLES[u.type] ?? ''} Guards the Center Tower; back a minute after it falls.` : (UNIT_ROLES[u.type] ?? '');
+      return `<span><b>${owner} ${name}</b> — ${Math.max(0, Math.ceil(u.hp))}/${full} health. ${role}</span>`;
     }
+  }
+  const campHere = campNear(cell);
+  if (campHere >= 0) {
+    const camp = state.camps[campHere];
+    const guards = state.units.filter((u) => u.owner === 0 && u.camp === campHere).length;
+    const sent = me().campOrder === campHere + 1;
+    return `<span><b>Barbarian camp</b> — ${'★'.repeat(camp.tier)} ${guards} guards, ${Math.ceil(camp.hp)}/${camp.maxHp} health. Destroy it to win a <b>champion</b>. ${sent ? 'Your army is on its way: click again to call it off.' : 'Click to send your army.'}</span>`;
   }
   if (cell < 0) {
     return settings.tool
@@ -1903,8 +1942,79 @@ function setPaused(paused: boolean): void {
     setResearchOpen(true);
     return;
   }
+  // So is a champion.
+  if (!paused && me().alive && me().championOffer) {
+    championPanel.classList.remove('hidden');
+    return;
+  }
   settings.paused = paused;
   syncControls();
+}
+
+// ---------- champions ----------
+
+const championPanel = $<HTMLDivElement>('champions');
+const championCards = $<HTMLDivElement>('champion-cards');
+let shownChampions = '';
+let championPause = false;
+
+/**
+ * A camp fell to the player: the game pauses and two champions are on offer. Returns true if
+ * that just happened.
+ */
+function checkChampion(): boolean {
+  if (onTitle) return false;
+  const colony = me();
+  const offer = colony.alive ? colony.championOffer : null;
+  if (!offer) {
+    if (shownChampions) {
+      championPanel.classList.add('hidden');
+      shownChampions = '';
+    }
+    return false;
+  }
+  const key = `${offer.join(',')}:${colony.champions.length}`;
+  if (key === shownChampions) return false;
+  shownChampions = key;
+  championCards.innerHTML = '';
+  offer.forEach((type, index) => {
+    const card = document.createElement('button');
+    card.className = 'btn card unlock champion';
+    const icon = document.createElement('canvas');
+    icon.width = 8;
+    icon.height = 8;
+    icon.className = 'card-icon';
+    drawIcon(icon, renderer.sprites.colonies[PLAYER - 1].units[type][0]);
+    const name = document.createElement('span');
+    name.className = 'card-name';
+    name.textContent = (UNIT_NAMES[type]?.[0] ?? 'Champion').toUpperCase();
+    const text = document.createElement('span');
+    text.className = 'card-text';
+    text.textContent = UNIT_ROLES[type] ?? '';
+    const stats = document.createElement('span');
+    stats.className = 'card-yield';
+    const spec = unitTuning(tuning, type);
+    stats.textContent = `HEALTH ${Math.round(spec.hp * colony.mods.unitHealth)} · DAMAGE ${Math.round(spec.damage * colony.mods.unitDamage)}${spec.range ? ` · RANGE ${spec.range}` : ''}`;
+    card.append(icon, name, text, stats);
+    card.addEventListener('click', () => {
+      applyCommand(state, tuning, { type: 'champion', owner: PLAYER, choice: index }, events);
+      championPanel.classList.add('hidden');
+      shownChampions = '';
+      if (championPause) {
+        championPause = false;
+        setPaused(false);
+      }
+    });
+    championCards.append(card);
+  });
+  championPanel.classList.remove('hidden');
+  sound.play('discovery');
+  if (!settings.paused) {
+    championPause = true;
+    settings.paused = true;
+    syncControls();
+  }
+  return true;
 }
 
 function restart(randomize: boolean): void {
@@ -1922,11 +2032,30 @@ function toDevice(e: MouseEvent): [number, number] {
   return [(e.clientX - rect.left) * dpr, (e.clientY - rect.top) * dpr];
 }
 
+/** The barbarian camp at (or right beside) this square, as an index, or -1. */
+function campNear(cell: number): number {
+  if (cell < 0) return -1;
+  const x = cell % state.width;
+  const y = (cell / state.width) | 0;
+  for (let i = 0; i < state.camps.length; i++) {
+    const camp = state.camps[i];
+    if (!camp.alive) continue;
+    const cx = camp.cell % state.width;
+    const cy = (camp.cell / state.width) | 0;
+    if (x >= cx - 1 && x <= cx + 2 && y >= cy - 1 && y <= cy + 2) return i;
+  }
+  return -1;
+}
+
+/** A plain click on a camp sends the army against it (or calls it off). */
+let clickStart: [number, number] | null = null;
+
 canvas.addEventListener('mousedown', (e) => {
   const [mx, my] = toDevice(e);
   pointer.down = true;
   pointer.x = mx;
   pointer.y = my;
+  clickStart = e.button === 0 && !settings.tool ? [mx, my] : null;
   if (e.button === 0 && settings.tool) {
     pointer.painting = true;
     pointer.lastPaint = renderer.cellAt(mx, my);
@@ -1950,7 +2079,17 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 
-window.addEventListener('mouseup', () => {
+window.addEventListener('mouseup', (e) => {
+  if (clickStart && e.target === canvas && Math.hypot(pointer.x - clickStart[0], pointer.y - clickStart[1]) < 6 && me().alive) {
+    const camp = campNear(renderer.cellAt(pointer.x, pointer.y));
+    if (camp >= 0) {
+      const off = me().campOrder === camp + 1;
+      applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);
+      if (!off) sound.play('horn');
+      syncControls();
+    }
+  }
+  clickStart = null;
   pointer.down = false;
   pointer.painting = false;
   pointer.panning = false;
@@ -2217,8 +2356,8 @@ function syncTitle(redrawMap: boolean): void {
   const on = sound.settings.music > 0 || sound.settings.sfx > 0;
   setText('btn-title-sound', on ? 'SOUND: ON' : 'SOUND: OFF');
   if (redrawMap) {
-    const flavour = drawMapPreview($<HTMLCanvasElement>('map-preview'), tuning, seed, type, 1 + settings.rivals);
-    setText('t-map-note', `You start beside ${FLAVOUR_TEXT[flavour] ?? 'open ground'}.`);
+    const preview = drawMapPreview($<HTMLCanvasElement>('map-preview'), tuning, seed, type, 1 + settings.rivals);
+    setText('t-map-note', `${preview.title}. You start beside ${FLAVOUR_TEXT[preview.flavour] ?? 'open ground'}.`);
   }
 }
 
@@ -2240,6 +2379,7 @@ function goToTitle(): void {
     aiLevel: 2,
     mapType: MAP_TYPES[Math.floor(Math.random() * (MAP_TYPES.length - 1))],
     disasters: true,
+    camps: true,
   });
   samples = state.colonies.map((colony) => [colonySize(colony)]);
   events.length = 0;
@@ -2350,8 +2490,8 @@ function frame(now: number): void {
       step(state, tuning, events);
       acc -= 1;
       ran++;
-      // A discovery stops the clock on the very tick it arrives.
-      if (checkDiscovery()) {
+      // A discovery (or a champion) stops the clock on the very tick it arrives.
+      if (checkDiscovery() || checkChampion()) {
         acc = 0;
         sample();
         break;

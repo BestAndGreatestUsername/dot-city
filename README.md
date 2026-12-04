@@ -67,19 +67,12 @@ There is no special message. The rivals list shows every colony's army size, so 
 
 ## How it plays
 
-- **Twelve kinds of map** (pick one on the title screen, or let the seed choose among all but the Endless World). Every flat map is ringed by ocean, with a ragged coast, and the sea runs on past the edge.
-  - **Continent:** one great landmass in the ocean, with mountain spines across it.
-  - **Highlands:** ridges of mountains with valleys and passes between them.
-  - **River Lands:** wide rivers cut the land, crossed only at fords.
-  - **Lakes:** a land of many lakes.
-  - **Archipelago:** islands in a wide sea, joined by causeways.
-  - **The Crater:** a great ring of mountains around a lake basin, crossed at four passes.
-  - **Badlands:** a maze of rocky ridges. Sappers earn their keep.
-  - **Wildwood:** deep forest everywhere: slow to grow, rich in timber: every square cleared pays.
-  - **Hidden Valleys:** every colony starts in its own valley, walled in by mountains and open at one or two passes (the same for everyone). The first pass faces the middle of the map.
-  - **Frozen North:** snow, pine forest and icy lakes.
-  - **Dune Sea:** sand, palms and red mesas, with oases and a desert river.
+- **Four kinds of map** (pick one on the title screen, or let the seed choose among all but the Endless World). Each one rolls its own shape from the seed, so the same kind plays very differently from map to map. Every flat map is ringed by ocean, with a ragged coast, and the sea runs on past the edge.
+  - **Wilds:** **Lakelands** (a land of many lakes), **River Lands** (wide rivers crossed only at fords) or **Wildwood** (deep forest everywhere: slow to grow, but every square cleared pays timber).
+  - **Seas:** a **Continent** (one great landmass with mountain spines) or an **Archipelago** (islands in a wide sea, joined by causeways).
+  - **Mountains:** **Highlands** (ridges with passes between them), **The Crater** (a ring of mountains around a lake basin, crossed at four passes), **Badlands** (a maze of rocky ridges where Sappers earn their keep) or **Hidden Valleys** (every colony starts walled in by mountains, open at the same one or two passes).
   - **Endless World:** the map loops at its edges, with no corner to hide in.
+  - On top of the shape, the seed rolls a **climate** (now and then **Frozen**, with snow, pines and icy lakes, or **Sunbaked**, with sand, palms and mesas), sometimes an **extra river**, and thicker or thinner woods. The map's full name (say, "Frozen Highlands & River") shows on the title screen and in the menu.
 - **Set pieces in the wild:** out in the open ground there may be a **hidden valley** (a ring of mountains with one way in) or an **island in a lake** (reached by a causeway), each with Treasure and Ancient Ruins at its heart.
 - **Biomes:** each map leans warm one way and cold the other. Expect snow and snowy pines, deserts with palms, cacti and mesas, marshes with reeds and lily pads, and autumn woods. High ranges get snow-capped peaks, and land meets water at a beach. Biomes change only the look, never the rules.
 - **Every start is different but fair.** Each colony gets the same open ground around its tower, plus one flavour beside it:
@@ -90,6 +83,8 @@ There is no special message. The rivals list shows every colony's army size, so 
 
   The menu tells you which you got. Every map is checked so all colonies can reach each other on foot.
 - **Landmarks worth expanding towards:** **Ancient Ruins** give a free discovery, and **Treasure** gives 150 gold, to whichever city grows onto them first. Each colony has ruins at the same distance from its tower, and the richest finds lie in the contested ground between colonies.
+- **Barbarian camps:** two to six wooden stockades stand in the wild, each guarded by a band of barbarians (one to three banners: more banners, more guards, and tougher ones; the biggest bring giants and mages). Barbarians never leave their camp: they chase anyone who comes close, then walk back. Nothing grows within a few squares of a camp. **Click a camp** to send your army against it: your troops cut through the guards and hack at the stockade. Leave a camp alone for a while and it mends its walls and raises new guards. Rivals clear camps too.
+- **Champions:** whoever destroys a camp picks one of two **champions**, a single powerful unit that guards their Center Tower and never leaves it. It comes back a minute after it falls. There are six: the **Warlord** (every swing hits all foes around him), the **Stormcaller** (lightning that leaps between foes), the **Ranger** (a long-range ballista that also hits aircraft), the **Behemoth** (a huge, armoured giant that stomps), the **Paladin** (fights and heals your troops and tower) and the **Wyrmknight** (breathes fire).
 - **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains (you see them bound from crag to crag), and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
 - You share the map with **5 rivals** by default (1 to 7 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six and 128x128 for eight, and colonies start spread as far apart as the map allows.
 - Houses spread outward from your 2x2 Center Tower on their own. Each house earns gold; the tower adds a small base income.
