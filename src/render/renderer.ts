@@ -168,8 +168,10 @@ export class Renderer {
   private shots: Shot[] = [];
   /** Little scenes of their own: souls rising, buildings collapsing in dust, fireworks... */
   private fx: { kind: 'soul' | 'dust' | 'pop' | 'firework' | 'banner'; x: number; y: number; start: number; life: number; color: string; color2: string; seed: number }[] = [];
-  /** A flock crossing high over the map, in screen space. */
+  /** A flock crossing high over the map, in map squares (so it stays put when the view moves). */
   private flock: { x: number; y: number; vx: number; vy: number; start: number; n: number } | null = null;
+  /** Where each water glint is on the map, fixed for the length of its sparkle. */
+  private glintAt: Array<{ k: number; x: number; y: number }> = [];
   private nextFlock = 0;
   /** Muzzle flashes where a tower or a unit just fired. */
   private muzzles: { x: number; y: number; start: number; style: string; dx: number; dy: number }[] = [];
@@ -1220,7 +1222,7 @@ export class Renderer {
     this.drawFx(now, size, ox, oy);
     this.drawAmbient(now, size, ox, oy);
     this.drawCloudShadows(now, size, ox, oy);
-    this.drawFlock(now);
+    this.drawFlock(now, size, ox, oy);
     this.drawFog(now, size, ox, oy);
     this.drawFloaters(now, size, ox, oy);
 
@@ -1921,8 +1923,14 @@ export class Renderer {
       const phase = (now + i * 977) / period;
       const k = Math.floor(phase);
       const t = phase - k;
-      const rx = this.camX + (hash2(i, k, 11) - 0.5) * viewW;
-      const ry = this.camY + (hash2(i, k, 23) - 0.5) * viewH;
+      // Each sparkle picks a spot in view when it starts, then stays on that spot of the map.
+      let spot = this.glintAt[i];
+      if (!spot || spot.k !== k) {
+        spot = { k, x: this.camX + (hash2(i, k, 11) - 0.5) * viewW, y: this.camY + (hash2(i, k, 23) - 0.5) * viewH };
+        this.glintAt[i] = spot;
+      }
+      const rx = spot.x;
+      const ry = spot.y;
       const cell = cellAt(s, Math.floor(rx), Math.floor(ry));
       if (cell < 0 || s.terrain[cell] !== Terrain.Water) continue;
       const x = Math.round(this.wx(rx) * size - ox);
@@ -2110,27 +2118,40 @@ export class Renderer {
   }
 
   /** Now and then a flock of birds crosses high over the map, wings beating. */
-  private drawFlock(now: number): void {
+  private drawFlock(now: number, size: number, ox: number, oy: number): void {
     const g = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const s = this.state;
+    // How much of the map is in view, in squares.
+    const viewW = this.canvas.width / size;
+    const viewH = this.canvas.height / size;
     if (!this.flock && now > this.nextFlock) {
       if (this.nextFlock > 0) {
+        // It sets off just past one side of the view and flies across the map, in map squares.
         const fromLeft = Math.random() < 0.5;
-        const speed = 60 + Math.random() * 40;
-        this.flock = { x: fromLeft ? -60 : W + 60, y: H * (0.15 + Math.random() * 0.6), vx: fromLeft ? speed : -speed, vy: (Math.random() - 0.5) * 20, start: now, n: 4 + Math.floor(Math.random() * 4) };
+        const speed = 1.6 + Math.random();
+        this.flock = {
+          x: this.camX + (fromLeft ? -1 : 1) * (viewW / 2 + 3),
+          y: this.camY + (Math.random() - 0.6) * viewH * 0.6,
+          vx: fromLeft ? speed : -speed,
+          vy: (Math.random() - 0.5) * 0.3,
+          start: now,
+          n: 4 + Math.floor(Math.random() * 4),
+        };
       }
       this.nextFlock = now + 20000 + Math.random() * 25000;
     }
     const f = this.flock;
     if (!f) return;
     const t = (now - f.start) / 1000;
-    const lx = f.x + f.vx * t;
-    const ly = f.y + f.vy * t;
-    if (lx < -200 || lx > W + 200) {
+    const fx = f.x + f.vx * t;
+    const fy = f.y + f.vy * t;
+    // Gone once it has flown well out of view (or after a minute, if the view follows it).
+    if (Math.abs(deltaX(s, this.camX, fx)) > viewW / 2 + 12 || Math.abs(deltaY(s, this.camY, fy)) > viewH / 2 + 12 || t > 60) {
       this.flock = null;
       return;
     }
+    const lx = this.wx(fx) * size - ox;
+    const ly = this.wy(fy) * size - oy;
     const b = Math.max(2, Math.round(this.zoom * 0.75));
     const dir = f.vx > 0 ? -1 : 1;
     for (let i = 0; i < f.n; i++) {
