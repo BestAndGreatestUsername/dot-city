@@ -48,7 +48,11 @@ export function nextThreshold(t: Tuning, colony: Colony): number {
   // Printing Presses make every discovery cheaper, up to a cap.
   const press = t.unlockables.press;
   const discount = press ? Math.min(press.cap ?? 0, (press.discount ?? 0) * colony.counts[Kind.PrintingPress]) : 0;
-  return Math.round(t.research.baseCost * Math.pow(t.research.costGrowth, colony.drawsEarned) * (1 - discount));
+  let cost = t.research.baseCost * Math.pow(t.research.costGrowth, colony.drawsEarned);
+  // Near the soft cap the price stops climbing so fast: each discovery past it costs only a little more.
+  const cap = t.research.softCap;
+  if (cap && cost > cap) cost = cap * Math.pow(cost / cap, t.research.softCapPower ?? 0.25);
+  return Math.round(cost * (1 - discount));
 }
 
 export function openTier(t: Tuning, colony: Colony): number {

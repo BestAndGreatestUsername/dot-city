@@ -473,6 +473,9 @@ export interface Tuning {
     /** Each later draw costs this many times the one before (D18). */
     costGrowth: number;
     rerollCost: number;
+    /** Past this much science a discovery's price climbs far more slowly: the excess is raised to softCapPower. */
+    softCap?: number;
+    softCapPower?: number;
     /** How many options a discovery offers. */
     offerSize: number;
     /** Chance that an option is a rare general modifier instead of a new building. */
