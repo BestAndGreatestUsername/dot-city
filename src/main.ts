@@ -2069,8 +2069,13 @@ window.addEventListener('mouseup', (e) => {
     const rival = rivalTowerAt(cell);
     const landmark = landmarkAt(cell);
     if (landmark >= 0) {
-      // Three troops go and drag it home (Hold calls them back).
-      if (applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events)) sound.play('horn');
+      // Three troops go and drag it home (Hold calls them back). Clicking the one already being
+      // hauled lets go of it.
+      const w = state.width;
+      const held = me().haul ? state.loads.find((l) => l.id === me().haul) : undefined;
+      if (held && Math.hypot(held.x - ((landmark % w) + 0.5), held.y - (((landmark / w) | 0) + 0.5)) < 1.6) {
+        applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: -1 }, events);
+      } else if (applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events)) sound.play('horn');
     } else if (camp >= 0) {
       const off = me().campOrder === camp + 1;
       applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);

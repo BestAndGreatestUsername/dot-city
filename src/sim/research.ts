@@ -9,7 +9,7 @@
 import researchJson from '../data/research.json';
 import { ECONOMY, GROWTH, isWall, kindOfKey, SCIENCE } from './catalog';
 import { nextFloat } from './rng';
-import { cellAt, step } from './topo';
+import { cellAt } from './topo';
 import { Kind, Terrain, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
 
 /** A new building, or (rarely) a modifier that touches a whole category. */
@@ -130,10 +130,10 @@ function drawWeighted(s: GameState, t: Tuning, from: ResearchOption[]): Research
  * science come up less often than the rest. Once every building is unlocked, only modifiers
  * are left.
  */
-export function rollOffer(s: GameState, t: Tuning, colony: Colony): string[] {
+export function rollOffer(s: GameState, t: Tuning, colony: Colony, reroll = false): string[] {
   const offer = drawOffer(s, t, colony);
-  // Boxed in: one of the options is always Restart Expansion.
-  if (!offer.includes(RESTART) && boxedIn(s, colony)) {
+  // Boxed in: one of the options is always Restart Expansion (never on a re-roll).
+  if (!reroll && !offer.includes(RESTART) && boxedIn(s, colony)) {
     if (offer.length > 0) offer[0] = RESTART;
     else offer.push(RESTART);
   }
@@ -143,12 +143,18 @@ export function rollOffer(s: GameState, t: Tuning, colony: Colony): string[] {
 /** Granted by the game, never drawn: offered whenever a colony cannot grow any more. */
 export const RESTART = 'restart';
 
-/** A colony square not cut off from its tower, with open grass or forest beside it. */
+/** A colony square touching open ground (grass or forest, empty or rubble), straight or diagonally. */
 function opensOut(s: GameState, c: number): boolean {
-  if (s.cutOff[c]) return false;
-  for (let d = 0; d < 4; d++) {
-    const n = step(s, c, d);
-    if (n >= 0 && s.kind[n] === Kind.Empty && (s.terrain[n] === Terrain.Grass || s.terrain[n] === Terrain.Forest) && s.campZone[n] === 0) return true;
+  const w = s.width;
+  const x = c % w;
+  const y = (c / w) | 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const n = cellAt(s, x + dx, y + dy);
+      if (n < 0 || (s.kind[n] !== Kind.Empty && s.kind[n] !== Kind.Rubble)) continue;
+      if (s.terrain[n] === Terrain.Grass || s.terrain[n] === Terrain.Forest) return true;
+    }
   }
   return false;
 }

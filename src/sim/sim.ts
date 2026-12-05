@@ -93,7 +93,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     const picked = colony.offer?.[cmd.choice];
     if (!applyChoice(s, t, colony, cmd.choice, events)) return false;
     // Restart Expansion: the buildings on the outer edge turn back into houses.
-    if (picked === RESTART) revertToHouses(s, t, colony, outerBuildings(s, colony));
+    if (picked === RESTART) revertToHouses(s, t, colony, outerBuildings(s, colony), events);
     // More draws banked: lay out the next offer at once, so choosing works while paused too.
     if (colony.pendingDraws > 0) {
       const offer = rollOffer(s, t, colony);
@@ -128,7 +128,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     if (!colony.offer || colony.gold < price) return false;
     colony.gold -= price;
     colony.rerolls = (colony.rerolls ?? 0) + 1;
-    colony.offer = rollOffer(s, t, colony);
+    colony.offer = rollOffer(s, t, colony, true);
     return true;
   }
   return false;

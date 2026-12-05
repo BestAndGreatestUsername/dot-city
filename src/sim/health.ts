@@ -104,7 +104,7 @@ export function destroyCell(s: GameState, t: Tuning, c: number, events: SimEvent
 }
 
 /** Restart Expansion: these buildings become plain houses again, so the city can grow from them. */
-export function revertToHouses(s: GameState, t: Tuning, colony: Colony, cells: number[]): void {
+export function revertToHouses(s: GameState, t: Tuning, colony: Colony, cells: number[], events: SimEvent[]): void {
   let lostMilitary = false;
   for (const c of cells) {
     const kind = s.kind[c];
@@ -124,6 +124,8 @@ export function revertToHouses(s: GameState, t: Tuning, colony: Colony, cells: n
     s.lock[c] = 0;
     s.heat[c] = 0;
     refreshAround(s, c);
+    // Drawn as a house straight away.
+    events.push({ type: 'clear', cell: c });
   }
   if (lostMilitary) {
     s.military = s.military.filter((m) => s.kind[m] !== Kind.House);
