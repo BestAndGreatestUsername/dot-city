@@ -341,7 +341,7 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 - **It is not a tree.** Any building of your age can turn up; what you take shapes your playstyle. (Tiers still exist in the tuning, `tier2Picks`/`tier3Picks`, but are switched off.)
 - Money and science buildings, and the gold and science modifiers, are rarer than the rest: about a third as likely as any other option.
 - A re-roll costs 50 gold, and 10% more for each re-roll after that, until you take a discovery (or the growth choice), when it is back to 50.
-- **Restart Expansion:** if your city is boxed in by its own buildings, so no house can grow anywhere, one of the two choices is always Restart Expansion (but not after a re-roll): every building on your outer edge (touching open grass or forest, even diagonally) turns back into a house at once, and the city grows again. Rivals take it too.
+- **Restart Expansion:** if your city is boxed in by its own buildings, so no house can grow anywhere, one of the two choices is always Restart Expansion (but not after a re-roll): every building on your outer edge that could grow as a house (joined to your tower, with open grass or forest, or rubble about to clear, straight beside it) turns back into a house at once, and the city grows again. Rivals take it too.
 - The colony list shows how many technologies each colony has (`3T`). Hover it to see a rival's playstyle and what it discovered. A toast tells you when a rival unlocks one of the big buildings.
 - Every option is data: `src/data/research.json`.
 

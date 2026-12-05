@@ -9,7 +9,7 @@
 import researchJson from '../data/research.json';
 import { ECONOMY, GROWTH, isWall, kindOfKey, SCIENCE } from './catalog';
 import { nextFloat } from './rng';
-import { cellAt } from './topo';
+import { cellAt, step } from './topo';
 import { Kind, Terrain, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
 
 /** A new building, or (rarely) a modifier that touches a whole category. */
@@ -143,18 +143,17 @@ export function rollOffer(s: GameState, t: Tuning, colony: Colony, reroll = fals
 /** Granted by the game, never drawn: offered whenever a colony cannot grow any more. */
 export const RESTART = 'restart';
 
-/** A colony square touching open ground (grass or forest, empty or rubble), straight or diagonally. */
+/**
+ * A colony square that could grow if it were a house: joined to its tower, with grass or forest
+ * straight beside it (up, down, left or right) that is open or rubble about to clear, and not by
+ * a barbarian camp. The same rules as growth itself.
+ */
 function opensOut(s: GameState, c: number): boolean {
-  const w = s.width;
-  const x = c % w;
-  const y = (c / w) | 0;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if (dx === 0 && dy === 0) continue;
-      const n = cellAt(s, x + dx, y + dy);
-      if (n < 0 || (s.kind[n] !== Kind.Empty && s.kind[n] !== Kind.Rubble)) continue;
-      if (s.terrain[n] === Terrain.Grass || s.terrain[n] === Terrain.Forest) return true;
-    }
+  if (s.cutOff[c]) return false;
+  for (let d = 0; d < 4; d++) {
+    const n = step(s, c, d);
+    if (n < 0 || (s.kind[n] !== Kind.Empty && s.kind[n] !== Kind.Rubble) || s.campZone[n] !== 0) continue;
+    if (s.terrain[n] === Terrain.Grass || s.terrain[n] === Terrain.Forest) return true;
   }
   return false;
 }
