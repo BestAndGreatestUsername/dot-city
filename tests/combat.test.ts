@@ -775,10 +775,14 @@ describe('the AI at war', () => {
     expect(applyCommand(s, calm, { type: 'haul', owner: 1, cell: chest }, [])).toBe(true);
     expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
     let paid: SimEvent | undefined;
-    for (let k = 0; k < 10 * 300 && !paid; k++) paid = run(s, 1).find((e) => e.type === 'landmark');
+    let hurt = false;
+    for (let k = 0; k < 10 * 300 && !paid; k++) {
+      paid = run(s, 1).find((e) => e.type === 'landmark');
+      hurt ||= mine.some((u) => u.hp < calm.units.shield.hp);
+    }
     // The weak crew was cut down on the rope, and the chest went to the side left standing.
     expect(theirs.every((u) => u.hp <= 0)).toBe(true);
-    expect(mine.some((u) => u.hp < calm.units.shield.hp)).toBe(true); // they fought back
+    expect(hurt).toBe(true); // they fought back
     expect(paid && paid.type === 'landmark' ? paid.owner : 0).toBe(1);
   });
 

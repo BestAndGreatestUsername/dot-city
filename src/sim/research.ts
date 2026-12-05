@@ -9,7 +9,7 @@
 import researchJson from '../data/research.json';
 import { ECONOMY, GROWTH, isWall, kindOfKey, SCIENCE } from './catalog';
 import { nextFloat } from './rng';
-import { cellAt } from './topo';
+import { cellAt, step } from './topo';
 import { Kind, Terrain, type Colony, type GameState, type Mods, type SimEvent, type Tuning } from './types';
 
 /** A new building, or (rarely) a modifier that touches a whole category. */
@@ -131,6 +131,45 @@ function drawWeighted(s: GameState, t: Tuning, from: ResearchOption[]): Research
  * are left.
  */
 export function rollOffer(s: GameState, t: Tuning, colony: Colony): string[] {
+  const offer = drawOffer(s, t, colony);
+  // Boxed in: one of the options is always Restart Expansion.
+  if (!offer.includes(RESTART) && boxedIn(s, colony)) {
+    if (offer.length > 0) offer[0] = RESTART;
+    else offer.push(RESTART);
+  }
+  return offer;
+}
+
+/** Granted by the game, never drawn: offered whenever a colony cannot grow any more. */
+export const RESTART = 'restart';
+
+/** A colony square not cut off from its tower, with open grass or forest beside it. */
+function opensOut(s: GameState, c: number): boolean {
+  if (s.cutOff[c]) return false;
+  for (let d = 0; d < 4; d++) {
+    const n = step(s, c, d);
+    if (n >= 0 && s.kind[n] === Kind.Empty && (s.terrain[n] === Terrain.Grass || s.terrain[n] === Terrain.Forest) && s.campZone[n] === 0) return true;
+  }
+  return false;
+}
+
+/** The colony's buildings on its outer edge: the ones beside open land. */
+export function outerBuildings(s: GameState, colony: Colony): number[] {
+  const out: number[] = [];
+  for (let c = 0; c < s.kind.length; c++) {
+    if (s.owner[c] !== colony.id || s.kind[c] === Kind.House || s.kind[c] === Kind.Tower) continue;
+    if (opensOut(s, c)) out.push(c);
+  }
+  return out;
+}
+
+/** No house can grow any more, but buildings on the edge stand beside open land. */
+export function boxedIn(s: GameState, colony: Colony): boolean {
+  if (colony.edge.some((c) => !s.cutOff[c])) return false;
+  return outerBuildings(s, colony).length > 0;
+}
+
+function drawOffer(s: GameState, t: Tuning, colony: Colony): string[] {
   // An age breakthrough offers only the new age's buildings (while any are left to take).
   if (colony.ageOffer > 0) {
     const fresh = offerPool(t, colony, s).filter((o) => o.kind === 'building' && (o.age ?? 1) === colony.ageOffer);

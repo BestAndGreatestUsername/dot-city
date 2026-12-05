@@ -10,10 +10,10 @@ import { buildSecondsFor, isLocked, SHORE } from './catalog';
 import { stepWharves, touchesWater } from './sea';
 import { stepGrowth } from './growth';
 import { startHaul, stepHauls } from './hauls';
-import { isMilitary, maxHealthAt, stepStructures } from './health';
+import { isMilitary, maxHealthAt, revertToHouses, stepStructures } from './health';
 import { refreshLinks } from './link';
 import { stepRegen } from './health';
-import { applyChoice, rollOffer, stepResearch } from './research';
+import { applyChoice, outerBuildings, RESTART, rollOffer, stepResearch } from './research';
 import { refreshNav } from './nav';
 import { addPending, ownFarmNeighbours, refreshAround } from './state';
 import { Kind, type Command, type GameState, type SimEvent, type Tuning } from './types';
@@ -90,7 +90,10 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
   }
 
   if (cmd.type === 'research') {
+    const picked = colony.offer?.[cmd.choice];
     if (!applyChoice(s, t, colony, cmd.choice, events)) return false;
+    // Restart Expansion: the buildings on the outer edge turn back into houses.
+    if (picked === RESTART) revertToHouses(s, t, colony, outerBuildings(s, colony));
     // More draws banked: lay out the next offer at once, so choosing works while paused too.
     if (colony.pendingDraws > 0) {
       const offer = rollOffer(s, t, colony);

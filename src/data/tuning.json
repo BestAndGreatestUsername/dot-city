@@ -104,6 +104,7 @@
     "regenDelaySeconds": 15,
     "regenPerSecond": 0.02,
     "towerRegenPerSecond": 0.01,
+    "unitRegenPerSecond": 0.005,
     "defendRange": 32,
     "guardRange": 12,
     "defendMargin": 4,
@@ -745,6 +746,9 @@
       0.4
     ],
     "lateGameSeconds": 900,
+    "spamSeconds": 1800,
+    "spamRampSeconds": 600,
+    "spamMax": 4,
     "fortifiedTowers": 15,
     "graceSeconds": 100,
     "grudgeSeconds": 180,

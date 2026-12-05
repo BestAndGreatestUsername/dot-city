@@ -1600,5 +1600,14 @@
     "text": "Unlocks the Great Library (PREMIUM, very dear): a wonder of learning that pours out science.",
     "unlock": "greatlibrary",
     "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "restart",
+    "kind": "modifier",
+    "name": "Restart Expansion",
+    "text": "Your city turns every building on its outer edge back into houses, so it can grow again.",
+    "auto": true
   }
 ]

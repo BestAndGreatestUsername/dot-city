@@ -563,6 +563,8 @@ export interface Tuning {
     /** Share of full health a building or house mends per second; and the Center Tower. */
     regenPerSecond: number;
     towerRegenPerSecond: number;
+    /** Share of full health every unit mends per second, always. */
+    unitRegenPerSecond?: number;
     /** Share of a fallen colony's gold its attackers plunder. */
     plunderShare: number;
   };
@@ -654,6 +656,10 @@ export interface Tuning {
     grudgeSeconds: number;
     /** After this many seconds every rival attacks with a smaller share of its full army. */
     lateGameSeconds: number;
+    /** From this many seconds rivals keep adding army buildings, ramping up by one more lot every spamRampSeconds, up to spamMax times the usual. */
+    spamSeconds?: number;
+    spamRampSeconds?: number;
+    spamMax?: number;
     /** A colony with this many attacking towers counts as fortified: rivals answer with siege. */
     fortifiedTowers: number;
     /** By difficulty: rivals' units' health and damage. */

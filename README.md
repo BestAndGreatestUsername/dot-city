@@ -194,7 +194,7 @@ A house earns 0.02 gold/s, so one good Mine is worth a whole district. By 20 min
 
 ### Army
 
-Every army building keeps a fixed number of its units alive, for free, with no limit on how big an army grows. Towers are tougher and hit harder than they used to, and for the first 15 minutes ordinary soldiers only do 85% of their damage to them (siege units such as rams always do full damage); after that, armies are veterans and do full damage, so long wars can end. Rivals build as many towers and armies as their gold allows.
+Every army building keeps a fixed number of its units alive, for free, with no limit on how big an army grows. Every unit slowly mends, 0.5% of its full health a second, even in battle (Field Medicine and Golems mend more on top). Towers are tougher and hit harder than they used to, and for the first 15 minutes ordinary soldiers only do 85% of their damage to them (siege units such as rams always do full damage); after that, armies are veterans and do full damage, so long wars can end. Rivals build as many towers and armies as their gold allows.
 
 Units do not all march at the Center Tower. Some go for their own targets first:
 
@@ -341,12 +341,15 @@ Giants now have a thick hide (they take 60% of ordinary damage); ballista bolts 
 - **It is not a tree.** Any building of your age can turn up; what you take shapes your playstyle. (Tiers still exist in the tuning, `tier2Picks`/`tier3Picks`, but are switched off.)
 - Money and science buildings, and the gold and science modifiers, are rarer than the rest: about a third as likely as any other option.
 - A re-roll costs 50 gold.
+- **Restart Expansion:** if your city is boxed in by its own buildings, so no house can grow anywhere, one of the two choices is always Restart Expansion: every building on your outer edge (beside open grass or forest) turns back into a house, and the city grows again. Rivals take it too.
 - The colony list shows how many technologies each colony has (`3T`). Hover it to see a rival's playstyle and what it discovered. A toast tells you when a rival unlocks one of the big buildings.
 - Every option is data: `src/data/research.json`.
 
 ### Rivals
 
 Every rival is run by an AI under the same rules and prices as you. Each follows its own **playstyle** (sixteen of them; every rival in a game gets a different one), and on top of that each rival has quirks of its own: it spends 30% more or less than usual on towers, army, money, farms or science, fixed for the game. No two cities look alike.
+
+**The endgame is a flood.** After 30 minutes every rival keeps adding army buildings, even when it is short of houses, and more as time goes on: up to four times its usual number by the hour mark.
 
 | Playstyle | How it plays | First attack |
 | --- | --- | --- |

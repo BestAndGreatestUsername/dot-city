@@ -955,6 +955,10 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   const surplus = 1 + Math.min(2, Math.max(0, (colony.gold - 200) / 300));
   // Arming for a war campaign: army buildings come first, and more of them than usual.
   const war = colony.campaign !== War.None ? (a.campaign?.armyBoost[s.aiLevel] ?? 1.5) : 1;
+  // Very late in the game every rival keeps adding army buildings, more and more of them as time
+  // goes on, even once it is short of houses: the endgame is a flood of troops.
+  const lateBy = s.tick / t.tickRate - (a.spamSeconds ?? 1800);
+  const spam = lateBy > 0 ? Math.min(a.spamMax ?? 4, 1 + lateBy / (a.spamRampSeconds ?? 600)) : 1;
 
   // Enemy units near home. New towers go up on the side they are coming from.
   let threat = 0;
@@ -995,18 +999,19 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       place: (k) => bestDefenceCell(v, towerRange(t, colony, k), style.cluster === true),
     },
     {
-      weight: war > 1 ? 1.4 : 0.85,
+      weight: war > 1 ? 1.4 : spam > 1 ? 1.2 : 0.85,
       // Spare gold grows the army too (towers are capped above), but never past the cap, so no
       // rival drowns the map in units.
       want: Math.min(
         // A rich colony may keep more army buildings than usual.
-        Math.round((a.maxBarracks + a.maxKennels) * (1 + 0.5 * (surplus - 1)) * war),
+        Math.round((a.maxBarracks + a.maxKennels) * (1 + 0.5 * (surplus - 1)) * war * spam),
         Math.round(
           Math.max(size >= 30 ? 1 : 0, Math.floor(size / a.squaresPerBarracks) + Math.floor(size / a.squaresPerKennel)) *
             style.armyScale *
             surplus *
-            war,
-        ) + (war > 1 ? 2 : 0),
+            war *
+            spam,
+        ) + (war > 1 ? 2 : 0) + (spam > 1 ? 2 : 0),
       ),
       have: sumCounts(colony, PRODUCERS),
       kinds: byShortage(t, colony, ARMY_MIX, siegeTaste(s, t, colony, style.army), surplus - 1),
@@ -1141,7 +1146,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   let wallKind: number = isLocked(colony, Kind.Bastion) ? Kind.Wall : Kind.Bastion;
   if (!isLocked(colony, Kind.Thorns) && (wallKind === Kind.Wall || colony.counts[Kind.Thorns] < colony.counts[Kind.Bastion])) wallKind = Kind.Thorns;
   const ranked: Array<{ need: number; kinds: number[]; place: (k: number) => number }> = slots.map((slot, i) => ({
-    need: stretched && !(i === 1 && threat > 0) && !(i === 2 && war > 1) ? 0 : (slot.weight * (slot.want - slot.have)) / Math.max(1, slot.want),
+    need: stretched && !(i === 1 && threat > 0) && !(i === 2 && (war > 1 || spam > 1)) ? 0 : (slot.weight * (slot.want - slot.have)) / Math.max(1, slot.want),
     kinds: slot.kinds,
     place: slot.place,
   }));
@@ -1199,7 +1204,8 @@ export function pickResearch(offer: string[], colony?: Colony): number {
     // mostly grow their arsenal, and take a favourite modifier over an ordinary building.
     // Anti-Air only turns up once someone flies: then it is wanted badly.
     const bonus = id === 'aa' ? 4 : (taste[id] ?? 1);
-    const score = option.kind === 'modifier' ? 2 * (1 + (bonus - 1) / 2) : 3 * bonus;
+    // Boxed in: growing again comes before anything else.
+    const score = id === 'restart' ? 100 : option.kind === 'modifier' ? 2 * (1 + (bonus - 1) / 2) : 3 * bonus;
     if (score > bestScore) {
       bestScore = score;
       best = i;

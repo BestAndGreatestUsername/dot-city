@@ -67,7 +67,7 @@ describe('the research pool', () => {
       if (o.kind === 'building') {
         expect(o.unlock).toBeDefined();
         expect(o.effects).toHaveLength(0);
-      } else {
+      } else if (!o.auto) {
         expect(o.effects.length).toBeGreaterThan(0);
         for (const e of o.effects) expect(mods[e.mod], e.mod).not.toBeUndefined();
       }

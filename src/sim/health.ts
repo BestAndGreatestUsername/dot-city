@@ -103,6 +103,36 @@ export function destroyCell(s: GameState, t: Tuning, c: number, events: SimEvent
   events.push({ type: 'destroy', cell: c, owner, kind });
 }
 
+/** Restart Expansion: these buildings become plain houses again, so the city can grow from them. */
+export function revertToHouses(s: GameState, t: Tuning, colony: Colony, cells: number[]): void {
+  let lostMilitary = false;
+  for (const c of cells) {
+    const kind = s.kind[c];
+    if (s.owner[c] !== colony.id || kind === Kind.House || kind === Kind.Tower) continue;
+    colony.buildings--;
+    colony.counts[kind]--;
+    colony.houses++;
+    if (kind === Kind.Farm) colony.farmLinks -= 2 * ownFarmNeighbours(s, c, colony.id);
+    if (isMilitary(kind)) {
+      lostMilitary = true;
+      for (const u of s.units) if (u.home === c) u.home = -1;
+    }
+    s.kind[c] = Kind.House;
+    s.hp[c] = t.health.house;
+    s.readyTick[c] = 0;
+    s.timer[c] = 0;
+    s.lock[c] = 0;
+    s.heat[c] = 0;
+    refreshAround(s, c);
+  }
+  if (lostMilitary) {
+    s.military = s.military.filter((m) => s.kind[m] !== Kind.House);
+    colony.nav.home = null;
+  }
+  colony.linkDirty = true;
+  s.navDirty = true;
+}
+
 /**
  * Regeneration: once a square has gone untouched for a few seconds, it mends, a share of its full health each second. Houses, walls, towers and every
  * building alike; the Center Tower more slowly. (Worked out once a second.)
@@ -124,14 +154,15 @@ export function stepRegen(s: GameState, t: Tuning): void {
     const full = towerMaxHealth(t, colony);
     if (colony.towerHp < full) colony.towerHp = Math.min(full, colony.towerHp + full * t.combat.towerRegenPerSecond * colony.mods.regen);
   }
-  // Field Medicine: units heal a little every second. Golems mend themselves on top.
+  // Every unit mends a little every second; Field Medicine and Golems mend more on top.
+  const share = t.combat.unitRegenPerSecond ?? 0;
   for (const u of s.units) {
     if (u.hp <= 0) continue;
     const colony = s.colonies[u.owner - 1];
     if (!colony) continue;
-    const heal = colony.mods.unitRegen + (unitTuning(t, u.type).regen ?? 0);
-    if (heal <= 0) continue;
     const full = unitMaxHp(t, colony, u.type);
+    const heal = full * share + colony.mods.unitRegen + (unitTuning(t, u.type).regen ?? 0);
+    if (heal <= 0) continue;
     if (u.hp < full) u.hp = Math.min(full, u.hp + heal);
   }
 }
