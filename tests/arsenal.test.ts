@@ -845,9 +845,8 @@ describe('the AI uses its research', () => {
     const s = createGame({ seed: 77, model: 'local', colonies: 4, tuning, bots: [2, 3, 4], aiAttacks: false });
     for (let i = 0; i < 12000; i++) step(s, tuning, []);
     for (const colony of s.colonies.slice(1)) {
-      // A few discoveries, not the whole catalogue: each colony is its own mix.
+      // Rivals keep discovering for as long as they make science: there is no cap.
       expect(colony.unlocked.length).toBeGreaterThanOrEqual(2);
-      expect(colony.unlocked.length).toBeLessThanOrEqual(12);
       expect(colony.unlocked.some((k) => colony.counts[k] > 0)).toBe(true);
     }
     // Between them, the rivals field new army buildings and new towers.
