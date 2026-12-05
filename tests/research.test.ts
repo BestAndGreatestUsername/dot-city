@@ -5,7 +5,7 @@ import { costOf, goldPerSecond, sciencePerSecond } from '../src/sim/economy';
 import { growthFactor, sprawlFactor } from '../src/sim/growth';
 import { damageCell, maxHealthAt, towerMaxHealth } from '../src/sim/health';
 import { refreshLinks } from '../src/sim/link';
-import { RESEARCH, defaultMods, isIncomeOption, nextThreshold, openTier, researchOption, rollOffer } from '../src/sim/research';
+import { RESEARCH, defaultMods, isIncomeOption, nextThreshold, openTier, rerollCost, researchOption, rollOffer } from '../src/sim/research';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
 import { Kind, UnitType, type GameState, type SimEvent, type Tuning } from '../src/sim/types';
@@ -322,8 +322,14 @@ describe('what a draw offers', () => {
     expect(applyCommand(s, calm, { type: 'reroll', owner: 1 }, [])).toBe(false);
     colony.gold = calm.research.rerollCost + 5;
     let changed = false;
+    let last = 0;
     for (let i = 0; i < 5 && !changed; i++) {
-      colony.gold = calm.research.rerollCost + 5;
+      const price = rerollCost(calm, colony);
+      // Each re-roll costs 10% more than the one before.
+      expect(price).toBe(Math.round(calm.research.rerollCost * Math.pow(1.1, i)));
+      expect(price).toBeGreaterThanOrEqual(last);
+      last = price;
+      colony.gold = price + 5;
       expect(applyCommand(s, calm, { type: 'reroll', owner: 1 }, [])).toBe(true);
       expect(colony.gold).toBeCloseTo(5, 6);
       changed = JSON.stringify(colony.offer) !== JSON.stringify(before);
@@ -331,6 +337,9 @@ describe('what a draw offers', () => {
     expect(changed).toBe(true);
     expect(colony.offer).toHaveLength(calm.research.offerSize);
     expect(colony.pendingDraws).toBe(1);
+    // Taking a discovery brings the price back down.
+    applyCommand(s, calm, { type: 'research', owner: 1, choice: 0 }, []);
+    expect(rerollCost(calm, colony)).toBe(calm.research.rerollCost);
   });
 });
 

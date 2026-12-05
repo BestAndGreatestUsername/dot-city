@@ -13,7 +13,7 @@ import { startHaul, stepHauls } from './hauls';
 import { isMilitary, maxHealthAt, revertToHouses, stepStructures } from './health';
 import { refreshLinks } from './link';
 import { stepRegen } from './health';
-import { applyChoice, outerBuildings, RESTART, rollOffer, stepResearch } from './research';
+import { applyChoice, outerBuildings, RESTART, rerollCost, rollOffer, stepResearch } from './research';
 import { refreshNav } from './nav';
 import { addPending, ownFarmNeighbours, refreshAround } from './state';
 import { Kind, type Command, type GameState, type SimEvent, type Tuning } from './types';
@@ -124,8 +124,10 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
 
   if (cmd.type === 'reroll') {
     // D18: pay gold for a fresh set of options.
-    if (!colony.offer || colony.gold < t.research.rerollCost) return false;
-    colony.gold -= t.research.rerollCost;
+    const price = rerollCost(t, colony);
+    if (!colony.offer || colony.gold < price) return false;
+    colony.gold -= price;
+    colony.rerolls = (colony.rerolls ?? 0) + 1;
     colony.offer = rollOffer(s, t, colony);
     return true;
   }

@@ -129,6 +129,7 @@ export function addColony(s: GameState, towerCell: number, t: Tuning): Colony {
     offer: null,
     ageOffer: 0,
     boosts: 0,
+    rerolls: 0,
     age: 1,
     unlocked: [],
     bonusGold: 0,

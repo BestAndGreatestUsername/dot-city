@@ -189,9 +189,16 @@ function drawOffer(s: GameState, t: Tuning, colony: Colony): string[] {
   return offer;
 }
 
+/** What the next re-roll costs: 10% more for each one since the last discovery taken. */
+export function rerollCost(t: Tuning, colony: Colony): number {
+  return Math.round(t.research.rerollCost * Math.pow(1.1, colony.rerolls ?? 0));
+}
+
 /** Take one option from the current offer. */
 export function applyChoice(s: GameState, t: Tuning, colony: Colony, index: number, events: SimEvent[]): boolean {
   if (!colony.offer || index < 0 || index > colony.offer.length) return false;
+  // A choice made: re-rolls are back to their usual price.
+  colony.rerolls = 0;
   // The choice after the last option: no discovery, but a faster-growing city instead. It still
   // counts towards the next age, like a discovery.
   if (index === colony.offer.length) {

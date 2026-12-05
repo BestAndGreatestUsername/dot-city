@@ -922,6 +922,8 @@ export interface Colony {
   ageOffer: number;
   /** Times this colony took faster growth instead of a discovery (they count towards the next age too). */
   boosts: number;
+  /** Re-rolls since this colony last took a discovery: each one costs 10% more. */
+  rerolls?: number;
   /** The options currently on offer, or null. */
   offer: string[] | null;
   /** Buildings research has unlocked, by Kind. */

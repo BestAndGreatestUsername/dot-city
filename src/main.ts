@@ -34,7 +34,7 @@ import {
 } from './sim/catalog';
 import { buildingYield, canAfford, costOf, earningAt, rises, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
-import { nextThreshold, RESEARCH, researchOption } from './sim/research';
+import { nextThreshold, rerollCost, RESEARCH, researchOption } from './sim/research';
 import { hashString } from './sim/rng';
 import { applyCommand, canConvertTo, step } from './sim/sim';
 import { colonySize, createGame, isGrowable, isSource, ownFarmNeighbours } from './sim/state';
@@ -1803,8 +1803,9 @@ function refreshResearch(): void {
     const taken = colony.picks.map((id) => researchOption(id).name).join(', ');
     $('research-taken').textContent = taken ? `Your discoveries: ${taken}.` : 'No discoveries yet.';
   }
-  rerollButton.textContent = `RE-ROLL (${tuning.research.rerollCost} GOLD)`;
-  rerollButton.classList.toggle('poor', colony.gold < tuning.research.rerollCost);
+  const rerollPrice = rerollCost(tuning, colony);
+  rerollButton.textContent = `RE-ROLL (${rerollPrice} GOLD)`;
+  rerollButton.classList.toggle('poor', colony.gold < rerollPrice);
 }
 
 researchButton.addEventListener('click', () => setResearchOpen(true));
