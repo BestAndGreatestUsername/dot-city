@@ -4,8 +4,87 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dot City</title>
+    <meta name="theme-color" content="#0b0c16" />
+    <style>
+      /* Shown until the game has loaded, so the half-built page never flashes up. */
+      html,
+      body {
+        margin: 0;
+        background: #0b0c16;
+      }
+      body:not(.ready) > :not(#boot) {
+        visibility: hidden;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        background: #0b0c16;
+        transition: opacity 0.4s steps(4);
+      }
+      #boot.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* A little city building itself: squares filling in around a tower, one at a time. */
+      .boot-city {
+        display: grid;
+        grid-template-columns: repeat(5, 14px);
+        gap: 4px;
+      }
+      .boot-city i {
+        width: 14px;
+        height: 14px;
+        background: #23263f;
+        animation: boot-grow 2.4s steps(1) infinite;
+      }
+      .boot-city i.t {
+        background: #ffcd4a;
+        animation: none;
+      }
+      @keyframes boot-grow {
+        0%,
+        100% {
+          background: #23263f;
+        }
+        30%,
+        85% {
+          background: var(--c);
+        }
+      }
+      .boot-bar {
+        width: 106px;
+        height: 6px;
+        background: #23263f;
+        overflow: hidden;
+      }
+      .boot-bar i {
+        display: block;
+        width: 30%;
+        height: 100%;
+        background: #ffcd4a;
+        animation: boot-run 1.1s steps(8) infinite;
+      }
+      @keyframes boot-run {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(340%);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot" aria-label="Loading Dot City">
+      <div class="boot-city"><i style="--c:#3f82e0;animation-delay:0.66s"></i><i style="--c:#93c4ff;animation-delay:0.48s"></i><i style="--c:#27549c;animation-delay:0.3s"></i><i style="--c:#3f82e0;animation-delay:0.56s"></i><i style="--c:#93c4ff;animation-delay:0.66s"></i><i style="--c:#3f82e0;animation-delay:0.56s"></i><i style="--c:#93c4ff;animation-delay:0.22s"></i><i style="--c:#27549c;animation-delay:0.04s"></i><i style="--c:#3f82e0;animation-delay:0.3s"></i><i style="--c:#93c4ff;animation-delay:0.56s"></i><i style="--c:#3f82e0;animation-delay:0.3s"></i><i style="--c:#93c4ff;animation-delay:0.12s"></i><i class="t"></i><i style="--c:#3f82e0;animation-delay:0.04s"></i><i style="--c:#93c4ff;animation-delay:0.3s"></i><i style="--c:#3f82e0;animation-delay:0.48s"></i><i style="--c:#93c4ff;animation-delay:0.3s"></i><i style="--c:#27549c;animation-delay:0.12s"></i><i style="--c:#3f82e0;animation-delay:0.22s"></i><i style="--c:#93c4ff;animation-delay:0.48s"></i><i style="--c:#3f82e0;animation-delay:0.66s"></i><i style="--c:#93c4ff;animation-delay:0.48s"></i><i style="--c:#27549c;animation-delay:0.3s"></i><i style="--c:#3f82e0;animation-delay:0.56s"></i><i style="--c:#93c4ff;animation-delay:0.66s"></i></div>
+      <div class="boot-bar"><i></i></div>
+    </div>
     <canvas id="view"></canvas>
 
     <div id="title">

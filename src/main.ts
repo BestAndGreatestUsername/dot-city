@@ -2615,3 +2615,20 @@ goToTitle();
 };
 
 requestAnimationFrame(frame);
+
+// Lift the loading screen once the fonts are in and the first frame is drawn, so the page
+// never shows half-built (unstyled text, empty menus) while it loads.
+{
+  const reveal = () => {
+    document.body.classList.add('ready');
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.classList.add('gone');
+    setTimeout(() => boot.remove(), 450);
+  };
+  const fonts = document.fonts
+    ? Promise.all(['16px "Pixelify Sans"', '600 16px "Pixelify Sans"', '12px Silkscreen', '700 12px Silkscreen'].map((f) => document.fonts.load(f))).catch(() => undefined)
+    : Promise.resolve();
+  // Never wait on a slow font for more than a couple of seconds.
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
+}
