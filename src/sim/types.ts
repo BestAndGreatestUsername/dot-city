@@ -125,8 +125,11 @@ export const Kind = {
   StormSpire: 102,
   Colossus: 103,
   Earthshaker: 104,
+  SkyDock: 105,
+  PhoenixNest: 106,
+  DreadnoughtWorks: 107,
 } as const;
-export const KIND_COUNT = 105;
+export const KIND_COUNT = 108;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -188,6 +191,10 @@ export const UnitType = {
   CamelArcher: 45,
   BogLurker: 46,
   Bear: 47,
+  // Premium, one of a kind each.
+  SkyFortress: 48,
+  Phoenix: 49,
+  Dreadnought: 50,
 } as const;
 
 /** Every champion a camp can offer. */
@@ -380,6 +387,12 @@ export interface UnitTuning {
   unstoppable?: boolean;
   /** Mech: its weapon is a flamethrower, burning everyone round its target. */
   flamer?: boolean;
+  /** Sky Fortress: drops bombs (shells that hit units and buildings) instead of firing guns. */
+  bombs?: boolean;
+  /** Dreadnought: how many targets its turrets shell at once. */
+  turrets?: number;
+  /** Phoenix: rises again from its ashes once, in a burst of flame doing this much around it. */
+  rebirth?: number;
   /** Titan: how many squares of mountain rise where it falls. */
   mountains?: number;
   /** Stormcaller: extra foes its lightning jumps to. */
@@ -800,6 +813,8 @@ export interface Unit {
   lastHp?: number;
   /** Champions: no new special before this tick. */
   spearReady?: number;
+  /** Phoenix: has already risen from its ashes once. */
+  reborn?: boolean;
   /** Spearman: has thrown his only spear, and fights on bare-handed. */
   spent?: boolean;
   /** Under one of its colony's banners this tick (hits harder and moves faster). */
@@ -1219,6 +1234,7 @@ export type BlastStyle = 'quake' | 'fire' | 'frost' | 'heal' | 'cannon' | 'magic
 
 export type SimEvent =
   | { type: 'eruption'; owner: number; x: number; y: number; radius: number }
+  | { type: 'reborn'; owner: number; x: number; y: number }
   | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
   | { type: 'convert'; cell: number; owner: number; to: number }
   | { type: 'hit'; cell: number }

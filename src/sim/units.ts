@@ -744,7 +744,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // Aircraft fly straight over everything and are not part of the ground battle.
     if (def.flies) {
       if (u.cooldown > 0) u.cooldown--;
-      if (u.type === UnitType.Gunship || u.type === UnitType.Dragon) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
+      if (u.type === UnitType.Gunship || u.type === UnitType.Dragon || u.type === UnitType.SkyFortress || u.type === UnitType.Phoenix) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
       else stepBomber(s, t, u, def, colony, cooldownTicks, events);
       continue;
     }
@@ -900,7 +900,25 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
             const heavy = def.antiHeavy && unitMaxHp(t, s.colonies[enemy.owner - 1], enemy.type) >= 60 ? def.antiHeavy : 1;
             const armor = def.antiHeavy ? 1 : (foeDef.armor ?? 1);
             const damage = baseDamage * strikeMultiplier(t, u, def) * vsUnits * heavy * armor;
-            if (u.type === UnitType.Tank) {
+            if (u.type === UnitType.Dreadnought) {
+              // Each turret shells a target of its own: the foe first, then the nearest others.
+              const marks: Unit[] = [enemy];
+              const reachD = def.range ?? 0;
+              const others: Array<[number, Unit]> = [];
+              forEachNearby(blocks, u.x, u.y, reachD, (o) => {
+                if (o === enemy || o.owner === u.owner || o.hp <= 0 || offGround(t, o.type)) return;
+                const d = dist(s, u.x, u.y, o.x, o.y);
+                if (d <= reachD) others.push([d, o]);
+              });
+              others.sort((a, b) => a[0] - b[0]);
+              for (const [, o] of others) {
+                if (marks.length >= (def.turrets ?? 1)) break;
+                marks.push(o);
+              }
+              for (const m of marks) {
+                fireShell(s, { owner: u.owner, x0: u.x, y0: u.y - 0.6, x: m.x, y: m.y, radius: def.splash ?? 1, units: baseDamage * vsUnits, shot: 'cannon', blast: 'cannon' }, events);
+              }
+            } else if (u.type === UnitType.Tank) {
               // A tank shell bursts where it lands: everyone near is hit (through their own armour).
               fireShell(
                 s,
@@ -947,7 +965,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
                 { owner: u.owner, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 0.8, units: damage, pierce: true, target: enemy.id, falloff: 0.4, air: foeDef.flies === true, shot: 'rocket', blast: 'cannon' },
                 events,
               );
-            } else if (u.type !== UnitType.Tank) {
+            } else if (u.type !== UnitType.Tank && u.type !== UnitType.Dreadnought) {
               enemy.hp -= damage;
             }
             if (!def.shoots) {
@@ -1467,19 +1485,42 @@ function stepGunship(
 ): void {
   const w = s.width;
   const range = def.range ?? 3;
-  // The nearest enemy ground unit it can see.
+  // On the attack it flies escort: it keeps with a fighter of its own near the front of the
+  // army (each gunship or dragon with a different one), circling round it, and only goes for
+  // enemies close to that part of the army. Without a ground army out, it attacks on its own.
+  const homeTX = (colony.tower % w) + 1;
+  const homeTY = ((colony.tower / w) | 0) + 1;
+  let escort: Unit | undefined;
+  if (colony.order > 0) {
+    escort = u.buddy !== undefined && (s.tick + u.id) % 20 !== 0 ? s.units.find((o) => o.id === u.buddy && o.hp > 0) : undefined;
+    if (!escort) {
+      const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer || o.type === UnitType.Engineer;
+      const out = (o: { x: number; y: number }) => Math.hypot(deltaX(s, o.x, homeTX), deltaY(s, o.y, homeTY));
+      escort = pickCharge(s, t, u, isSupport, out);
+      // (Fresh recruits standing about at home are no army to escort.)
+      if (escort && out(escort) < 8) escort = undefined;
+      u.buddy = escort?.id;
+    }
+  } else u.buddy = undefined;
+  const leash = (def.hunt ?? 8) * 0.7;
+  // The nearest enemy ground unit it can see: near its escort on the attack, near itself otherwise.
   let prey: Unit | null = null;
-  let best = def.hunt ?? 8;
+  let best = Infinity;
+  const fromX = escort ? escort.x : u.x;
+  const fromY = escort ? escort.y : u.y;
+  const reach = escort ? leash : (def.hunt ?? 8);
   const consider = (o: Unit) => {
     if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies) return;
     if (colony.order > 0 ? o.owner !== colony.order : false) return;
-    const d = dist(s, u.x, u.y, o.x, o.y);
-    if (d < best) {
-      best = d;
+    const d = dist(s, fromX, fromY, o.x, o.y);
+    if (d > reach) return;
+    const score = d + 0.3 * dist(s, u.x, u.y, o.x, o.y);
+    if (score < best) {
+      best = score;
       prey = o;
     }
   };
-  forEachNearby(blocks, u.x, u.y, best, consider);
+  forEachNearby(blocks, fromX, fromY, reach, consider);
   if (!prey && colony.order === 0) for (const v of intruders) consider(v);
   const target = prey as Unit | null;
   const fly = (tx: number, ty: number, stopAt: number) => {
@@ -1493,19 +1534,28 @@ function stepGunship(
     wrapPoint(s, u);
     if (Math.abs(dx) > 0.01) u.facing = dx > 0 ? 1 : -1;
   };
-  const dragon = u.type === UnitType.Dragon;
-  /** Dragon: a gout of fire that scorches units and buildings where it lands and leaves it burning. */
+  // Dragons and the Phoenix breathe fire; the Sky Fortress drops bombs. Both hit buildings too.
+  const dragon = u.type === UnitType.Dragon || u.type === UnitType.Phoenix || def.bombs === true;
+  /** A gout of fire (or a bomb) that hits units and buildings where it lands; fire leaves it burning. */
   const breathe = (tx: number, ty: number) => {
     const damage = def.damage * colony.mods.unitDamage;
+    const siege = damage * colony.mods.siege * (def.siege ?? 1);
     fireShell(
       s,
-      { owner: u.owner, x0: u.x, y0: u.y - 0.9, x: tx, y: ty, radius: def.splash ?? 1.5, units: damage, squares: damage * colony.mods.siege, shot: 'napalm', blast: 'fire', fire: { seconds: 4, dps: 6 } },
+      def.bombs
+        ? { owner: u.owner, x0: u.x, y0: u.y - 1.2, x: tx, y: ty, radius: def.splash ?? 1.5, units: damage, squares: siege, shot: 'mortar', blast: 'cannon' }
+        : { owner: u.owner, x0: u.x, y0: u.y - 0.9, x: tx, y: ty, radius: def.splash ?? 1.5, units: damage, squares: siege, shot: 'napalm', blast: 'fire', fire: { seconds: 4, dps: 6 } },
       events,
     );
     u.cooldown = cooldownTicks;
   };
+  /** Circling: a point on a ring round (cx, cy), sweeping round as time goes on. */
+  const circle = (cx: number, cy: number, radius: number): [number, number] => {
+    const a = s.tick * 0.05 * (u.id % 2 === 0 ? 1 : -1) + u.id * 1.7;
+    return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius * 0.8];
+  };
   if (target) {
-    if (best <= range) {
+    if (dist(s, u.x, u.y, target.x, target.y) <= range) {
       if (u.cooldown === 0 && dragon) breathe(target.x, target.y);
       else if (u.cooldown === 0) {
         target.hp -= def.damage * colony.mods.unitDamage * (unitTuning(t, target.type).armor ?? 1);
@@ -1514,11 +1564,24 @@ function stepGunship(
       }
       const toward = deltaX(s, u.x, target.x);
       if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
-      // Circle a little while firing, so it does not sit dead still.
-      fly(target.x, target.y, range * 0.7);
+      // Strafe round it while firing.
+      const [px, py] = circle(target.x, target.y, range * 0.75);
+      fly(px, py, 0.1);
+      if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
       return;
     }
     fly(target.x, target.y, range * 0.7);
+    return;
+  }
+  if (escort) {
+    // Nothing to shoot near the army: sweep round it. A dragon scorches any enemy building the
+    // army has reached.
+    if (dragon && u.cooldown === 0) {
+      const c = nearestEnemySquare(s, escort, range + 1, colony.order, () => true);
+      if (c >= 0) breathe((c % w) + 0.5, ((c / w) | 0) + 0.5);
+    }
+    const [px, py] = circle(escort.x, escort.y, 2.2);
+    fly(px, py, 0.1);
     return;
   }
   const victim = colony.order > 0 ? s.colonies[colony.order - 1] : null;
@@ -2563,6 +2626,21 @@ export function removeDeadUnits(s: GameState, events: SimEvent[], t?: Tuning): v
   let keep = 0;
   const titans: Unit[] = [];
   for (const u of s.units) {
+    // The Phoenix rises again from its ashes, once, in a burst of flame.
+    if (u.hp <= 0 && u.type === UnitType.Phoenix && !u.reborn && t && u.owner > 0) {
+      const def = unitTuning(t, u.type);
+      const colony = s.colonies[u.owner - 1];
+      u.reborn = true;
+      u.hp = unitMaxHp(t, colony, u.type);
+      const burst = (def.rebirth ?? 0) * (colony?.mods.unitDamage ?? 1);
+      for (const o of s.units) if (o.owner !== u.owner && o.hp > 0 && dist(s, u.x, u.y, o.x, o.y) <= 2.5) o.hp -= burst;
+      blastSquares(s, t, u.owner, u.x, u.y, 2.5, burst * 0.5, events);
+      events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.5, style: 'napalm' });
+      events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.5, style: 'fire' });
+      events.push({ type: 'reborn', owner: u.owner, x: u.x, y: u.y });
+      s.units[keep++] = u;
+      continue;
+    }
     if (u.hp <= 0) {
       events.push({ type: 'unitDied', x: u.x, y: u.y, owner: u.owner, unitType: u.type });
       if (u.type === UnitType.Titan) titans.push(u);

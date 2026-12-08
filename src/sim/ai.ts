@@ -71,7 +71,7 @@ const DEFENCE_MIX: Record<number, number> = {
 };
 
 /** Buildings that end games: a rival past the hour mark keeps adding them. */
-const ENDER_KINDS: number[] = [Kind.NukeSilo, Kind.MissileSilo, Kind.IonCannon, Kind.StormSpire, Kind.Earthshaker, Kind.TitanVault, Kind.DragonRoost, Kind.Airfield, Kind.Helipad, Kind.MechBay];
+const ENDER_KINDS: number[] = [Kind.NukeSilo, Kind.MissileSilo, Kind.IonCannon, Kind.StormSpire, Kind.Earthshaker, Kind.TitanVault, Kind.DragonRoost, Kind.SkyDock, Kind.PhoenixNest, Kind.DreadnoughtWorks, Kind.Airfield, Kind.Helipad, Kind.MechBay];
 
 /** How the AI spreads its army over the buildings it has unlocked. */
 const ARMY_MIX: Record<number, number> = {
@@ -105,6 +105,9 @@ const ARMY_MIX: Record<number, number> = {
   [Kind.MechBay]: 0.5,
   [Kind.TitanVault]: 0.25,
   [Kind.DragonRoost]: 0.25,
+  [Kind.SkyDock]: 0.25,
+  [Kind.PhoenixNest]: 0.25,
+  [Kind.DreadnoughtWorks]: 0.25,
   [Kind.Dock]: 0.5,
   [Kind.Lodge]: 0.6,
   [Kind.Shipyard]: 0.5,
@@ -448,6 +451,9 @@ const UNIT_WEIGHT: Record<number, number> = {
   [UnitType.Mech]: 9,
   [UnitType.Titan]: 20,
   [UnitType.Dragon]: 18,
+  [UnitType.SkyFortress]: 20,
+  [UnitType.Phoenix]: 16,
+  [UnitType.Dreadnought]: 22,
   [UnitType.Longship]: 3,
   [UnitType.Frigate]: 6,
   [UnitType.Battleship]: 14,
@@ -1016,7 +1022,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
 
   const defenceKinds = Object.keys(DEFENCE_MIX).map(Number);
   // Does any rival have aircraft (or the means to make them)?
-  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0 || o.counts[Kind.DroneBay] > 0 || o.counts[Kind.DragonRoost] > 0));
+  const enemyFlies = s.colonies.some((o) => o.alive && o.id !== colony.id && (o.counts[Kind.Airfield] > 0 || o.counts[Kind.Helipad] > 0 || o.counts[Kind.DroneBay] > 0 || o.counts[Kind.DragonRoost] > 0 || o.counts[Kind.SkyDock] > 0 || o.counts[Kind.PhoenixNest] > 0));
   const defences = sumCounts(colony, defenceKinds);
   const unlockedEconomy = ECONOMY.filter((k) => !isLocked(colony, k));
   const unlockedScience = SCIENCE.filter((k) => !isLocked(colony, k));

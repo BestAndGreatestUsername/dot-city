@@ -178,6 +178,9 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.MechBay, name: 'MECHS', label: 'Mech Bay' },
       { kind: Kind.TitanVault, name: 'TITAN', label: 'Titan Vault' },
       { kind: Kind.DragonRoost, name: 'DRAGON', label: 'Dragon Roost' },
+      { kind: Kind.PhoenixNest, name: 'PHOENIX', label: 'Phoenix Nest' },
+      { kind: Kind.SkyDock, name: 'SKY FORT', label: 'Sky Dock' },
+      { kind: Kind.DreadnoughtWorks, name: 'DREADNOUGHT', label: 'Dreadnought Works' },
       { kind: Kind.Dock, name: 'LONGSHIPS', label: 'Dock' },
       { kind: Kind.Shipyard, name: 'FRIGATES', label: 'Shipyard' },
       { kind: Kind.DryDock, name: 'BATTLESHIP', label: 'Dry Dock' },
@@ -295,6 +298,9 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Armory]: `${cap(Kind.Armory)} juggernauts. Heavy armour; nothing slows or stuns them.`,
   [Kind.MechBay]: `${cap(Kind.MechBay)} mechs. Armoured war machines that burn everything around their target.`,
   [Kind.DragonRoost]: 'PREMIUM. One dragon. Flies anywhere and sets crowds and buildings on fire.',
+  [Kind.PhoenixNest]: 'PREMIUM. One phoenix. Swift fire bird; struck down, it rises again once in a burst of flame.',
+  [Kind.SkyDock]: 'PREMIUM. One Sky Fortress. A flying fortress that escorts your army and carpet-bombs crowds and buildings.',
+  [Kind.DreadnoughtWorks]: 'PREMIUM. One Dreadnought. A land battleship: three turrets, three targets at once, at long range.',
   [Kind.TitanVault]: 'PREMIUM. One titan. Its stomp crushes everything; mountains rise where it falls.',
   [Kind.Dock]: `Must touch water. ${cap(Kind.Dock)} longships. Fast; fire arrows at the enemy's coast.`,
   [Kind.Shipyard]: `Must touch water. ${cap(Kind.Shipyard)} frigates. Cannons that pound buildings near the shore.`,
@@ -342,6 +348,9 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
   [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
   [UnitType.Dragon]: 'Flies over everything and breathes fire on crowds and buildings.',
+  [UnitType.SkyFortress]: 'A flying fortress: escorts the army and carpet-bombs crowds and buildings below it.',
+  [UnitType.Phoenix]: 'A swift fire bird. Struck down, it rises again once, in a burst of flame.',
+  [UnitType.Dreadnought]: 'A land battleship: three turrets shell three targets at once, at long range.',
   [UnitType.Warlord]: 'Cleaves all foes around him. Leaps onto far crowds.',
   [UnitType.Stormcaller]: 'Chain lightning. Calls meteors down on far crowds.',
   [UnitType.Ranger]: 'Long-range arrows, aircraft too. Rains arrows on crowds.',
@@ -420,6 +429,9 @@ const UNIT_NAMES: Record<number, [string, string]> = {
   [UnitType.Mech]: ['mech', 'mechs'],
   [UnitType.Titan]: ['titan', 'titans'],
   [UnitType.Dragon]: ['dragon', 'dragons'],
+  [UnitType.SkyFortress]: ['sky fortress', 'sky fortresses'],
+  [UnitType.Phoenix]: ['phoenix', 'phoenixes'],
+  [UnitType.Dreadnought]: ['dreadnought', 'dreadnoughts'],
   [UnitType.Warlord]: ['Warlord', 'Warlords'],
   [UnitType.Stormcaller]: ['Stormcaller', 'Stormcallers'],
   [UnitType.Ranger]: ['Ranger', 'Rangers'],
@@ -916,6 +928,11 @@ function noteEvents(): void {
       const info = modeInfo(tuning, state.mode);
       if (e.owner === PLAYER) showEnd(true, 'VICTORY', `${info.name}: you ${e.reason}.`);
       else showEnd(false, 'DEFEAT', `${info.name}: ${colonyName(e.owner)} ${e.reason}.`);
+      continue;
+    }
+    if (e.type === 'reborn') {
+      if (e.owner === PLAYER) showToast('YOUR PHOENIX RISES FROM ITS ASHES!', false, [e.x, e.y]);
+      sound.play('age', e.owner === PLAYER ? 1 : 0.5);
       continue;
     }
     if (e.type === 'eruption') {

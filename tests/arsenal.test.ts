@@ -984,3 +984,70 @@ describe('late-game wonders', () => {
     expect(applyCommand(s, calm, { type: 'convert', owner: 1, cell: open, to: Kind.Colossus }, [])).toBe(true);
   });
 });
+
+describe('aircraft fly escort', () => {
+  it('on the attack, a gunship keeps with the army, circling it, instead of chasing strays or racing ahead', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    const army: Unit[] = [];
+    for (let i = 0; i < 12; i++) army.push(unit(s, 1, UnitType.Shield, 12.5 + (i % 4) * 0.7, 4.5 + Math.floor(i / 4) * 0.8, 5000));
+    const gunship = unit(s, 1, UnitType.Gunship, 13.5, 5.5, 5000);
+    // A stray far off to the side of the army, but within the gunship's own hunting reach.
+    const stray = unit(s, 2, UnitType.Warrior, 13.5, 11.5, 5000);
+    let worst = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 80; i++) {
+      step(s, calm, []);
+      stray.x = 13.5;
+      stray.y = 11.5;
+      const cx = army.reduce((a, u) => a + u.x, 0) / army.length;
+      const cy = army.reduce((a, u) => a + u.y, 0) / army.length;
+      worst = Math.max(worst, Math.hypot(gunship.x - cx, gunship.y - cy));
+      seen.add(`${Math.round(gunship.x)},${Math.round(gunship.y)}`);
+    }
+    expect(worst).toBeLessThan(5);
+    expect(stray.hp).toBe(5000);
+    // It moves about round the army rather than hanging in one spot.
+    expect(seen.size).toBeGreaterThan(3);
+  });
+});
+
+describe('premium units', () => {
+  it('the Phoenix rises from its ashes once, burning everyone round it, and the second time it falls for good', () => {
+    const s = board();
+    const phoenix = unit(s, 1, UnitType.Phoenix, 20.5, 5.5);
+    const foe = unit(s, 2, UnitType.Shield, 21.5, 5.5, 1000);
+    phoenix.hp = 0;
+    const events = run(s, 1);
+    expect(s.units.includes(phoenix)).toBe(true);
+    expect(phoenix.reborn).toBe(true);
+    expect(phoenix.hp).toBeGreaterThan(0);
+    expect(foe.hp).toBeLessThan(1000);
+    expect(events.some((e) => e.type === 'reborn')).toBe(true);
+    phoenix.hp = 0;
+    run(s, 1);
+    expect(s.units.includes(phoenix)).toBe(false);
+  });
+
+  it("a Dreadnought's turrets shell three different targets at once", () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    unit(s, 1, UnitType.Dreadnought, 12.5, 5.5);
+    const foes = [unit(s, 2, UnitType.Shield, 17.5, 3.5, 5000), unit(s, 2, UnitType.Shield, 17.5, 5.5, 5000), unit(s, 2, UnitType.Shield, 17.5, 8.5, 5000)];
+    const events = run(s, 12);
+    expect(events.filter((e) => e.type === 'shot' && e.style === 'cannon').length).toBeGreaterThanOrEqual(3);
+    for (const f of foes) expect(f.hp).toBeLessThan(5000);
+  });
+
+  it('a Sky Fortress flies escort and bombs what the army runs into, buildings included', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    for (let i = 0; i < 6; i++) unit(s, 1, UnitType.Shield, 16.5 + (i % 3) * 0.7, 4.5 + Math.floor(i / 3), 5000);
+    const fort = unit(s, 1, UnitType.SkyFortress, 15.5, 5.5);
+    const foe = unit(s, 2, UnitType.Shield, 19.5, 5.5, 5000);
+    const events = run(s, 40);
+    expect(events.some((e) => e.type === 'shot' && e.style === 'mortar')).toBe(true);
+    expect(foe.hp).toBeLessThan(5000);
+    expect(fort.hp).toBeGreaterThan(0);
+  });
+});

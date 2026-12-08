@@ -487,6 +487,51 @@
       "crush": true,
       "mountains": 10
     },
+    "skyfortress": {
+      "hp": 3500,
+      "speed": 0.7,
+      "damage": 75,
+      "cooldownSeconds": 1.6,
+      "cap": 1,
+      "spawnSeconds": 90,
+      "range": 2.5,
+      "hunt": 8,
+      "splash": 1.8,
+      "flies": true,
+      "armor": 0.6,
+      "siege": 1.5,
+      "bombs": true,
+      "mech": true
+    },
+    "phoenix": {
+      "hp": 1400,
+      "speed": 2.4,
+      "damage": 45,
+      "cooldownSeconds": 1.2,
+      "cap": 1,
+      "spawnSeconds": 60,
+      "range": 2,
+      "hunt": 9,
+      "splash": 1.4,
+      "flies": true,
+      "armor": 0.8,
+      "rebirth": 160
+    },
+    "dreadnought": {
+      "hp": 5000,
+      "speed": 0.45,
+      "damage": 60,
+      "cooldownSeconds": 1.5,
+      "cap": 1,
+      "spawnSeconds": 90,
+      "range": 7,
+      "shoots": true,
+      "splash": 1,
+      "armor": 0.4,
+      "siege": 1.5,
+      "turrets": 3,
+      "mech": true
+    },
     "dragon": {
       "hp": 3000,
       "speed": 1,
@@ -903,7 +948,8 @@
       "health": 60,
       "gold": 0.04,
       "per": 0.2
-    },
+    },
+
     "market": {
       "cost": 80,
       "health": 60,
@@ -1313,6 +1359,18 @@
     "titans": {
       "cost": 1200,
       "health": 220
+    },
+    "skydock": {
+      "cost": 1400,
+      "health": 240
+    },
+    "phoenixnest": {
+      "cost": 1100,
+      "health": 200
+    },
+    "dreadnoughts": {
+      "cost": 1500,
+      "health": 260
     },
     "dragons": {
       "cost": 1000,

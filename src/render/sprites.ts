@@ -208,6 +208,9 @@ const GOLEM_UNIT = ['..SSSD..', '..SSoD..', 'SSSRRsDD', 'SKsRRsKD', 'S.GssKKD', 
 const ELEPHANT_UNIT = ['..RRR...', '.RrRRR..', 'SSSSSSS.', 'KKKDDpKK', 'KKKDDKKK', 'KKKKKKWK', '.DK.DK.K', '.DD.DD..'];
 const JUGGERNAUT_UNIT = ['..MM..', '.MppM.', 'MRRRMM', 'MRRRMM', '.MMMM.', '.M..M.'];
 const MECH_UNIT = ['..MMMM..', '..MpZM..', '.MMMMMMo', 'MMRRRRMO', '.MRRRRM.', '..MMMM..', '.MM..MM.', '.MM..MM.'];
+const SKYDOCK = ['..RRRR..', '.RRRRRR.', '..rrrr..', 'S..MM..S', 'SSSSSSSS', 'SpWWWWpS', 'SWWddWWS', 'DDDDDDDD'];
+const PHOENIXNEST = ['...oO...', '..OooO..', '.kOOOOk.', 'kkkkkkkk', 'SkkkkkkS', 'SSSSSSSS', 'SRRddRRS', 'DDDDDDDD'];
+const DREADNOUGHTWORKS = ['MMMMMMMM', 'MpMMMMpM', 'MMRRRRMM', 'MRRRRRRM', 'MRppppRM', 'MRppppRM', 'MRppppRM', 'DDDDDDDD'];
 const TITANVAULT = ['K.KKKK.K', 'KKSSSSKK', 'KSoSSoSK', 'KSSSSSSK', 'KRRRRRRK', 'KRppppRK', 'KRppppRK', 'DDDDDDDD'];
 const DRAGONROOST = ['O.....O.', 'pp...pp.', 'SpSSSpS.', 'SSpppSS.', 'SSpOopSS', 'SSpoOpSS', 'SRRRRRRS', 'DDDDDDDD'];
 const IONCANNON = ['...ZZ...', '..AeeA..', '..AeeA..', '.MMAAMM.', '..MRRM..', '.SSMMSs.', 'SsRRRRsS', 'DDDDDDDD'];
@@ -225,6 +228,9 @@ const FRIGATE_UNIT = ['.R...R..', '.k...k..', 'WWW.WWW.', 'WWW.WWW.', '.k...k..'
 const BATTLESHIP_UNIT = ['........', '...ss...', '..sMMs..', 'ppMMMMpp', 'MMMMMMMM', 'RRRRRRRR', 'DMMMMMMD', '.DDDDDD.'];
 const FISHINGBOAT_UNIT = ['........', '........', '...k....', '...kW...', '...kWW..', 'RRRRRRR.', '.rrrrr..', '........'];
 const DRAGON_UNIT = ['..p.....', '.pRp..pp', '.pRRp.Rp', '..pRRRRO', '.RRRRRro', 'Rr.RrRR.', 'r..p..p.', '........'];
+const SKYFORTRESS_UNIT = ['.RRRRRR.', 'RHHRRRRr', 'RRRRRRRr', '.rrrrrr.', '..M..M..', '.MMMMMM.', '.MnMnMM.', '..MMMM..'];
+const PHOENIX_UNIT = ['..o.....', '.oOo..O.', '..OOo.Oo', '.ROOOOOo', 'RrOOOOO.', '.R.OoO..', '..O.o...', '........'];
+const DREADNOUGHT_UNIT = ['.MM..MMM', 'MMMM.MM.', 'RRRRMMMM', 'RRRRRRRR', 'RHRRRRHR', 'pMpMpMpM', 'MpMpMpMp', '.pppppp.'];
 const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 'pDpOppDp', '.pp..pp.', 'Dpp..ppD'];
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];
 const ROCKETEER_UNIT = ['..rr..', 'MMMfMo', '.RRR..', '.RRR..', '..rr..', '.p.p..'];
@@ -425,6 +431,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Juggernaut]: JUGGERNAUT_UNIT,
     [UnitType.Mech]: MECH_UNIT,
     [UnitType.Titan]: TITAN_UNIT,
+    [UnitType.SkyFortress]: SKYFORTRESS_UNIT,
+    [UnitType.Phoenix]: PHOENIX_UNIT,
+    [UnitType.Dreadnought]: DREADNOUGHT_UNIT,
     [UnitType.Dragon]: DRAGON_UNIT,
     [UnitType.Warlord]: WARLORD_UNIT,
     [UnitType.Stormcaller]: STORMCALLER_UNIT,
@@ -556,6 +565,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.Causeway]: paint(CAUSEWAY, colors),
       [Kind.Terraformer]: paint(TERRAFORMER, colors),
       [Kind.TitanVault]: paint(TITANVAULT, colors),
+      [Kind.SkyDock]: paint(SKYDOCK, colors),
+      [Kind.PhoenixNest]: paint(PHOENIXNEST, colors),
+      [Kind.DreadnoughtWorks]: paint(DREADNOUGHTWORKS, colors),
       [Kind.DragonRoost]: paint(DRAGONROOST, colors),
       [Kind.IonCannon]: paint(IONCANNON, colors),
       [Kind.GreatLibrary]: paint(GREATLIBRARY, colors),
@@ -601,6 +613,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Juggernaut]: both(JUGGERNAUT_UNIT),
       [UnitType.Mech]: both(MECH_UNIT),
       [UnitType.Titan]: both(TITAN_UNIT),
+      [UnitType.SkyFortress]: both(SKYFORTRESS_UNIT),
+      [UnitType.Phoenix]: both(PHOENIX_UNIT),
+      [UnitType.Dreadnought]: both(DREADNOUGHT_UNIT),
       [UnitType.Dragon]: both(DRAGON_UNIT),
       ...champions,
     },

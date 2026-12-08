@@ -150,9 +150,9 @@ const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560,
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
 /** Big units that plod with a slow, heavy step. */
-const HEAVY_GAIT: number[] = [UnitType.Giant, UnitType.Brute, UnitType.Titan, UnitType.Golem, UnitType.Elephant, UnitType.Juggernaut, UnitType.Mech];
+const HEAVY_GAIT: number[] = [UnitType.Dreadnought, UnitType.Giant, UnitType.Brute, UnitType.Titan, UnitType.Golem, UnitType.Elephant, UnitType.Juggernaut, UnitType.Mech];
 /** Machines: they smoke and burn when badly hurt, instead of bleeding. */
-const MACHINES: number[] = [UnitType.Tank, UnitType.Mech, UnitType.Artillery, UnitType.Bomber, UnitType.Gunship, UnitType.Drone, UnitType.Ram, UnitType.Catapult];
+const MACHINES: number[] = [UnitType.SkyFortress, UnitType.Dreadnought, UnitType.Tank, UnitType.Mech, UnitType.Artillery, UnitType.Bomber, UnitType.Gunship, UnitType.Drone, UnitType.Ram, UnitType.Catapult];
 /** Foot soldiers that glance about while they wait. */
 const LOOKERS: number[] = [UnitType.Warrior, UnitType.Archer, UnitType.Spearman, UnitType.Musketeer, UnitType.Sniper, UnitType.Rocketeer, UnitType.Flamer, UnitType.Monk, UnitType.Engineer, UnitType.Mage, UnitType.Shield];
 
@@ -690,6 +690,13 @@ export class Renderer {
               this.whiteUntil = now + 650;
             }
           }
+          break;
+        }
+        case 'reborn': {
+          // The Phoenix rises from its ashes: a column of flame and a shower of sparks.
+          this.burst(e.x, e.y, 36, [PAL.fire, PAL.fireLight, '#ffffff', PAL.gold], now, 4.5, -1.6);
+          this.burst(e.x, e.y + 0.3, 16, [PAL.ink, PAL.rockDark, PAL.stoneLight], now, 1.6, 0.6);
+          this.shake(now, 2, 300, e.x, e.y);
           break;
         }
         case 'eruption': {
@@ -1688,9 +1695,13 @@ export class Renderer {
       const unitSize =
         sprite.width *
         z *
-        (u.type === UnitType.Titan
+        (u.type === UnitType.Titan || u.type === UnitType.SkyFortress
           ? 2
-          : u.type === UnitType.Dragon
+          : u.type === UnitType.Dreadnought
+            ? 1.7
+            : u.type === UnitType.Phoenix
+              ? 1.4
+              : u.type === UnitType.Dragon
             ? 1.8
             : giant || u.type === UnitType.Battleship
               ? 1.5
@@ -1984,6 +1995,25 @@ export class Renderer {
         // Every heavy footfall throws up a ring of dust.
         if (walking && step) for (let i = -1; i <= 1; i += 2) for (let k = 0; k < 2; k++) dot(i * (h * 0.4 + k * 1.5), h - 0.5 - k * 0.5, PAL.stoneLight, 0.55);
         break;
+      case UnitType.Phoenix: {
+        // It burns as it flies: a trail of flame streaming behind, flickering.
+        for (let i = 1; i <= 7; i++) {
+          const p = cyc(500, i * 70);
+          dot(back * (h * 0.35 + i * 0.9), h * 0.4 + Math.sin(p * 6 + i) * 0.8, i < 3 ? '#ffffff' : i < 5 ? PAL.fireLight : PAL.fire, (1 - i / 8) * (0.6 + 0.4 * p));
+        }
+        break;
+      }
+      case UnitType.SkyFortress: {
+        // Propellers whirring at its sides, and a lazy plume of engine smoke.
+        const spin = Math.floor(now / 60) % 2;
+        dot(back * (h * 0.5), h * 0.6 + (spin ? -0.5 : 0.5), PAL.paper, 0.8);
+        dot(-back * (h * 0.5), h * 0.6 + (spin ? 0.5 : -0.5), PAL.paper, 0.8);
+        for (let i = 0; i < 3; i++) {
+          const p = cyc(1400, i * 460);
+          dot(back * (h * 0.45 + p * 3), -p * 4, PAL.stoneLight, 0.5 * (1 - p));
+        }
+        break;
+      }
       case UnitType.Dragon: {
         // Embers drip from its jaws.
         for (let i = 0; i < 3; i++) {

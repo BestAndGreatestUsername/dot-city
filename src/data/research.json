@@ -1632,5 +1632,38 @@
     "text": "Unlocks the Earthshaker (PREMIUM, very dear): every so often it shakes the ground for a wide ring around it, battering every enemy building and stunning every attacker.",
     "unlock": "earthshaker",
     "weight": 0.5
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "skydock",
+    "age": 3,
+    "kind": "building",
+    "name": "Sky Fortress",
+    "text": "Unlocks the Sky Dock (PREMIUM, very dear): one armoured airship that flies escort over your army and carpet-bombs crowds and buildings below it.",
+    "unlock": "skydock",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "phoenixnest",
+    "age": 2,
+    "kind": "building",
+    "name": "Phoenix",
+    "text": "Unlocks the Phoenix Nest (PREMIUM, very dear): one fire bird, swift and burning. Struck down, it rises again from its ashes once, in a burst of flame.",
+    "unlock": "phoenixnest",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "dreadnoughts",
+    "age": 4,
+    "kind": "building",
+    "name": "Dreadnought",
+    "text": "Unlocks the Dreadnought Works (PREMIUM, very dear): one land battleship. Hugely tough and slow, its three turrets each shell a different target at long range.",
+    "unlock": "dreadnoughts",
+    "weight": 0.6
   }
 ]
