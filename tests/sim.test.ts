@@ -1,3 +1,4 @@
+import { catchPerSecond } from '../src/sim/sea';
 import { describe, expect, it } from 'vitest';
 import tuningJson from '../src/data/tuning.json';
 import { costOf, countFarmLinks, farmYieldAt, goldPerSecond } from '../src/sim/economy';
@@ -799,6 +800,9 @@ describe('boats', () => {
     for (const b of boats) expect(s.terrain[cellAt(s, Math.floor(b.x), Math.floor(b.y))]).toBe(Terrain.Water);
     const catches = events.filter((e) => e.type === 'loot' && e.owner === 1);
     expect(catches.length).toBeGreaterThan(0);
+    // The income view shows what its boats have landed, on average.
+    const landed = catches.reduce((sum, e) => sum + (e.type === 'loot' ? e.gold : 0), 0);
+    expect(catchPerSecond(s, tuning, wharf) * 90).toBeCloseTo(landed, -1);
   });
 
   it('only colonies near water are offered ships', () => {

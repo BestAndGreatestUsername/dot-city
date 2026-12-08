@@ -1044,6 +1044,8 @@ export interface GameState {
   strikes: Strike[];
   /** Shells, boulders and fireballs in flight. */
   shells: Shell[];
+  /** Fisheries: gold their boats have landed, and the tick the Fishery was finished, by cell. */
+  catches?: Record<number, [number, number]>;
   /** Landmarks being dragged home (see hauls.ts), and the next load's id. */
   loads: Load[];
   nextLoadId: number;

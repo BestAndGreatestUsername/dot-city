@@ -33,6 +33,7 @@ import {
   ECONOMY,
   SCIENCE,
 } from './sim/catalog';
+import { catchPerSecond } from './sim/sea';
 import { buildingYield, canAfford, costOf, earningAt, rises, farmYieldAt, goldPerSecond, sciencePerSecond } from './sim/economy';
 import { healthAt, isActive, maxHealth, maxHealthAt, towerMaxHealth } from './sim/health';
 import { nextThreshold, rerollCost, RESEARCH, researchOption } from './sim/research';
@@ -1262,33 +1263,33 @@ function setMenuOpen(open: boolean): void {
 
 /** Facts about a building for the hotbar's info card: what it costs, how tough it is, what it does. */
 /**
- * What a money or science building earns, in plain numbers a second: its base, and what each
+ * What a money or science building earns, in plain numbers a minute: its base, and what each
  * neighbour adds. Empty for anything that earns nothing.
  */
 function yieldsOf(kind: number): string[] {
   const e = tuning.economy;
   const spec = unlockTuning(tuning, kind);
   const m = me().mods;
-  const g = (v: number) => rate(v * m.gold);
-  const sc = (v: number) => rate(v * m.science);
+  const g = (v: number) => rate(v * 60 * m.gold);
+  const sc = (v: number) => rate(v * 60 * m.science);
   switch (kind) {
     case Kind.Farm:
-      return [`+${g(e.farmGoldPerSecond)} GOLD/S`, `+${g(e.farmNeighbourBonus)}/S PER TOUCHING FARM`];
+      return [`+${g(e.farmGoldPerSecond)} GOLD/MIN`, `+${g(e.farmNeighbourBonus)}/MIN PER TOUCHING FARM`];
     case Kind.Research:
-      return [`+${sc(e.researchSciencePerSecond)} SCIENCE/S`];
+      return [`+${sc(e.researchSciencePerSecond)} SCIENCE/MIN`];
     case Kind.Mine:
-      return [`+${g(spec?.gold ?? 0)} GOLD/S`, `+${g(spec?.per ?? 0)}/S PER MOUNTAIN AROUND`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER MOUNTAIN AROUND`];
     case Kind.Market:
-      return [`+${g(spec?.per ?? 0)} GOLD/S PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.Bank:
-      return [`${((spec?.rate ?? 0) * 100).toFixed(1)}% OF SAVED GOLD EACH SECOND`, `UP TO ${g(spec?.cap ?? 0)} GOLD/S`];
+      return [`${rate((spec?.rate ?? 0) * 6000)}% OF SAVED GOLD EACH MINUTE`, `UP TO ${g(spec?.cap ?? 0)} GOLD/MIN`];
     case Kind.Library:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`, `+${sc(spec?.per ?? 0)}/S PER SCIENCE BUILDING TOUCHING`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${sc(spec?.per ?? 0)}/MIN PER SCIENCE BUILDING TOUCHING`];
     case Kind.Observatory:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`, `+${sc(spec?.per ?? 0)}/S PER MOUNTAIN AROUND`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${sc(spec?.per ?? 0)}/MIN PER MOUNTAIN AROUND`];
     case Kind.Academy:
     case Kind.GreatLibrary:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`];
     case Kind.PrintingPress:
       return [`DISCOVERIES ${Math.round((spec?.discount ?? 0) * 100)}% CHEAPER EACH`];
     case Kind.PowerPlant:
@@ -1296,32 +1297,32 @@ function yieldsOf(kind: number): string[] {
     case Kind.Plaza:
       return [`CITY GROWS x${spec?.boost} WITHIN ${spec?.radius}`];
     case Kind.Granary:
-      return [`+${g(spec?.per ?? 0)} GOLD/S PER FARM WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER FARM WITHIN ${spec?.radius}`];
     case Kind.Exchange:
-      return [`+${g(spec?.per ?? 0)} GOLD/S PER MONEY BUILDING WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER MONEY BUILDING WITHIN ${spec?.radius}`];
     case Kind.Alchemist:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`, `COSTS ${g(spec?.upkeep ?? 0)} GOLD/S`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `COSTS ${g(spec?.upkeep ?? 0)} GOLD/MIN`];
     case Kind.University:
-      return [`+${sc(spec?.per ?? 0)} SCIENCE/S PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${sc(spec?.per ?? 0)} SCIENCE/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.SpyDen:
-      return [`+${sc(spec?.per ?? 0)} SCIENCE/S PER RIVAL ALIVE`];
+      return [`+${sc(spec?.per ?? 0)} SCIENCE/MIN PER RIVAL ALIVE`];
     case Kind.Radar:
       return [`TOWERS +${spec?.boost} RANGE WITHIN ${spec?.radius}`];
     case Kind.TradingPost:
-      return [`+${g(spec?.gold ?? 0)} GOLD/S`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.OilDerrick:
-      return [`+${g(spec?.gold ?? 0)} GOLD/S`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.Mall:
-      return [`+${g(spec?.per ?? 0)} GOLD/S PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.Causeway:
     case Kind.Terraformer:
-      return [`+${g(spec?.gold ?? 0)} GOLD/S`, `+${spec?.yield} GOLD PER SQUARE RESHAPED`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${spec?.yield} GOLD PER SQUARE RESHAPED`];
     case Kind.Harbor:
-      return [`+${g(spec?.gold ?? 0)} GOLD/S`, `+${g(spec?.per ?? 0)}/S PER WATER WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER WATER WITHIN ${spec?.radius}`];
     case Kind.Archive:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`, `+${sc(spec?.per ?? 0)}/S PER DISCOVERY MADE`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${sc(spec?.per ?? 0)}/MIN PER DISCOVERY MADE`];
     case Kind.DataCenter:
-      return [`+${sc(spec?.science ?? 0)} SCIENCE/S`, `+${Math.round((spec?.boost ?? 0) * 100)}% ON A POWER GRID`];
+      return [`+${sc(spec?.science ?? 0)} SCIENCE/MIN`, `+${Math.round((spec?.boost ?? 0) * 100)}% ON A POWER GRID`];
     default: {
       // Army buildings: how many units, and what each costs to keep.
       if (!isProducer(kind)) return [];
@@ -1422,7 +1423,7 @@ function toggleIncome(): void {
   refreshIncome();
 }
 
-/** Every source of gold and science, what it brings in a second, and each kind's best building. */
+/** Every source of gold and science, what it brings in a minute, and each kind's best building. */
 function refreshIncome(): void {
   if (!settings.showIncome) return;
   const colony = me();
@@ -1438,21 +1439,22 @@ function refreshIncome(): void {
     const kind = state.kind[c];
     if (!ECONOMY.includes(kind) && !SCIENCE.includes(kind)) continue;
     const y = earningAt(state, tuning, c);
-    const v = SCIENCE.includes(kind) ? y.science : y.gold;
+    // A Fishery earns through its boats: what they have landed, on average.
+    const v = SCIENCE.includes(kind) ? y.science : kind === Kind.Wharf ? catchPerSecond(state, tuning, c) : y.gold;
     const row = byKind.get(kind) ?? { total: 0, best: -Infinity, count: 0 };
     row.total += v;
     row.best = Math.max(row.best, v);
     row.count++;
     byKind.set(kind, row);
   }
-  for (const [kind, r] of byKind) rows.push([KIND_NAMES[kind].toUpperCase(), r.total, `${r.count} · best ${rate(r.best)}`, SCIENCE.includes(kind) ? 'science' : 'gold']);
+  for (const [kind, r] of byKind) rows.push([KIND_NAMES[kind].toUpperCase(), r.total, `${r.count} · best ${rate(r.best * 60)}`, SCIENCE.includes(kind) ? 'science' : 'gold']);
   if (colony.counts[Kind.Research] > 0) rows.push(['RESEARCH', (colony.counts[Kind.Research] - d.research) * e.researchSciencePerSecond * m.science, `${colony.counts[Kind.Research]} buildings`, 'science']);
   const html =
-    '<h2>INCOME PER SECOND <span class="h2-note">I</span></h2>' +
+    '<h2>INCOME PER MINUTE <span class="h2-note">I</span></h2>' +
     rows
-      .map(([name, v, note, kind]) => `<div class="income-row ${kind}${v < 0 ? ' neg' : ''}"><span>${name}</span><b>${v >= 0 ? '+' : ''}${rate(v)}</b><i>${note}</i></div>`)
+      .map(([name, v, note, kind]) => `<div class="income-row ${kind}${v < 0 ? ' neg' : ''}"><span>${name}</span><b>${v >= 0 ? '+' : ''}${rate(v * 60)}</b><i>${note}</i></div>`)
       .join('') +
-    `<p class="note">Numbers over your buildings show what each earns a second (* = boosted by a Power Plant; red = earning nothing).</p>`;
+    `<p class="note">Numbers over your buildings show what each earns a minute (* = boosted by a Power Plant; red = earning nothing).</p>`;
   const el = $('income');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
@@ -1602,15 +1604,15 @@ function describeBuild(cell: number): string {
   text += '. ';
   const preview = buildingYield(state, tuning, cell, PLAYER, tool.kind);
   if (preview.gold > 0 || preview.science > 0) {
-    const what = preview.gold > 0 ? `${rate(preview.gold)} gold` : `${rate(preview.science)} science`;
-    text += `Here it would make ${what} a second. `;
+    const what = preview.gold > 0 ? `${rate(preview.gold * 60)} gold` : `${rate(preview.science * 60)} science`;
+    text += `Here it would make ${what} a minute. `;
   } else if (tool.kind === Kind.Farm) {
     const beside = ownFarmNeighbours(state, cell, PLAYER);
-    const perSecond = rate(farmYieldAt(state, tuning, cell, PLAYER));
+    const perMinute = rate(farmYieldAt(state, tuning, cell, PLAYER) * 60);
     text +=
       beside > 0
-        ? `Touches ${plural(beside, 'farm')}: adds ${perSecond} gold a second. `
-        : `No farm beside it: adds only ${perSecond} gold a second. Farms earn more in groups. `;
+        ? `Touches ${plural(beside, 'farm')}: adds ${perMinute} gold a minute. `
+        : `No farm beside it: adds only ${perMinute} gold a minute. Farms earn more in groups. `;
   } else {
     text += `${KIND_NOTES[tool.kind]} `;
   }
@@ -1682,14 +1684,15 @@ function describe(cell: number): string {
       const touching = ownFarmNeighbours(state, cell, owner);
       const own = tuning.economy.farmGoldPerSecond * m;
       const bonus = tuning.economy.farmNeighbourBonus * touching * m;
-      const earns = state.cutOff[cell] ? 'Cut off from its tower: earns nothing until reconnected.' : `Earns <b>${rate(own + bonus)} gold a second</b>: ${rate(own)} of its own, +${rate(bonus)} from ${plural(touching, 'touching farm')}.`;
+      const earns = state.cutOff[cell] ? 'Cut off from its tower: earns nothing until reconnected.' : `Earns <b>${rate((own + bonus) * 60)} gold a minute</b>: ${rate(own * 60)} of its own, +${rate(bonus * 60)} from ${plural(touching, 'touching farm')}.`;
       return `<span><b>${who} Farm</b> — ${earns}${touching < 4 ? ' More farms beside it earn more.' : ''}</span>`;
     }
     if (kind !== Kind.House) {
       const state_ = isActive(state, cell) ? '' : ' Still under construction: weak, and not working yet.';
       const earn = earningAt(state, tuning, cell);
+      if (kind === Kind.Wharf) earn.gold = catchPerSecond(state, tuning, cell);
       const earning = ECONOMY.includes(kind) || SCIENCE.includes(kind)
-        ? ` <b class="earning">${SCIENCE.includes(kind) ? `+${rate(earn.science)} science` : `${earn.gold >= 0 ? '+' : ''}${rate(earn.gold)} gold`} a second right now${earn.powered ? ' (boosted by a Power Plant)' : ''}.</b>`
+        ? ` <b class="earning">${SCIENCE.includes(kind) ? `+${rate(earn.science * 60)} science` : `${earn.gold >= 0 ? '+' : ''}${rate(earn.gold * 60)} gold`} a minute ${kind === Kind.Wharf ? 'from its boats, on average' : 'right now'}${earn.powered ? ' (boosted by a Power Plant)' : ''}.</b>`
         : '';
       return `<span><b>${who} ${KIND_NAMES[kind]}</b> — ${health}${earning} ${KIND_NOTES[kind]}${state_}</span>`;
     }

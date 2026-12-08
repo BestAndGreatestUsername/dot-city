@@ -15,6 +15,7 @@ import { daylight } from './daylight';
 import { BARBARIAN, buildSprites, silhouette, SPEARLESS, TILE, type Sprite, type SpriteSet } from './sprites';
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
+import { catchPerSecond } from '../sim/sea';
 import { buildSecondsFor, ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
 import { cellAt, deltaX, deltaY, step as neighbour } from '../sim/topo';
 
@@ -2687,8 +2688,10 @@ export class Renderer {
       if (!onScreen(x, y)) continue;
       const e = earningAt(s, this.tuning, c);
       const science = SCIENCE.includes(kind);
-      const perSecond = science ? e.science : e.gold;
-      const label = rate(perSecond) + (e.powered ? '*' : '');
+      // A Fishery earns through its boats: what they have landed, on average.
+      const perSecond = science ? e.science : kind === Kind.Wharf ? catchPerSecond(s, this.tuning, c) : e.gold;
+      // Per minute: whole, readable numbers.
+      const label = rate(perSecond * 60) + (e.powered ? '*' : '');
       const color = Math.abs(perSecond) < 0.005 || perSecond < 0 ? PAL.bad : science ? PAL.science : PAL.gold;
       // Each label fits inside its own square, so a row of buildings never runs together.
       this.ctx.font = `10px Silkscreen, monospace`;

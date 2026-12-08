@@ -444,6 +444,11 @@ function stepFisher(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
     const out = Math.hypot(deltaX(s, wharf % w, spot % w), deltaY(s, (wharf / w) | 0, (spot / w) | 0));
     const gold = (sea.fishGold + sea.fishPerSquare * out) * colony.mods.gold;
     colony.gold += gold;
+    // Kept per Fishery, so the income view can show what it brings in.
+    const book = (s.catches ??= {});
+    const entry = book[wharf];
+    if (!entry || entry[1] !== s.readyTick[wharf]) book[wharf] = [gold, s.readyTick[wharf]];
+    else entry[0] += gold;
     events.push({ type: 'loot', x: (wharf % w) + 0.5, y: ((wharf / w) | 0) + 0.5, owner: u.owner, gold: Math.round(gold) });
     u.charge = 0;
     u.target = -1;
@@ -529,4 +534,15 @@ export function stepWharves(s: GameState, t: Tuning): void {
     launch(s, colony.id, UnitType.FishingBoat, (dock % w) + 0.5, ((dock / w) | 0) + 0.5, unitMaxHp(t, colony, UnitType.FishingBoat), c);
     afloat.set(c, (afloat.get(c) ?? 0) + 1);
   }
+}
+
+/**
+ * What a Fishery's boats bring in, in gold a second, on average since it was finished (counted
+ * over at least a minute, so its first catch does not look like a fortune).
+ */
+export function catchPerSecond(s: GameState, t: Tuning, wharf: number): number {
+  const entry = s.catches?.[wharf];
+  if (!entry || entry[1] !== s.readyTick[wharf] || s.kind[wharf] !== Kind.Wharf) return 0;
+  const seconds = Math.max(60, (s.tick - entry[1]) / t.tickRate);
+  return entry[0] / seconds;
 }
