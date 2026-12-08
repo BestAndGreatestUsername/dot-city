@@ -2991,6 +2991,12 @@ export class Renderer {
         add(lights, x, y, 4.5 * size, '#ffc870', 0.9);
         add(lights, x, y, 2.4 * size, COLONY[(colony.id - 1) % COLONY.length].light, 0.45);
       }
+      // Every soldier carries a little light, so armies stay easy to see in the dark.
+      for (const u of s.units) {
+        if (u.hp <= 0) continue;
+        const [x, y] = at(u.x, u.y);
+        add(lights, x, y - size * 0.3, 1.3 * size, '#ffd9a0', 0.5);
+      }
       s.camps.forEach((camp) => {
         if (!camp.alive) return;
         const [x, y] = at((camp.cell % s.width) + 1, ((camp.cell / s.width) | 0) + 1);
