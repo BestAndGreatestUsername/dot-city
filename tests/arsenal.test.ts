@@ -8,6 +8,7 @@ import { damageCell, maxHealthAt } from '../src/sim/health';
 import { nextThreshold, RESEARCH } from '../src/sim/research';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
+import { addCamp, campCentre } from '../src/sim/camps';
 import { stepDefences } from '../src/sim/towers';
 import { Kind, Terrain, UnitType, type GameState, type SimEvent, type Tuning, type Unit } from '../src/sim/types';
 
@@ -326,9 +327,10 @@ describe('the army', () => {
     place(s, 14, 6, 1, Kind.SpearHall);
     const line = [16.5, 17.5].map((x) => unit(s, 2, UnitType.Warrior, x, 5.5, 1000));
     const walls = [18, 19, 20].map((x) => place(s, x, 5, 2, Kind.Wall));
-    run(s, 1);
+    s.colonies[0].order = 2;
+    const first = run(s, 1);
     spear.hp -= 5; // struck
-    const events = run(s, 1);
+    const events = [...first, ...run(s, 1)];
     const def = unitTuning(calm, UnitType.Spearman);
     for (const wall of walls) expect(s.hp[wall]).toBeLessThanOrEqual(calm.health.wall - def.spearDamage!);
     // The units it passes take only a share of it.
@@ -337,10 +339,30 @@ describe('the army', () => {
       expect(u.hp).toBeGreaterThanOrEqual(1000 - def.spearDamage! * def.spearVsUnits! - 1e-6);
     }
     expect(events.some((e) => e.type === 'shot' && e.style === 'spear')).toBe(true);
-    // The spear needs time to come back.
+    // He has only the one spear: struck again, or later on the attack, he throws nothing.
+    expect(spear.spent).toBe(true);
     spear.hp -= 5;
-    const again = run(s, 2).filter((e) => e.type === 'shot' && e.style === 'spear').length;
+    let again = 0;
+    for (let i = 0; i < 60 && s.units.includes(spear); i++) {
+      spear.hp = Math.max(spear.hp, 20);
+      again += run(s, 1).filter((e) => e.type === 'shot' && e.style === 'spear').length;
+      spear.hp -= 1; // struck again
+    }
+    expect(s.units.includes(spear)).toBe(true);
     expect(again).toBe(0);
+  });
+
+  it("a spearman on Hold defends with his spear but never wrecks a neighbour's buildings", () => {
+    const s = board();
+    const spear = unit(s, 1, UnitType.Spearman, 14.5, 5.5);
+    place(s, 14, 6, 1, Kind.SpearHall);
+    unit(s, 2, UnitType.Warrior, 16.5, 5.5, 1000);
+    const wall = place(s, 18, 5, 2, Kind.Wall);
+    run(s, 1);
+    spear.hp -= 5;
+    const events = run(s, 1);
+    expect(events.some((e) => e.type === 'shot' && e.style === 'spear')).toBe(true);
+    expect(s.hp[wall]).toBe(calm.health.wall);
   });
 
   it("a knight's first strike after a gallop hits several times as hard", () => {
@@ -621,6 +643,46 @@ describe('the later ages: every new thing has its own job', () => {
     expect(s.strikes.length).toBe(0);
     expect(later.some((e) => e.type === 'blast')).toBe(true);
     expect(s.kind[at(34, 2)] !== Kind.Cannon || s.hp[at(34, 2)] < hp).toBe(true);
+  });
+
+  it('a Shield Generator catches missiles outright and most of a nuke', () => {
+    const fire = (nuke: boolean, shielded: boolean) => {
+      const s = board();
+      const target = place(s, 32, 5, 2, Kind.Bastion);
+      if (shielded) place(s, 33, 6, 2, Kind.ShieldGen);
+      const spec = nuke ? calm.unlockables.nuke : calm.unlockables.silo;
+      s.strikes.push({ owner: 1, victim: 2, x0: 3, y0: 5, x: 32.5, y: 5.5, launch: 0, land: 1, radius: spec.splash ?? 1, damage: spec.damage ?? 0, nuke });
+      const hp = s.hp[target];
+      const events = run(s, 2);
+      return { lost: s.kind[target] === Kind.Bastion ? hp - s.hp[target] : hp, caught: events.some((e) => e.type === 'intercept') };
+    };
+    expect(fire(false, true)).toEqual({ lost: 0, caught: true });
+    expect(fire(false, false).lost).toBeGreaterThan(0);
+    const open = fire(true, false);
+    const domed = fire(true, true);
+    expect(open.caught).toBe(false);
+    expect(domed.caught).toBe(true);
+    expect(domed.lost).toBeLessThan(open.lost * 0.5);
+  });
+
+  it('a catapult hits a barbarian camp when its boulder lands, not when it is thrown', () => {
+    const s = board();
+    addCamp(s, calm, at(20, 5), 1);
+    const camp = s.camps[0];
+    s.colonies[0].campOrder = 1;
+    // Clear the guards away and put a catapult in range of the stockade.
+    s.units = s.units.filter((u) => u.owner !== 0);
+    const [cx, cy] = campCentre(s, camp);
+    const cat = unit(s, 1, UnitType.Catapult, cx + 3, cy);
+    const hp = camp.hp;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 40 && !events.some((e) => e.type === 'shot'); i++) step(s, calm, events);
+    expect(events.some((e) => e.type === 'shot' && e.owner === 1)).toBe(true);
+    expect(cat.hp).toBeGreaterThan(0);
+    // Thrown, but not landed yet: the stockade is untouched.
+    expect(camp.hp).toBe(hp);
+    run(s, 8);
+    expect(camp.hp).toBeLessThan(hp);
   });
 
   it('a nuke flattens a whole district, armies included, but only scratches the Center Tower', () => {

@@ -10,7 +10,7 @@ import { ownFarmNeighbours } from '../sim/state';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Strike, type Tuning, type Unit } from '../sim/types';
 import { GROUND } from './biomes';
 import { COLONY, PAL } from './palette';
-import { BARBARIAN, buildSprites, silhouette, TILE, type Sprite, type SpriteSet } from './sprites';
+import { BARBARIAN, buildSprites, silhouette, SPEARLESS, TILE, type Sprite, type SpriteSet } from './sprites';
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
 import { buildSecondsFor, ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
@@ -1665,7 +1665,9 @@ export class Renderer {
       // Standing about, foot soldiers glance over their shoulder now and then.
       const idle = now - seen.movedAt > 1400 && now - seen.lungeStart > 1400;
       if (idle && !flying && LOOKERS.includes(u.type) && Math.floor((now + u.id * 731) / 1900) % 3 === 2) facing = 1 - facing;
-      const sprite = (step ? team.unitsWalk : team.units)[u.type][facing];
+      // A spearman who has thrown his spear is drawn without it.
+      const look = u.type === UnitType.Spearman && u.spent && team.units[SPEARLESS] ? SPEARLESS : u.type;
+      const sprite = (step ? team.unitsWalk : team.units)[look][facing];
       const giant = u.type === UnitType.Giant || u.type === UnitType.Brute;
       // Assassins: barely visible, to their enemies most of all.
       const sneaky = u.type === UnitType.Assassin ? (u.owner === this.player ? 0.7 : 0.45) : 1;
@@ -1815,7 +1817,7 @@ export class Renderer {
       if (risen >= 1) this.unitFlair(u, now, cx, y - bob - lift, feet - lift, unitSize / sprite.width, sprite.height, facing === 0 ? 1 : -1, walking, step, idle);
       if (now < seen.flashUntil) {
         g.globalAlpha = 0.85;
-        g.drawImage(team.unitsFlash[u.type][facing], x, y - bob - lift, unitSize, unitSize);
+        g.drawImage(team.unitsFlash[look][facing], x, y - bob - lift, unitSize, unitSize);
         g.globalAlpha = 1;
       }
       if ((u.slowUntil ?? 0) > s.tick) {
@@ -2900,15 +2902,36 @@ export class Renderer {
         break;
       }
       case 'spear': {
-        // A streak that flies the whole line, piercing everything on it.
+        // A real spear flying the whole line, piercing everything on it: a faint wake, an
+        // ink-edged wooden shaft about a square long, and a broad iron head with a bright edge.
         const [hx, hy] = along(p);
-        const [tx, ty] = along(Math.max(0, p - 0.3));
-        g.globalAlpha = 0.4;
-        this.pixelLine(...along(Math.max(0, p - 0.5)), tx, ty, half, PAL.paper);
+        const len = Math.hypot(ex - sx, ey - sy) || 1;
+        const ux = (ex - sx) / len;
+        const uy = (ey - sy) / len;
+        const shaft = Math.min(size * 1.1, p * len);
+        const tx = hx - ux * shaft;
+        const ty = hy - uy * shaft;
+        const [wx, wy] = along(Math.max(0, p - 0.35));
+        g.globalAlpha = 0.3;
+        this.pixelLine(wx, wy, tx, ty, half, PAL.paper);
         g.globalAlpha = 1;
-        this.pixelLine(tx, ty, hx, hy, z, PAL.wall);
-        g.fillStyle = PAL.stoneLight;
-        g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
+        this.pixelLine(tx, ty, hx, hy, z * 2, PAL.ink);
+        this.pixelLine(tx, ty, hx, hy, z, PAL.trunk);
+        // The head: a leaf of iron, two pixels wide, just ahead of the shaft.
+        const nx = -uy;
+        const ny = ux;
+        for (let k = 0; k <= 3; k++) {
+          const wide = k === 1 || k === 2 ? 1 : 0;
+          const px = hx + ux * k * z;
+          const py = hy + uy * k * z;
+          g.fillStyle = PAL.ink;
+          g.fillRect(Math.round(px - z + nx * wide * z), Math.round(py - z + ny * wide * z), 2 * z, 2 * z);
+          g.fillRect(Math.round(px - z - nx * wide * z), Math.round(py - z - ny * wide * z), 2 * z, 2 * z);
+        }
+        for (let k = 0; k <= 3; k++) {
+          g.fillStyle = k === 3 ? '#ffffff' : PAL.stoneLight;
+          g.fillRect(Math.round(hx + ux * k * z - half), Math.round(hy + uy * k * z - half), z, z);
+        }
         break;
       }
       case 'tesla':

@@ -30,7 +30,7 @@ import { buildingTuning } from './economy';
 import { damageCell, healthAt, isActive, maxHealthAt } from './health';
 import { defaultMods } from './research';
 import { nextInt } from './rng';
-import { fireShell } from './shells';
+import { fireShell, FLIGHT_TICKS } from './shells';
 import { raiseMountains } from './terrain';
 import { groundFor, orderCode, passableFor, solidFor, targetStands, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
@@ -494,7 +494,7 @@ function nearestEnemySquare(s: GameState, u: Unit, range: number, only: number, 
 }
 
 /**
- * Spearman: hurl a spear in a straight line through every enemy square, up to its range. It is
+ * Spearman: hurl his one spear in a straight line through every enemy square, up to its range. It is
  * made for buildings: it aims at the enemy's squares (towers first), carries on through
  * everything behind them, and only grazes the units it passes.
  * Returns false if there was nothing to throw at.
@@ -546,10 +546,11 @@ function throwSpear(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: C
     if (struck.has(c)) continue;
     struck.add(c);
     const owner = s.owner[c];
-    if (owner !== 0 && owner !== u.owner) damageCell(s, t, c, damage * colony.mods.siege, events);
+    // Only the colony it is marching on: a spear thrown in defence never wrecks a neighbour's town.
+    if (owner !== 0 && owner !== u.owner && owner === colony.order) damageCell(s, t, c, damage * colony.mods.siege, events);
   }
   events.push({ type: 'shot', x0: u.x, y0: u.y, x1: ex, y1: ey, owner: u.owner, style: 'spear' });
-  u.spearReady = s.tick + Math.round((def.spearCooldownSeconds ?? 1) * t.tickRate);
+  u.spent = true;
   u.facing = ex > u.x ? 1 : -1;
   return true;
 }
@@ -747,15 +748,14 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
       continue;
     }
 
-    // Spearman: struck since last tick, spear ready? Throw it. On the attack he also throws one
-    // every few seconds at the enemy's buildings, carving a line through them.
+    // Spearman: he carries one spear. Struck since last tick, he hurls it; on the attack he
+    // hurls it at the first of the enemy's buildings in reach, carving a line through them.
+    // After that he fights on bare-handed.
     if (u.type === UnitType.Spearman) {
-      if (s.tick >= (u.spearReady ?? 0)) {
+      if (!u.spent) {
         const struck = u.lastHp !== undefined && u.hp < u.lastHp;
         if (struck) throwSpear(s, t, u, def, colony, blocks, events, false);
-        else if (colony.order > 0 && throwSpear(s, t, u, def, colony, blocks, events, true)) {
-          u.spearReady = s.tick + Math.round((def.throwSeconds ?? def.spearCooldownSeconds ?? 1) * t.tickRate);
-        }
+        else if (colony.order > 0) throwSpear(s, t, u, def, colony, blocks, events, true);
       }
       u.lastHp = u.hp;
     }
@@ -1753,9 +1753,15 @@ function campMove(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony: Col
       }
       const tx = cx + Math.max(-0.8, Math.min(0.8, deltaX(s, cx, u.x)));
       const ty = cy + Math.max(-0.8, Math.min(0.8, deltaY(s, cy, u.y)));
-      if (style) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style });
-      else events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx, ty, owner: u.owner, heavy: u.type === UnitType.Giant || u.type === UnitType.Ram });
-      hitCamp(s, t, index, colony.id, damage * strikeMultiplier(t, u, def), events);
+      const dealt = damage * strikeMultiplier(t, u, def);
+      if (style && FLIGHT_TICKS[style]) {
+        // Boulders, shells, rockets and fireballs hit the stockade when they land, not when fired.
+        fireShell(s, { owner: u.owner, x0: u.x, y0: u.y, x: tx, y: ty, radius: 0.6, camp: index + 1, campDamage: dealt, shot: style, blast: style === 'magic' ? 'magic' : 'cannon' }, events);
+      } else {
+        if (style) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style });
+        else events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx, ty, owner: u.owner, heavy: u.type === UnitType.Giant || u.type === UnitType.Ram });
+        hitCamp(s, t, index, colony.id, dealt, events);
+      }
       u.cooldown = cooldownTicks;
     }
     const toward = deltaX(s, u.x, cx);
@@ -1849,12 +1855,8 @@ function stepBarbarian(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks
           });
           events.push({ type: 'blast', x: u.x, y: u.y, radius: splash, style: 'cannon' });
         } else if (u.type === UnitType.Mage) {
-          const splash = def.splash ?? 1;
-          forEachNearby(blocks, enemy.x, enemy.y, splash, (o) => {
-            if (o.owner !== 0 && o.hp > 0 && !offGround(t, o.type) && dist(s, enemy.x, enemy.y, o.x, o.y) <= splash) o.hp -= damage * (o === enemy ? 1 : 0.7);
-          });
-          events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: 0, style: 'magic' });
-          events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'magic' });
+          // The fireball bursts over the group round its target when it gets there.
+          fireShell(s, { owner: 0, x0: u.x, y0: u.y, x: enemy.x, y: enemy.y, radius: def.splash ?? 1, units: damage, pierce: true, target: enemy.id, falloff: 0.7, shot: 'magic', blast: 'magic' }, events);
         } else {
           enemy.hp -= damage * (unitTuning(t, enemy.type).armor ?? 1);
         }
@@ -2080,10 +2082,10 @@ function stepChampion(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
           events.push({ type: 'blast', x: enemy.x, y: enemy.y, radius: splash, style: 'fire' });
         } else if (u.type === UnitType.Necromancer) {
           // A soul bolt: what it tears out of the foe mends the Necromancer.
+          // The bolt follows its foe and hurts it when it lands.
           const dealt = damage * armorOf(enemy);
-          enemy.hp -= dealt;
           u.hp = Math.min(unitMaxHp(t, colony, u.type), u.hp + dealt * (def.heal ?? 0));
-          events.push({ type: 'shot', x0: u.x, y0: u.y - 0.3, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'hex' });
+          fireShell(s, { owner: u.owner, x0: u.x, y0: u.y - 0.3, x: enemy.x, y: enemy.y, radius: 0.5, units: dealt, pierce: true, target: enemy.id, falloff: 0, homing: true, air: offGround(t, enemy.type), shot: 'hex', blast: 'hex' }, events);
         } else {
           enemy.hp -= damage * armorOf(enemy);
           if (u.type === UnitType.Ranger) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: enemy.x, y1: enemy.y, owner: u.owner, style: 'ballista' });

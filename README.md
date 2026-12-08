@@ -26,7 +26,7 @@ The game opens on a title screen with a live game of six AI rivals fighting it o
 
 - **Game mode** (six cards, below).
 - **Map:** any of twelve kinds, or let the seed choose. A live preview shows the map you will play, every colony's start, and yours ringed in white.
-- **Rivals:** 1 to 7.
+- **Rivals:** 1 to 8 (6 by default).
 - **Level:** Easy, Normal, Hard, Brutal or Nightmare.
 - **Seed:** type one to replay a map, or roll a new one.
 
@@ -88,7 +88,7 @@ There is no special message. The rivals list shows every colony's army size, so 
 - **Barbarian raids:** after the first four minutes a quiet camp now and then sends a small band to raid the nearest city within reach; raiders hack at its edge and go home when hurt or after a while.
 - **Hauling landmarks:** click **Ancient Ruins** or a **Treasure** chest (a square off is fine; under the mouse it lights up with white brackets, and the one you are hauling carries your flag) and three of your troops walk out, line up ahead of it on braided ropes and drag it, very slowly, back to your land, where it pays out. Haulers and load both find their way round lakes, rock and camps, and steer round cities (anyone's), crossing one only when there is no other way; haulers keep their hands on the rope and don't stop to fight anyone else, but rival crews on the same load fight each other for it (fallen haulers are replaced from the army). Rivals haul too, even mid-war; when two sides pull on one load, the side with more hands wins. Hold (the button, or clicking your own tower) calls your haulers off, and so does clicking the load you are hauling again.
 - **Terrain:** forest is slow to grow into (×0.6), but every forest square cleared pays 3 gold of timber. Houses touching a mountain (a quarry) or water (a fishing village) earn 50% more. Water and mountains stop armies on foot: **Sappers** blast a way through rock, the **Roads** breakthrough cuts passes so all your units can march over mountains (you see them bound from crag to crag), and **Bombers** fly over both. Every map is checked so each colony can walk to every other over open land; where it could not, a pass is carved through the hills or a causeway across the water.
-- You share the map with **5 rivals** by default (1 to 7 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six and 128x128 for eight, and colonies start spread as far apart as the map allows.
+- You share the map with **6 rivals** by default (1 to 8 on the title screen). The map grows with the number of colonies, from 96x96 squares for four colonies to 112x112 for six, 128x128 for eight and 144x144 for nine, and colonies start spread as far apart as the map allows.
 - Houses spread outward from your 2x2 Center Tower on their own. Each house earns gold; the tower adds a small base income.
 - Growth is deliberately slow, so every house counts. The bigger a city gets, the slower it grows: at 230 squares it grows at half speed, and it crawls past about 400. Cities settle at around 400 to 600 squares, so every square you convert matters.
 - You never place a building. You convert an existing house, permanently, and pay gold for it (farms are free). Every copy of a building costs the same.
@@ -109,7 +109,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 - **Right-click** never opens the browser's menu anywhere in the game.
 - **Right:** the **minimap** (click or drag it to move the view), your **army** as unit icons with counts, and the **order** buttons (Hold, or attack a rival). An order only moves troops on Hold: troops already sent somewhere see that target through until it falls, then take the current order.
 - **Incoming attacks:** when an army is marching on you off screen, an arrow at the edge of the view points at it, in the attacker's colour, with its size.
-- **MENU** (`M`): seed, restart, new map, how many rivals (3, 5, 7 or none), difficulty, edge view, controls, the how-to-play card and **MAIN MENU** (back to the title screen). The game pauses while it is open.
+- **MENU** (`M`): seed, restart, new map, how many rivals (3, 6, 8 or none), difficulty, edge view, controls, the how-to-play card and **MAIN MENU** (back to the title screen). The game pauses while it is open.
 - **Order buttons:** HOLD, then one button per living rival, two to a row.
 
 ### Defence
@@ -137,7 +137,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Ion Cannon | **premium** research (Modern) | 1500 gold, 420 health. Range 16. Every 9 seconds it locks on to the toughest enemy in reach (four brackets spin in round it while a sighting laser flickers down), then a crackling beam from orbit slams down: 900 damage through any armour, and most of that to everything within 2.8 squares. The ground shakes and is left scorched. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
 | Nuke Silo | **rare** research (Modern) | Every 150 seconds a nuclear warhead flattens everything within 4 squares of a random building of the colony you attack, armies included (the Center Tower only takes a share). 900 gold. |
-| Mortar Pit | research (Gunpowder) | Range 10 but nothing closer than 3: every 5.5 seconds lobs a shell (30 damage, splash 1.8) onto the thickest crowd it can see. Weak against anything that gets close. |
+| Mortar Pit | research (Gunpowder) | Range 10 but nothing closer than 3: every 5.5 seconds lobs a shell (26 damage, splash 1.8) onto the thickest crowd it can see. Weak against anything that gets close. |
 | Tesla Coil | research (Industrial) | Zaps every enemy within 4 squares through any armour and stuns them for a moment. |
 | Napalm Launcher | research (Industrial) | Sets the ground ablaze for 6 seconds where attackers walk (7 damage a second to anyone in it). |
 | Bunker | research (Industrial) | A wall that shoots back: 900 health and a machine gun reaching 4 squares. |
@@ -146,7 +146,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Laser Turret | research (Modern) | A beam that never misses: 30 damage a second through any armour, at aircraft too. |
 | Decoy | research (Gunpowder) | 45 gold, 700 health: a dummy fort. Enemy troops attacking you go for any decoy within 6 squares of them first. |
 | Dread Totem | research (Medieval) | Every 8 seconds every attacker within 3.5 squares turns and runs for 2.5 seconds. |
-| Shield Generator | research (Modern) | Shoots nothing: everything of yours within 3 squares (the Center Tower too) takes half damage. |
+| Shield Generator | research (Modern) | Shoots nothing: everything of yours within 3 squares (the Center Tower too) takes half damage. A missile that comes down under its dome is stopped outright, and a nuke only gets a fifth of its force through. |
 
 **Combos.** Towers work together:
 
@@ -157,7 +157,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 - **Spotters:** a Beacon Tower or Radar lets every tower see assassins near it.
 - **Beacon:** enemies lit by a Beacon's flare take 35% more from every tower of yours: pair it with heavy hitters.
 
-**Counters.** Swarms → Flame, Tesla, Mortar, Machine Gun. Armour (tanks, giants) → Tesla, Laser, Railgun, Marksman, Ballista, rocket troopers. Aircraft and drones → AA, SAM, Laser, Archers. Machines → EMP. Assassins → Beacon Tower, Radar. Bombs, missiles and artillery → Shield Generator.
+**Counters.** Swarms → Flame, Tesla, Mortar, Machine Gun. Armour (tanks, giants) → Tesla, Laser, Railgun, Marksman, Ballista, rocket troopers. Aircraft and drones → AA, SAM, Laser, Archers. Machines → EMP. Assassins → Beacon Tower, Radar. Bombs, missiles, nukes and artillery → Shield Generator.
 
 ### Economy and science
 
@@ -214,11 +214,11 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Shield Barracks | Shield | The escort | Enemy towers shoot shields first, and do only half damage to them. | Slow; hits weakly. |
 | Hound Yard | Hound | The raider | Fast; dodges fights on a raid, bites only houses, and loots 3 gold from every house it destroys. | Half damage to units; fragile. |
 | Archery Range | Archer | The defender | Shoots units from 4 squares, 30% harder than melee. | Barely scratches buildings. |
-| Spear Hall | Spearman | The line-breaker | On the attack, every 4 seconds (and whenever struck) hurls a spear that pierces every building in a straight line. | Poor against units: weak melee, and the spear only grazes them. |
+| Spear Hall | Spearman | The line-breaker | Carries one spear: hurls it at the first enemy building in reach (or when first struck), piercing every building in a straight line, then fights on bare-handed. | Poor against units: weak melee, and the spear only grazes them. One throw each. |
 | Stable | Knight | The hunter | Spots enemy units from 6 squares and rides them down; a charge hits three times as hard. | Poor against buildings. |
 | Siege Workshop | Catapult | The artillery | Boulders at buildings from 6 squares, beyond crossbow range. | Never fights units. |
 | Monastery | Monk | The healer | Keeps with the army, a step behind the middle of it, and goes to whoever is hurt most; heals 6 health a second to everyone around it (a green +N shows how much). | Never fights. |
-| Powder House | Sapper | The demolisher | The only unit that can blast a way through mountains; blows apart the squares it reaches. | Dies doing it. |
+| Powder House | Sapper | The demolisher | The only unit that can blast a way through mountains, and it blasts any ridge in its path rather than walking round; blows apart the squares it reaches. | Dies doing it. |
 | Giant's Lair | Giant | The juggernaut | Its stomp hits every enemy around it and crushes the buildings too. | One at a time; slow. |
 | Banner Hall | Standard Bearer | The inspiration | Marches just behind the army, each bearer in a spot of its own so the banners cover the whole line; every unit within 2.5 squares of a banner hits 25% harder and moves 15% faster. On Hold it rests at home until intruders come. | Never fights. |
 | Ram Works | Battering Ram | The wall-breaker | Armoured (takes half damage); smashes buildings three times as hard. | Never fights units; slow. |

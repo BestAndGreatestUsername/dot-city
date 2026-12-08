@@ -250,7 +250,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Bell]: 'Nearby towers reload 40% faster.',
   [Kind.Shrine]: 'Heals your buildings and troops nearby.',
   [Kind.Radar]: 'Nearby towers reach further and can see hidden assassins.',
-  [Kind.ShieldGen]: 'Everything of yours nearby takes less damage.',
+  [Kind.ShieldGen]: 'Everything of yours nearby takes less damage. Stops missiles that land under it, and most of a nuke.',
   [Kind.Hex]: 'Enemies killed by nearby towers come back to life and fight for you. Short reach.',
   [Kind.Teleport]: 'Every so often, grabs a group of attackers and flings them far from your city.',
   [Kind.DreadTotem]: 'Every so often, scares nearby attackers into running away for a while.',
@@ -265,7 +265,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Barracks]: `${cap(Kind.Barracks)} shields. Towers aim at them first and do half damage. They hit weakly.`,
   [Kind.Kennel]: `${cap(Kind.Kennel)} hounds. Fast raiders that avoid fights and loot houses.`,
   [Kind.Archery]: `${cap(Kind.Archery)} archers. Shoot troops and aircraft from range; weak against buildings.`,
-  [Kind.SpearHall]: `${cap(Kind.SpearHall)} spearmen. Their spears go through whole rows of buildings.`,
+  [Kind.SpearHall]: `${cap(Kind.SpearHall)} spearmen. Each throws one spear, through a whole row of buildings.`,
   [Kind.Stable]: `${cap(Kind.Stable)} knights. Hunt down enemy troops with a hard charge.`,
   [Kind.Workshop]: `${cap(Kind.Workshop)} catapults. Hit buildings from far away. Never fight troops.`,
   [Kind.Monastery]: `${cap(Kind.Monastery)} monks. Follow your army and heal it. Never fight.`,
@@ -309,7 +309,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Shield]: 'The escort: towers shoot it first, and it takes half their damage.',
   [UnitType.Hound]: 'The raider: dodges fights and loots houses around the city.',
   [UnitType.Archer]: 'The defender: shoots units and aircraft from range; barely scratches buildings.',
-  [UnitType.Spearman]: 'The line-breaker: hurls spears through rows of buildings.',
+  [UnitType.Spearman]: 'The line-breaker: throws his one spear through a row of buildings.',
   [UnitType.Knight]: 'The hunter: rides down units, and goes for army buildings.',
   [UnitType.Catapult]: 'Lobs boulders at towers from beyond their reach.',
   [UnitType.Monk]: 'Heals the army around it. Never fights.',
@@ -584,7 +584,7 @@ const settings = {
   seedName: randomSeedName(),
   model: 'local' as GrowthModel,
   /** How many rival colonies share the map (0 = play alone). */
-  rivals: 5,
+  rivals: 6,
   /** Whether rival colonies may attack. Off = they only build and defend. */
   aiAttacks: true,
   disasters: true,
@@ -929,6 +929,11 @@ function noteEvents(): void {
       const from = e.owner === PLAYER ? 'YOU' : colonyName(e.owner).toUpperCase();
       const at = e.victim === PLAYER ? 'YOU' : colonyName(e.victim).toUpperCase();
       showToast(`NUKE LAUNCHED! ${from} → ${at}`, e.victim === PLAYER, [e.x, e.y]);
+      continue;
+    }
+    if (e.type === 'intercept' && (e.victim === PLAYER || (e.owner === PLAYER && e.nuke))) {
+      const what = e.nuke ? 'NUKE' : 'MISSILE';
+      showToast(e.victim === PLAYER ? `YOUR SHIELD CAUGHT A ${what}!` : `${colonyName(e.victim).toUpperCase()}'S SHIELD CAUGHT YOUR ${what}`, false, [e.x, e.y]);
       continue;
     }
     if (e.type === 'launch' && e.victim === PLAYER) {
@@ -1299,8 +1304,9 @@ function yieldsOf(kind: number): string[] {
 function statsFor(kind: number): string[] {
   const colony = me();
   const out: string[] = [];
+  // Army buildings describe the unit they raise; their own health is noise on that card.
   const health = Math.round(maxHealth(tuning, kind) * colony.mods.structureHealth);
-  if (health > 0) out.push(`HEALTH ${health}`);
+  if (health > 0 && !isProducer(kind)) out.push(`HEALTH ${health}`);
   const spec = unlockTuning(tuning, kind);
   if (kind === Kind.Crossbow || isTower(kind)) {
     const range = towerRange(tuning, colony, kind);
@@ -1312,8 +1318,11 @@ function statsFor(kind: number): string[] {
   }
   if (isProducer(kind)) {
     const def = unitTuning(tuning, PRODUCES[kind]);
-    out.push(`UNIT HEALTH ${Math.round(def.hp * colony.mods.unitHealth)}`);
-    if (def.damage > 0) out.push(`UNIT DAMAGE ${def.damage}`);
+    out.push(`HEALTH ${Math.round(def.hp * colony.mods.unitHealth)}`);
+    if (def.damage > 0) {
+      out.push(`DAMAGE ${Math.round(def.damage * colony.mods.unitDamage)}`);
+      out.push(def.range ? `RANGE ${def.range}` : 'MELEE');
+    }
     out.push(`SPEED ${def.speed}`);
     out.push(`NEW UNIT EVERY ${Math.round(def.spawnSeconds * colony.mods.spawnTime)}S`);
   }
@@ -1331,7 +1340,7 @@ function statsFor(kind: number): string[] {
   if (kind === Kind.Napalm && spec) out.push(`BURNS ${spec.burnDps}/S FOR ${spec.burnSeconds}S`);
   if (kind === Kind.SAM && spec) out.push(`x${spec.vsAir} VS AIRCRAFT`);
   if (kind === Kind.EMP && spec) out.push(`STUN ${spec.stunSeconds}S (MACHINES ${spec.mechStunSeconds}S)`);
-  if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, `REACH ${spec.radius}`);
+  if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, 'STOPS MISSILES', `NUKES -${Math.round((1 - (spec.nukeShield ?? 1)) * 100)}%`, `REACH ${spec.radius}`);
   if (kind === Kind.Watchtower && spec) out.push(`LIT FOES TAKE +${Math.round((spec.markBonus ?? 0) * 100)}%`);
   if (kind === Kind.Volley && spec) out.push(`${spec.jumps} TARGETS AT ONCE`);
   return out;
@@ -2169,8 +2178,8 @@ edgeButton.addEventListener('click', () => {
   syncControls();
 });
 rivalsButton.addEventListener('click', () => {
-  // 3, 5, 7 rivals, or none; a new game starts on a map sized for them.
-  const counts = [3, 5, 7, 0];
+  // 3, 6, 8 rivals, or none; a new game starts on a map sized for them.
+  const counts = [3, 6, 8, 0];
   settings.rivals = counts[(counts.indexOf(settings.rivals) + 1) % counts.length];
   restart(false);
 });
@@ -2260,7 +2269,7 @@ let onTitle = false;
 const titleEl = $<HTMLDivElement>('title');
 const logo = new Logo($<HTMLCanvasElement>('logo'), renderer.sprites);
 const titleSeed = $<HTMLInputElement>('t-seed');
-const RIVAL_CHOICES = [1, 2, 3, 4, 5, 6, 7];
+const RIVAL_CHOICES = [1, 2, 3, 4, 5, 6, 7, 8];
 /** The attract mode's camera: where it is drifting to, and when it picks somewhere new. */
 const titleCam = { x: 0, y: 0, next: 0 };
 
@@ -2299,7 +2308,7 @@ function setupTitle(): void {
         settings.mapType = order[(order.indexOf(settings.mapType) + dir + order.length) % order.length];
       } else if (b.dataset.step === 'rivals') {
         const i = RIVAL_CHOICES.indexOf(settings.rivals);
-        settings.rivals = RIVAL_CHOICES[Math.max(0, Math.min(RIVAL_CHOICES.length - 1, (i < 0 ? 4 : i) + dir))];
+        settings.rivals = RIVAL_CHOICES[Math.max(0, Math.min(RIVAL_CHOICES.length - 1, (i < 0 ? 5 : i) + dir))];
       } else if (b.dataset.step === 'level') {
         settings.level = Math.max(0, Math.min(LEVELS.length - 1, settings.level + dir));
       }

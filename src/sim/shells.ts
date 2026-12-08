@@ -25,6 +25,9 @@ export interface ShellSpec {
   air?: boolean;
   shatter?: boolean;
   fire?: { seconds: number; dps: number };
+  camp?: number;
+  campDamage?: number;
+  homing?: boolean;
 }
 
 /** Fire a shell: the shot is drawn now, the damage and the explosion come when it lands. */
@@ -47,6 +50,9 @@ export function fireShell(s: GameState, o: ShellSpec, events: SimEvent[]): void 
     air: o.air,
     shatter: o.shatter,
     fire: o.fire,
+    camp: o.camp,
+    campDamage: o.campDamage,
+    homing: o.homing,
   };
   s.shells.push(shell);
   events.push({ type: 'shot', x0: o.x0, y0: o.y0, x1: o.x, y1: o.y, owner: o.owner, style: o.shot, ticks });

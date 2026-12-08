@@ -222,19 +222,24 @@ export function defeatColony(s: GameState, t: Tuning, colony: Colony, events: Si
  * only part of any damage (they do not stack). 1 when there is none.
  */
 export function shieldFactor(s: GameState, t: Tuning, c: number, owner: number): number {
+  return underShield(s, t, c, owner) ? (unlockTuning(t, Kind.ShieldGen)?.shield ?? 1) : 1;
+}
+
+/** Whether a square lies under the dome of a finished Shield Generator of the given colony. */
+export function underShield(s: GameState, t: Tuning, c: number, owner: number): boolean {
   const colony = s.colonies[owner - 1];
-  if (!colony || colony.counts[Kind.ShieldGen] === 0) return 1;
+  if (!colony || colony.counts[Kind.ShieldGen] === 0) return false;
   const spec = unlockTuning(t, Kind.ShieldGen);
-  if (!spec) return 1;
+  if (!spec) return false;
   const r = spec.radius ?? 3;
   const w = s.width;
   const x = c % w;
   const y = (c / w) | 0;
   for (const g of s.military) {
     if (s.kind[g] !== Kind.ShieldGen || s.owner[g] !== owner || !isActive(s, g)) continue;
-    if (Math.abs(deltaX(s, x, g % w)) <= r && Math.abs(deltaY(s, y, (g / w) | 0)) <= r) return spec.shield ?? 1;
+    if (Math.abs(deltaX(s, x, g % w)) <= r && Math.abs(deltaY(s, y, (g / w) | 0)) <= r) return true;
   }
-  return 1;
+  return false;
 }
 
 /** Hurt whatever stands on a cell. Returns true if the cell was destroyed. */

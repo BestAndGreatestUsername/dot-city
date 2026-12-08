@@ -27,7 +27,7 @@
 // towers on the side the enemy is coming from.
 
 import { ATTACKING, ECONOMY, isAttacking, isLocked, isWall, PRODUCERS, PRODUCES, SCIENCE, SHORE, towerRange, unitTuning, unlockTuning } from './catalog';
-import { buildingTuning, buildingYield, canAfford, terrainAround, terrainWithin } from './economy';
+import { buildingTuning, buildingYield, canAfford, costOf, terrainAround, terrainWithin } from './economy';
 import { towerMaxHealth } from './health';
 import { researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
@@ -737,6 +737,39 @@ function bestYieldCell(v: View, kind: number): number {
   return best;
 }
 
+/** A money building only goes up if it pays for itself (house income lost included) within this many seconds. */
+const PAYBACK_LIMIT = 1200;
+
+/** What a house earns on this square, the gold a building there gives up. */
+function houseIncome(v: View, c: number): number {
+  const { s, t, colony } = v;
+  let rich = false;
+  for (let d = 0; d < 4 && !rich; d++) {
+    const n = step(s, c, d);
+    if (n >= 0 && (s.terrain[n] === Terrain.Mountain || s.terrain[n] === Terrain.Water)) rich = true;
+  }
+  return t.economy.houseGoldPerSecond * colony.mods.houseGold * colony.mods.gold * (1 + (rich ? t.economy.terrainHouseBonus : 0));
+}
+
+/**
+ * Money buildings, each at the best square for it, ranked by how soon it pays back its price
+ * (what it earns, less the house it replaces). Kinds that would not pay back soon enough, or at
+ * all, are left out: a mine with no hills or an exchange with no trade about is a waste.
+ */
+function economyPicks(v: View, kinds: number[]): Array<{ kind: number; cell: number }> {
+  const { s, t, colony } = v;
+  const picks: Array<{ kind: number; cell: number; payback: number }> = [];
+  for (const kind of kinds) {
+    const cell = kind === Kind.Bank ? bestInnerCell(v) : bestYieldCell(v, kind);
+    if (cell < 0) continue;
+    const net = buildingYield(s, t, cell, colony.id, kind).gold - houseIncome(v, cell);
+    if (net <= 0) continue;
+    const payback = costOf(s, t, colony.id, kind) / net;
+    if (payback <= PAYBACK_LIMIT) picks.push({ kind, cell, payback });
+  }
+  return picks.sort((p, q) => p.payback - q.payback);
+}
+
 /**
  * A land shaper: the house with the most of what it works on within reach (water for a
  * Causeway, mountains for a Terraformer). -1 if none has enough.
@@ -983,6 +1016,22 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   const unlockedEconomy = ECONOMY.filter((k) => !isLocked(colony, k));
   const unlockedScience = SCIENCE.filter((k) => !isLocked(colony, k));
 
+  // Money buildings: worked out only when the colony wants another one (it is the costly part).
+  const economyWant = unlockedEconomy.length > 0 ? Math.min(14, Math.floor((size / 70) * style.economyScale)) : 0;
+  const economyHave = sumCounts(colony, ECONOMY);
+  const economy =
+    economyWant > economyHave
+      ? economyPicks(
+          v,
+          Object.keys(ECONOMY_MIX)
+            .map(Number)
+            .filter((k) => k !== Kind.Wharf && !isLocked(colony, k) && (k !== Kind.Bank || colony.counts[Kind.Bank] < 3)),
+        )
+      : [];
+  // The Wharf earns through its boats, not its square: it joins in when the colony has few.
+  const wharf = !isLocked(colony, Kind.Wharf) && colony.counts[Kind.Wharf] < 2 ? [{ kind: Kind.Wharf, cell: -2 }] : [];
+  const economyOrder = [...economy, ...wharf];
+
   const slots: Slot[] = [
     { weight: 1, want: Math.floor(size * Math.min(0.42, a.farmShare * (style.farmScale ?? 1))), have: colony.counts[Kind.Farm], kinds: [Kind.Farm], place: () => bestFarmCell(v) },
     {
@@ -1019,10 +1068,10 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
     },
     {
       weight: 0.75,
-      want: unlockedEconomy.length > 0 ? Math.min(14, Math.floor((size / 70) * style.economyScale)) : 0,
-      have: sumCounts(colony, ECONOMY),
-      kinds: byShortage(t, colony, ECONOMY_MIX).filter((k) => k !== Kind.Bank || colony.counts[Kind.Bank] < 3),
-      place: (k) => (k === Kind.Bank ? bestInnerCell(v) : k === Kind.Wharf ? bestShoreCell(v) : bestYieldCell(v, k)),
+      want: economyWant,
+      have: economyHave,
+      kinds: economyOrder.map((p) => p.kind),
+      place: (k) => (k === Kind.Wharf ? bestShoreCell(v) : (economy.find((p) => p.kind === k)?.cell ?? -1)),
     },
     {
       weight: 0.55,

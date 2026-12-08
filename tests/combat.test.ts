@@ -548,6 +548,20 @@ describe('stone, hold and grudges', () => {
     expect(open).toBeGreaterThan(0);
   });
 
+  it('a sapper blasts a ridge in its way even when there is a pass further round', () => {
+    const s = arena();
+    // A wall of rock with a single pass at the row farthest from the sapper.
+    const pass = (6 + (s.height >> 1)) % s.height;
+    for (let y = 0; y < s.height; y++) if (y !== pass) s.terrain[y * W + 20] = Terrain.Mountain;
+    s.colonies[0].order = 2;
+    spawn(s, 1, UnitType.Sapper, 18.5, 6.5);
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 200; i++) step(s, calm, events);
+    const blasted = events.filter((e) => e.type === 'terrain').map((e) => (e.type === 'terrain' ? (e.cell / W) | 0 : -1));
+    expect(blasted.length).toBeGreaterThan(0);
+    expect(blasted.every((y) => Math.abs(y - 6) <= 2)).toBe(true);
+  });
+
   it('on Hold, units go out to fight intruders anywhere on their land', () => {
     const s = arena();
     // A row of houses far from the barracks, and an intruder chewing on it.

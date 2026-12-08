@@ -82,4 +82,5 @@ export const COLONY: ColonyColors[] = [
   { name: 'Ivory', main: '#e9e3cf', dark: '#9c9580', light: '#ffffff' },
   { name: 'Teal', main: '#2aa8b0', dark: '#1b6d73', light: '#8be4ea' },
   { name: 'Coal', main: '#5a5f74', dark: '#383b4b', light: '#a6abc2' },
+  { name: 'Rose', main: '#e2689f', dark: '#a23c6c', light: '#ffb0d2' },
 ];

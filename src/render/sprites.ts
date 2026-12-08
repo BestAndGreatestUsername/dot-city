@@ -284,6 +284,10 @@ const CAMP_RUIN = [
 const WARRIOR_UNIT = ['..ff..', '..ff.W', '.RRRW.', '.RRR..', '..rr..', '.p.p..'];
 const ARCHER_UNIT = ['..rr..', '..ffk.', '.RRk.k', '.RRRk.', '..rrk.', '.p.p..'];
 const SPEAR_UNIT = ['.....W', '..ff.k', '..ff.k', '.RRRRk', '..rr.k', '.p.p.k'];
+/** A spearman who has thrown his spear: an empty hand where the shaft was. */
+const SPEARLESS_UNIT = ['......', '..ff..', '..ff..', '.RRRf.', '..rr..', '.p.p..'];
+/** Sprite key for a spearman without his spear (unit sprites are otherwise keyed by UnitType). */
+export const SPEARLESS = 1000;
 const KNIGHT_UNIT = ['..SS..', '..RRW.', '..RR..', 'bbbbbp', 'bbbbb.', '.b..b.'];
 const CATAPULT_UNIT = ['....kk', '...kM.', '..k...', 'kkkkkk', 'kRRRRk', '.p..p.'];
 const MONK_UNIT = ['..ee..', '..ff..', '.rRRr.', '.RRRR.', '.RRRR.', '..pp..'];
@@ -391,6 +395,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
     [UnitType.Warrior]: WARRIOR_UNIT,
     [UnitType.Archer]: ARCHER_UNIT,
     [UnitType.Spearman]: SPEAR_UNIT,
+    [SPEARLESS]: SPEARLESS_UNIT,
     [UnitType.Knight]: KNIGHT_UNIT,
     [UnitType.Catapult]: CATAPULT_UNIT,
     [UnitType.Monk]: MONK_UNIT,
@@ -563,6 +568,7 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [UnitType.Warrior]: both(WARRIOR_UNIT),
       [UnitType.Archer]: both(ARCHER_UNIT),
       [UnitType.Spearman]: both(SPEAR_UNIT),
+      [SPEARLESS]: both(SPEARLESS_UNIT),
       [UnitType.Knight]: both(KNIGHT_UNIT),
       [UnitType.Catapult]: both(CATAPULT_UNIT),
       [UnitType.Monk]: both(MONK_UNIT),

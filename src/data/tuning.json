@@ -126,9 +126,9 @@
   },
   "units": {
     "warrior": {
-      "hp": 35,
+      "hp": 28,
       "speed": 1.4,
-      "damage": 5,
+      "damage": 4,
       "cooldownSeconds": 1,
       "cap": 4,
       "spawnSeconds": 10,
@@ -175,11 +175,9 @@
       "cooldownSeconds": 1,
       "cap": 3,
       "spawnSeconds": 12,
-      "spearDamage": 30,
+      "spearDamage": 60,
       "spearRange": 6,
-      "spearCooldownSeconds": 5,
       "vsUnits": 0.4,
-      "throwSeconds": 4,
       "spearVsUnits": 0.25
     },
     "knight": {
@@ -290,7 +288,7 @@
       "hp": 150,
       "speed": 3,
       "damage": 70,
-      "cooldownSeconds": 10,
+      "cooldownSeconds": 8,
       "cap": 2,
       "spawnSeconds": 30,
       "splash": 1.4,
@@ -836,14 +834,14 @@
   },
   "unlockables": {
     "ballista": {
-      "cost": 70,
+      "cost": 60,
       "health": 110,
       "range": 8,
-      "damage": 32,
+      "damage": 45,
       "cooldownSeconds": 2.6
     },
     "flame": {
-      "cost": 55,
+      "cost": 70,
       "health": 100,
       "range": 2.5,
       "damage": 4,
@@ -865,7 +863,7 @@
       "slowSeconds": 1.5
     },
     "lightning": {
-      "cost": 90,
+      "cost": 110,
       "health": 110,
       "range": 5.5,
       "damage": 16,
@@ -882,7 +880,7 @@
       "cooldownSeconds": 1
     },
     "cannon": {
-      "cost": 120,
+      "cost": 140,
       "health": 160,
       "range": 7,
       "damage": 32,
@@ -943,7 +941,7 @@
       "health": 1600
     },
     "camp": {
-      "cost": 65,
+      "cost": 50,
       "health": 80
     },
     "archery": {
@@ -951,7 +949,7 @@
       "health": 70
     },
     "spearhall": {
-      "cost": 90,
+      "cost": 75,
       "health": 80
     },
     "stable": {
@@ -963,7 +961,7 @@
       "health": 90
     },
     "monastery": {
-      "cost": 95,
+      "cost": 130,
       "health": 60
     },
     "powder": {
@@ -986,7 +984,7 @@
       "thorns": 6
     },
     "bannerhall": {
-      "cost": 100,
+      "cost": 130,
       "health": 80
     },
     "musket": {
@@ -1084,7 +1082,7 @@
       "health": 100
     },
     "arcanum": {
-      "cost": 150,
+      "cost": 175,
       "health": 80
     },
     "guild": {
@@ -1148,11 +1146,11 @@
       "gold": 0.08
     },
     "mortar": {
-      "cost": 150,
+      "cost": 180,
       "health": 120,
       "range": 10,
       "minRange": 3,
-      "damage": 30,
+      "damage": 26,
       "splash": 1.8,
       "cooldownSeconds": 5.5
     },
@@ -1175,7 +1173,7 @@
       "burnDps": 7
     },
     "bunker": {
-      "cost": 90,
+      "cost": 120,
       "health": 900,
       "range": 4,
       "damage": 7,
@@ -1209,7 +1207,9 @@
       "cost": 260,
       "health": 160,
       "radius": 3,
-      "shield": 0.5
+      "shield": 0.5,
+      "missileShield": 0,
+      "nukeShield": 0.2
     },
     "dronebay": {
       "cost": 230,
@@ -1258,11 +1258,11 @@
       "per": 0.08
     },
     "flamecorps": {
-      "cost": 160,
+      "cost": 180,
       "health": 100
     },
     "snipers": {
-      "cost": 130,
+      "cost": 150,
       "health": 80
     },
     "engineers": {
@@ -1274,7 +1274,7 @@
       "health": 160
     },
     "elephants": {
-      "cost": 190,
+      "cost": 220,
       "health": 130
     },
     "armory": {

@@ -289,6 +289,9 @@ export interface UnlockTuning {
   vsAir?: number;
   /** Shield Generator: share of damage its covered squares still take. */
   shield?: number;
+  /** Shield Generator: share of a missile, and of a nuke, that still gets through when it lands under the dome. */
+  missileShield?: number;
+  nukeShield?: number;
   /** Dread Totem: how long the enemies it frightens run away. */
   fearSeconds?: number;
   /** Beacon Tower: how long a flare keeps an enemy lit, and the extra damage your towers then deal. */
@@ -317,10 +320,9 @@ export interface UnitTuning {
   splash?: number;
   /** Monk: health restored per pulse. */
   heal?: number;
-  /** Spearman: the spear thrown when he is hit. */
+  /** Spearman: his one spear, thrown at the enemy's buildings or when he is first hit. */
   spearDamage?: number;
   spearRange?: number;
-  spearCooldownSeconds?: number;
   /** Knight: a strike after this many seconds on the move hits this many times as hard. */
   chargeSeconds?: number;
   chargeMultiplier?: number;
@@ -335,8 +337,6 @@ export interface UnitTuning {
   plunder?: number;
   /** Knight: how far it spots enemy units to ride down. */
   hunt?: number;
-  /** Spearman: seconds between spears thrown at buildings while attacking. */
-  throwSeconds?: number;
   /** Spearman: share of spear damage dealt to units (the spear is made for walls). */
   spearVsUnits?: number;
   /** Giant: the stomp also crushes enemy squares around it. */
@@ -785,8 +785,10 @@ export interface Unit {
   fleeY?: number;
   /** Health at the start of the last tick: a spearman throws when it drops. */
   lastHp?: number;
-  /** Spearman: no new spear before this tick. */
+  /** Champions: no new special before this tick. */
   spearReady?: number;
+  /** Spearman: has thrown his only spear, and fights on bare-handed. */
+  spent?: boolean;
   /** Knight: ticks spent moving since the last strike. */
   charge?: number;
   /** Bomber: the square it is flying to bomb (-1 = none chosen yet). */
@@ -1100,6 +1102,11 @@ export interface Shell {
   shatter?: boolean;
   /** Napalm: leaves burning ground where it lands. */
   fire?: { seconds: number; dps: number };
+  /** Aimed at a barbarian camp's stockade (camp index + 1): it takes `campDamage` on landing. */
+  camp?: number;
+  campDamage?: number;
+  /** Follows its target unit, so it lands on it wherever it has got to. */
+  homing?: boolean;
 }
 
 export type DisasterKind = 'volcano' | 'tornado' | 'hail' | 'fog' | 'blizzard' | 'sandstorm' | 'miasma' | 'wildfire';
@@ -1208,6 +1215,8 @@ export type SimEvent =
   | { type: 'launch'; owner: number; victim: number; x: number; y: number; nuke: boolean }
   /** A nuke went off. */
   | { type: 'nuke'; owner: number; victim: number; x: number; y: number }
+  /** A missile or nuke that landed under a Shield Generator's dome and was (mostly) stopped. */
+  | { type: 'intercept'; owner: number; victim: number; x: number; y: number; nuke: boolean }
   /** A Hex Tower bewitched an enemy unit: it now fights for `owner`. */
   | { type: 'charm'; owner: number; from: number; x: number; y: number }
   /** A Teleport Tower flung a unit from (x0, y0) to (x1, y1). */

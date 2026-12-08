@@ -21,13 +21,14 @@
 import { GRID_TOWERS, isProducer, TERRAIN, towerRange, unitMaxHp, unitTuning, unlockTuning } from './catalog';
 import { refreshAround } from './state';
 import { powered } from './economy';
-import { damageCell, isActive, maxHealthAt, towerMaxHealth } from './health';
+import { damageCell, isActive, maxHealthAt, towerMaxHealth, underShield } from './health';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, deltaX, deltaY, dist, step as stepCell, wrapPoint } from './topo';
 import { deadField } from './modes';
 import { nextFloat, nextInt } from './rng';
 import { blastSquares } from './units';
 import { fireShell } from './shells';
+import { hitCamp } from './camps';
 import { fogFactor } from './disasters';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
@@ -127,6 +128,17 @@ function stepStrikes(s: GameState, t: Tuning, events: SimEvent[]): void {
       events.push({ type: 'blast', x: strike.x, y: strike.y, radius: strike.radius, style: 'meteor' });
       continue;
     }
+    // A warhead that comes down under the victim's Shield Generator dome is caught by it: a
+    // missile is stopped outright, a nuke only partly gets through.
+    const ground = cellAt(s, Math.floor(strike.x), Math.floor(strike.y));
+    if (ground >= 0 && strike.victim > 0 && underShield(s, t, ground, strike.victim)) {
+      const spec = unlockTuning(t, Kind.ShieldGen);
+      const through = strike.nuke ? (spec?.nukeShield ?? 1) : (spec?.missileShield ?? 1);
+      events.push({ type: 'intercept', owner: strike.owner, victim: strike.victim, x: strike.x, y: strike.y, nuke: strike.nuke });
+      events.push({ type: 'blast', x: strike.x, y: strike.y, radius: spec?.radius ?? 3, style: 'emp' });
+      if (through <= 0) continue;
+      strike.damage *= through;
+    }
     if (!strike.nuke) {
       blastSquares(s, t, strike.owner, strike.x, strike.y, strike.radius, strike.damage, events);
       events.push({ type: 'blast', x: strike.x, y: strike.y, radius: strike.radius, style: 'cannon' });
@@ -172,13 +184,14 @@ function stepShells(s: GameState, t: Tuning, blocks: Blocks | null, events: SimE
       continue;
     }
     // Missiles home in: an anti-air missile lands wherever its aircraft has got to.
-    if (sh.air && sh.target > 0) {
+    if ((sh.air || sh.homing) && sh.target > 0) {
       const aimed = s.units.find((u) => u.id === sh.target && u.hp > 0);
       if (aimed) {
         sh.x = aimed.x;
         sh.y = aimed.y;
       }
     }
+    if (sh.camp) hitCamp(s, t, sh.camp - 1, sh.owner, sh.campDamage ?? 0, events);
     if (sh.squares > 0) blastSquares(s, t, sh.owner, sh.x, sh.y, sh.radius, sh.squares, events);
     if (sh.units > 0 && blocks) {
       if (sh.tower) setHex(s, t, events, sh.hex);
