@@ -120,11 +120,13 @@ const KICK: Partial<Record<number, number>> = {
   [UnitType.CamelArcher]: 0.05,
 };
 /** How long each kind of shot takes to fly, in milliseconds. */
+// Bolts, arrows, spears and bullets hurt on the tick they are loosed, so they fly within
+// about one tick: the hit never shows before the shot arrives.
 const SHOT_MS: Record<ShotStyle, number> = {
-  bolt: 150,
-  arrow: 220,
-  ballista: 220,
-  spear: 200,
+  bolt: 90,
+  arrow: 110,
+  ballista: 90,
+  spear: 110,
   lightning: 170,
   cannon: 380,
   rock: 440,
@@ -132,8 +134,8 @@ const SHOT_MS: Record<ShotStyle, number> = {
   magic: 320,
   rail: 300,
   hex: 420,
-  sniper: 160,
-  gun: 110,
+  sniper: 80,
+  gun: 80,
   mortar: 900,
   napalm: 700,
   rocket: 500,
