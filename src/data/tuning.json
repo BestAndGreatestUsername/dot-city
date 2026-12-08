@@ -110,7 +110,8 @@
     "defendRange": 32,
     "guardRange": 12,
     "defendMargin": 4,
-    "towerHardness": 0.85
+    "towerHardness": 0.85,
+    "towerRangedShare": 0.25
   },
   "defence": {
     "crossbow": {

@@ -242,8 +242,12 @@ export function underShield(s: GameState, t: Tuning, c: number, owner: number): 
   return false;
 }
 
-/** Hurt whatever stands on a cell. Returns true if the cell was destroyed. */
-export function damageCell(s: GameState, t: Tuning, c: number, amount: number, events: SimEvent[]): boolean {
+/**
+ * Hurt whatever stands on a cell. Returns true if the cell was destroyed. `melee` marks a blow
+ * struck by someone standing right at it: the Center Tower shrugs off most fire from afar
+ * (shots, shells, missiles, spells, disasters), so a city falls from the outside in.
+ */
+export function damageCell(s: GameState, t: Tuning, c: number, amount: number, events: SimEvent[], melee = false): boolean {
   const owner = s.owner[c];
   if (owner === 0) return false;
   amount *= shieldFactor(s, t, c, owner);
@@ -251,6 +255,7 @@ export function damageCell(s: GameState, t: Tuning, c: number, amount: number, e
   s.lastHit[c] = s.tick;
   if (s.kind[c] === Kind.Tower) {
     const colony = s.colonies[owner - 1];
+    if (!melee) amount *= t.combat.towerRangedShare ?? 1;
     colony.towerHp -= amount;
     if (colony.towerHp <= 0) {
       defeatColony(s, t, colony, events);

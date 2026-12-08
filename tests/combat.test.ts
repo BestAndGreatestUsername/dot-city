@@ -647,13 +647,29 @@ describe('plunder', () => {
     // Only the first colony is attacking the victim.
     a.order = victim.id;
     const events: SimEvent[] = [];
-    damageCell(s, calm, victim.tower, victim.towerHp + 1, events);
+    damageCell(s, calm, victim.tower, victim.towerHp + 1, events, true);
     const defeat = events.find((e) => e.type === 'defeat');
     expect(defeat).toMatchObject({ owner: victim.id, by: [a.id], plunder: 400 * calm.combat.plunderShare });
     expect(a.gold).toBeCloseTo(400 * calm.combat.plunderShare);
     expect(c.gold).toBe(0);
     expect(victim.gold).toBe(0);
     expect(a.order).toBe(0);
+  });
+});
+
+describe('the Center Tower', () => {
+  it('shrugs off most fire from afar, but not blows struck up close', () => {
+    const s = createEmptyState(40, 12, 3, 'local');
+    addColony(s, 5 * 40 + 5, calm);
+    const colony = s.colonies[0];
+    const full = colony.towerHp;
+    const events: SimEvent[] = [];
+    damageCell(s, calm, colony.tower, 100, events);
+    const ranged = full - colony.towerHp;
+    expect(ranged).toBeCloseTo(100 * (calm.combat.towerRangedShare ?? 1));
+    expect(ranged).toBeLessThanOrEqual(30);
+    damageCell(s, calm, colony.tower, 100, events, true);
+    expect(full - colony.towerHp - ranged).toBeCloseTo(100);
   });
 });
 
@@ -1163,7 +1179,8 @@ describe('warships', () => {
     let hit = false;
     for (let k = 0; k < 1500 && !hit; k++) {
       run(s, 1);
-      hit = s.kind[house] !== Kind.House || s.hp[house] < calm.health.house;
+      // Its town or its Center Tower (which shrugs off most fire from afar, so it stands).
+      hit = s.kind[house] !== Kind.House || s.hp[house] < calm.health.house || s.colonies[2].towerHp < calm.health.tower;
     }
     expect(hit).toBe(true);
   });

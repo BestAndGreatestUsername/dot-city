@@ -583,6 +583,8 @@ export interface Tuning {
     defendMargin: number;
     /** Share of an ordinary soldier's damage that reaches a tower (siege does full damage). */
     towerHardness: number;
+    /** Share of damage from afar (shots, shells, missiles, spells, disasters) the Center Tower takes. */
+    towerRangedShare?: number;
     /** Seconds a square must go untouched before it starts to mend. */
     regenDelaySeconds: number;
     /** Share of full health a building or house mends per second; and the Center Tower. */

@@ -593,10 +593,12 @@ function strikeSquare(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
   }
   const x = (c % s.width) + 0.5;
   const y = ((c / s.width) | 0) + 0.5;
+  // Only a blow struck up close counts as melee: the Center Tower shrugs off most fire from afar.
+  const melee = !def.shoots;
   if (def.crush) {
-    blastSquares(s, t, u.owner, x, y, def.splash ?? 1, damage, events);
+    blastSquares(s, t, u.owner, x, y, def.splash ?? 1, damage, events, melee);
   } else {
-    damageCell(s, t, c, damage, events);
+    damageCell(s, t, c, damage, events, melee);
   }
   if (def.plunder && wasHouse && s.owner[c] !== victim) {
     const gold = def.plunder;
@@ -606,7 +608,7 @@ function strikeSquare(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colony:
 }
 
 /** Damage every enemy square within a radius of a point (catapult boulders, sapper charges). */
-export function blastSquares(s: GameState, t: Tuning, owner: number, x: number, y: number, radius: number, damage: number, events: SimEvent[]): void {
+export function blastSquares(s: GameState, t: Tuning, owner: number, x: number, y: number, radius: number, damage: number, events: SimEvent[], melee = false): void {
   const r = Math.ceil(radius);
   for (let cy = Math.floor(y) - r; cy <= Math.floor(y) + r; cy++) {
     for (let cx = Math.floor(x) - r; cx <= Math.floor(x) + r; cx++) {
@@ -617,7 +619,7 @@ export function blastSquares(s: GameState, t: Tuning, owner: number, x: number, 
       const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y);
       if (d > radius) continue;
       // Full damage at the centre, half at the rim.
-      damageCell(s, t, c, damage * (1 - (0.5 * d) / radius), events);
+      damageCell(s, t, c, damage * (1 - (0.5 * d) / radius), events, melee);
     }
   }
 }
@@ -930,7 +932,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
               forEachNearby(blocks, u.x, u.y, def.splash ?? 1, (o) => {
                 if (o.owner !== u.owner && dist(s, u.x, u.y, o.x, o.y) <= (def.splash ?? 1)) o.hp -= damage;
               });
-              if (def.crush) blastSquares(s, t, u.owner, u.x, u.y, def.splash ?? 1, baseDamage * siege * 0.5, events);
+              if (def.crush) blastSquares(s, t, u.owner, u.x, u.y, def.splash ?? 1, baseDamage * siege * 0.5, events, true);
               events.push({ type: 'blast', x: u.x, y: u.y, radius: def.splash ?? 1, style: 'cannon' });
             } else if (u.type === UnitType.Mage) {
               // A fireball bursts over the whole group around its target, when it gets there.
@@ -1264,7 +1266,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         const radius = def.splash ?? 1;
         const bx = (at % w) + 0.5;
         const by = ((at / w) | 0) + 0.5;
-        blastSquares(s, t, u.owner, bx, by, radius, baseDamage * siege, events);
+        blastSquares(s, t, u.owner, bx, by, radius, baseDamage * siege, events, true);
         forEachNearby(blocks, bx, by, radius, (o) => {
           if (o.owner !== u.owner && dist(s, bx, by, o.x, o.y) <= radius) o.hp -= baseDamage / 3;
         });
@@ -2082,7 +2084,7 @@ function stepRaider(s: GameState, t: Tuning, u: Unit, def: UnitTuning, camp: Cam
   const reach = def.shoots ? Math.min(def.range ?? 0, 3) : 1.25;
   if (gap <= reach) {
     if (u.cooldown === 0) {
-      damageCell(s, t, u.target, def.damage * scale * 1.5, events);
+      damageCell(s, t, u.target, def.damage * scale * 1.5, events, !def.shoots);
       if (def.shoots) events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: 0, style: 'arrow' });
       else events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx, ty, owner: 0, heavy: false });
       u.cooldown = Math.round(def.cooldownSeconds * t.tickRate);
@@ -2469,7 +2471,7 @@ function stepZombie(s: GameState, t: Tuning, u: Unit, def: UnitTuning, blocks: B
       if (n < 0 || s.owner[n] === 0) continue;
       if (u.cooldown === 0) {
         if (s.kind[n] === Kind.Thorns) u.hp -= unlockTuning(t, Kind.Thorns)?.thorns ?? 0;
-        damageCell(s, t, n, def.damage * (def.siege ?? 1), events);
+        damageCell(s, t, n, def.damage * (def.siege ?? 1), events, true);
         events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: (n % w) + 0.5, ty: ((n / w) | 0) + 0.5, owner: 0, heavy: u.type === UnitType.Brute });
         u.cooldown = cooldownTicks;
       }
@@ -2577,7 +2579,7 @@ function detonate(s: GameState, t: Tuning, u: Unit, def: UnitTuning, at: number,
   const radius = def.splash ?? 1;
   const bx = (at % w) + 0.5;
   const by = ((at / w) | 0) + 0.5;
-  blastSquares(s, t, u.owner, bx, by, radius, damage, events);
+  blastSquares(s, t, u.owner, bx, by, radius, damage, events, true);
   forEachNearby(blocks, bx, by, radius, (o) => {
     if (o.owner !== u.owner && dist(s, bx, by, o.x, o.y) <= radius) o.hp -= damage / 3;
   });
