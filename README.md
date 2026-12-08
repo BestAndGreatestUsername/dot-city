@@ -210,7 +210,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 
 | Building | Unit | Role | Strength | Weakness |
 | --- | --- | --- | --- | --- |
-| Warrior Camp | Warrior | The mob | +10% damage for every warrior fighting beside it, up to +50%. | Nothing special alone. |
+| Warrior Camp | Warrior | The mob | +10% damage for every warrior fighting beside it, up to +30%. | Nothing special alone. |
 | Shield Barracks | Shield | The escort | Enemy towers shoot shields first, and do only half damage to them. | Slow; hits weakly. |
 | Hound Yard | Hound | The raider | Fast; dodges fights on a raid, bites only houses, and loots 3 gold from every house it destroys. | Half damage to units; fragile. |
 | Archery Range | Archer | The defender | Shoots units from 4 squares, 30% harder than melee. | Barely scratches buildings. |

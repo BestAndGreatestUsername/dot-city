@@ -579,7 +579,7 @@ describe('the later ages: every new thing has its own job', () => {
       const s = board();
       place(s, 10, 5, 1, Kind.Camp);
       if (withFactory) place(s, 11, 5, 1, Kind.Factory);
-      run(s, Math.round((calm.combat.buildSeconds + unitTuning(calm, UnitType.Warrior).spawnSeconds * 0.75) * calm.tickRate));
+      run(s, Math.round((calm.combat.buildSeconds + unitTuning(calm, UnitType.Warrior).spawnSeconds * 0.9) * calm.tickRate));
       return s.units.length;
     };
     expect(raised(true)).toBeGreaterThan(raised(false));

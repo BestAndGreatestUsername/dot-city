@@ -131,9 +131,9 @@
       "damage": 5,
       "cooldownSeconds": 1,
       "cap": 4,
-      "spawnSeconds": 8,
+      "spawnSeconds": 10,
       "rally": 0.1,
-      "rallyCap": 0.5
+      "rallyCap": 0.3
     },
     "shield": {
       "hp": 60,
@@ -943,7 +943,7 @@
       "health": 1600
     },
     "camp": {
-      "cost": 55,
+      "cost": 65,
       "health": 80
     },
     "archery": {
