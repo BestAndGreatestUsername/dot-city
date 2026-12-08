@@ -2686,14 +2686,18 @@ export class Renderer {
       const e = earningAt(s, this.tuning, c);
       const science = SCIENCE.includes(kind);
       const perSecond = science ? e.science : e.gold;
-      const label = (perSecond >= 0 ? '+' : '') + rate(perSecond) + (e.powered ? '*' : '');
+      const label = rate(perSecond) + (e.powered ? '*' : '');
       const color = Math.abs(perSecond) < 0.005 || perSecond < 0 ? PAL.bad : science ? PAL.science : PAL.gold;
-      const px = Math.max(8, z * 3.5);
+      // Each label fits inside its own square, so a row of buildings never runs together.
+      this.ctx.font = `10px Silkscreen, monospace`;
+      const fit = ((size - 4) / Math.max(1, this.ctx.measureText(label).width)) * 10;
+      const px = Math.max(6, Math.min(z * 2.6, fit));
       this.ctx.font = `${Math.round(px)}px Silkscreen, monospace`;
       const width = this.ctx.measureText(label).width;
-      this.ctx.fillStyle = 'rgba(18, 19, 31, 0.75)';
-      this.ctx.fillRect(Math.round(x - width / 2 - 3), Math.round(y - size * 0.55 - px / 2 - 2), Math.round(width + 6), Math.round(px + 4));
-      this.text(label, x - width / 2, y - size * 0.55, color, px);
+      const ly = y - size * 0.5 + px / 2 + 1;
+      this.ctx.fillStyle = 'rgba(18, 19, 31, 0.8)';
+      this.ctx.fillRect(Math.round(x - width / 2 - 2), Math.round(ly - px / 2 - 1), Math.round(width + 4), Math.round(px + 2));
+      this.text(label, x - width / 2, ly, color, px);
     }
   }
 
