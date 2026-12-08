@@ -11,6 +11,7 @@ import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type
 import { GROUND } from './biomes';
 import { COLONY, PAL } from './palette';
 import { rate } from './format';
+import { daylight } from './daylight';
 import { BARBARIAN, buildSprites, silhouette, SPEARLESS, TILE, type Sprite, type SpriteSet } from './sprites';
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
@@ -123,7 +124,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   bolt: 150,
   arrow: 220,
   ballista: 220,
-  spear: 420,
+  spear: 200,
   lightning: 170,
   cannon: 380,
   rock: 440,
@@ -143,6 +144,24 @@ const SHOT_MS: Record<ShotStyle, number> = {
   flare: 320,
   ion: 600,
   meteor: 1100,
+};
+
+/** The glow a shot gives off in flight, if any. */
+const SHOT_GLOW: Partial<Record<ShotStyle, string>> = {
+  magic: '#c06cff',
+  lightning: '#fff36a',
+  tesla: '#7ff0ff',
+  laser: '#ff6b6b',
+  rail: '#7ff0ff',
+  ion: '#c8fff4',
+  missile: '#ffb050',
+  rocket: '#ffb050',
+  sam: '#ffb050',
+  hex: '#9659cc',
+  flame: '#ff8a30',
+  flare: '#ffe08a',
+  napalm: '#ff8a30',
+  meteor: '#ff7a2a',
 };
 /** How long each kind of blast lasts. */
 const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760, quake: 1100 };
@@ -222,6 +241,13 @@ export class Renderer {
   private lastBump = -Infinity;
   private shadows = new WeakMap<Sprite, Sprite>();
   private vignette: HTMLCanvasElement | null = null;
+  /** Day and night pass over the map (off: always midday). */
+  dayNight = true;
+  /** The light falling on the map this frame, drawn small and stretched (soft for free). */
+  private lightMap: HTMLCanvasElement | null = null;
+  private lightCtx: CanvasRenderingContext2D | null = null;
+  /** Soft round glows, by colour, for lights and for the bloom on fire and magic. */
+  private glows = new Map<string, HTMLCanvasElement>();
   /** The camera centre in cells, for this frame: things are drawn at their copy nearest to it. */
   private camX = 0;
   private camY = 0;
@@ -311,8 +337,6 @@ export class Renderer {
             const py = ty * TILE;
             g.fillStyle = PAL.waterDark;
             g.fillRect(px, py, TILE, TILE);
-            g.fillStyle = PAL.water;
-            g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
             g.fillStyle = PAL.waterLight;
             for (let i = 0; i < 2; i++) {
               if (hash2(71 + i, tx, ty) < 0.35) continue;
@@ -357,11 +381,18 @@ export class Renderer {
       if (kind === Terrain.Water) {
         // Deeper water away from the shore.
         const deep = isWater(x, y - 1) && isWater(x, y + 1) && isWater(x - 1, y) && isWater(x + 1, y);
+        // Open water is one smooth sheet (no grid): darker out deep, with a dithered fringe
+        // where the shallows begin.
         g.fillStyle = deep ? PAL.waterDark : PAL.water;
         g.fillRect(px, py, TILE, TILE);
         if (deep) {
           g.fillStyle = PAL.water;
-          g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+          for (let i = 0; i < TILE; i += 2) {
+            if (!isWater(x, y - 1) || !isWater(x, y - 2)) g.fillRect(px + i + (frame & 1), py, 1, 1);
+            if (!isWater(x, y + 2)) g.fillRect(px + i + 1, py + TILE - 1, 1, 1);
+            if (!isWater(x - 2, y)) g.fillRect(px, py + i, 1, 1);
+            if (!isWater(x + 2, y)) g.fillRect(px + TILE - 1, py + i + 1, 1, 1);
+          }
         }
         // A darker lip where a bank casts its shadow from the north.
         if (!isWater(x, y - 1)) {
@@ -415,18 +446,22 @@ export class Renderer {
           const col = (Math.floor(hash(57 + i) * 6) + frame) % 6;
           g.fillRect(px + col, py + row, 2, 1);
         }
+        // Where land wraps round a corner of the water, the shore curves instead of meeting
+        // in a square notch, with a line of foam (or ice) along the curve.
+        this.roundCorners(g, x, y, frame);
         continue;
       }
       // Ground in broad patches of two shades, with tufts and the odd speck (flowers, pebbles,
       // fallen leaves), in the colours of its biome.
-      const patch = hash2(s.seed + 11, x >> 2, y >> 2) + hash2(s.seed + 12, (x + 2) >> 2, (y + 1) >> 2);
-      g.fillStyle = kind === Terrain.Forest ? ground.dark : patch > 1.15 ? ground.light : ground.base;
+      // A range stands on bare stony ground, so its peaks read as one massif, not loose rocks.
+      g.fillStyle = this.groundColour(x, y);
       g.fillRect(px, py, TILE, TILE);
       for (let i = 0; i < 5; i++) {
         const r = hash(101 + i);
         const sx = Math.floor(hash(211 + i) * TILE);
         const sy = Math.floor(hash(307 + i) * (TILE - 1));
-        g.fillStyle = r < 0.5 ? ground.dark : r < 0.93 ? ground.light : ground.speck;
+        if (kind === Terrain.Mountain) g.fillStyle = r < 0.6 ? ground.rockDark : PAL.rockLight;
+        else g.fillStyle = r < 0.5 ? ground.dark : r < 0.93 ? ground.light : ground.speck;
         g.fillRect(px + sx, py + sy, 1, r < 0.5 ? 2 : 1);
       }
       if (kind === Terrain.Grass) {
@@ -472,6 +507,7 @@ export class Renderer {
           if (isWater(x + 1, y)) g.fillRect(px + TILE - 2, py, 2, TILE);
         }
       }
+      this.roundCorners(g, x, y, frame);
       // Landmarks sit on open ground until a city grows over them.
       if (s.feature[c] !== 0 && kind !== Terrain.Forest) {
         g.drawImage(s.feature[c] === 1 ? this.sprites.ruins : this.sprites.treasure, px, py);
@@ -493,6 +529,116 @@ export class Renderer {
         const heart = biome !== 2 && isRock(x, y - 1) && isRock(x, y + 1) && isRock(x - 1, y) && isRock(x + 1, y);
         g.drawImage(heart ? this.sprites.peak : rocks[Math.floor(hash(503) * rocks.length)], px, py);
       }
+    }
+  }
+
+  /** Smooth value noise over the map, 0 to 1, in blobs about `scale` squares across. */
+  private noise(x: number, y: number, scale: number, salt: number): number {
+    const s = this.state;
+    const fx = (x + 0.5) / scale;
+    const fy = (y + 0.5) / scale;
+    const ix = Math.floor(fx);
+    const iy = Math.floor(fy);
+    const tx = fx - ix;
+    const ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    // On a looping map the lattice wraps too, so the blobs meet across the seam.
+    const cols = Math.max(1, Math.round(s.width / scale));
+    const rows = Math.max(1, Math.round(s.height / scale));
+    const h = (i: number, j: number) => hash2(s.seed + salt, s.wrap ? ((i % cols) + cols) % cols : i, s.wrap ? ((j % rows) + rows) % rows : j);
+    const top = h(ix, iy) + (h(ix + 1, iy) - h(ix, iy)) * sx;
+    const bottom = h(ix, iy + 1) + (h(ix + 1, iy + 1) - h(ix, iy + 1)) * sx;
+    return top + (bottom - top) * sy;
+  }
+
+  /** Whether a square of open ground lies in one of the lighter meadows: soft, rounded blobs. */
+  private meadow(x: number, y: number): boolean {
+    return this.noise(x, y, 5, 11) * 0.7 + this.noise(x, y, 2.5, 12) * 0.3 > 0.6;
+  }
+
+  /** The plain colour of a square's ground (before tufts and specks), as it lies on the map. */
+  private groundColour(x: number, y: number): string {
+    const s = this.state;
+    const c = cellAt(s, x, y);
+    if (c < 0) return PAL.water;
+    const ground = GROUND[s.biome[c] ?? 0] ?? GROUND[0];
+    const kind = s.terrain[c];
+    if (kind === Terrain.Water) return s.biome[c] === 3 ? '#41739c' : PAL.water;
+    if (kind === Terrain.Forest) return ground.dark;
+    if (kind === Terrain.Mountain) return ground.rock;
+    return this.meadow(c % s.width, (c / s.width) | 0) ? ground.light : ground.base;
+  }
+
+  /**
+   * Round off a square's corners wherever both squares beside that corner are of another
+   * kind of ground: coasts, forest edges and the feet of ranges curve instead of stepping
+   * along the grid. The corner is filled with the neighbours' ground; a beach or a line of
+   * foam follows the curve.
+   */
+  private roundCorners(g: CanvasRenderingContext2D, x: number, y: number, frame: number): void {
+    const s = this.state;
+    const c = cellAt(s, x, y);
+    if (c < 0) return;
+    const kindAt = (nx: number, ny: number) => {
+      const n = cellAt(s, nx, ny);
+      return n < 0 ? Terrain.Water : s.terrain[n];
+    };
+    // Ground differs by its kind and, on land, by its biome: borders between biomes curve too.
+    const lookAt = (nx: number, ny: number) => {
+      const n = cellAt(s, nx, ny);
+      if (n < 0 || s.terrain[n] === Terrain.Water) return Terrain.Water;
+      const meadow = s.terrain[n] === Terrain.Grass && this.meadow(((n % s.width) + s.width) % s.width, (n / s.width) | 0) ? 100 : 0;
+      return s.terrain[n] + 16 * (s.biome[n] ?? 0) + meadow;
+    };
+    const mine = s.terrain[c];
+    const myLook = lookAt(x, y);
+    const ground = GROUND[s.biome[c] ?? 0] ?? GROUND[0];
+    const px = x * TILE;
+    const py = y * TILE;
+    // The corner, as a little curve: three pixels along each edge, and one in from the tip.
+    const CURVE: Array<[number, number]> = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2]];
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const look = lookAt(x + sx, y);
+      if (look === myLook || lookAt(x, y + sy) !== look) continue;
+      const side = kindAt(x + sx, y);
+      // Corner pixel (i, j) counted from the tip, mapped into the square.
+      const put = (i: number, j: number) => g.fillRect(px + (sx < 0 ? i : TILE - 1 - i), py + (sy < 0 ? j : TILE - 1 - j), 1, 1);
+      const nx = x + sx;
+      const near = cellAt(s, nx, y);
+      const theirs = GROUND[near >= 0 ? (s.biome[near] ?? 0) : 0] ?? GROUND[0];
+      if (mine === Terrain.Water) {
+        // Land wraps the corner: fill it with the shore's own ground, and foam along the curve.
+        g.fillStyle = side === Terrain.Grass ? (theirs.beach ?? theirs.base) : this.groundColour(nx, y);
+        for (const [i, j] of CURVE) put(i, j);
+        g.fillStyle = s.biome[c] === 1 ? '#e2f1fb' : PAL.waterLight;
+        if (frame === 0 || s.biome[c] === 1) {
+          put(3, 0);
+          put(0, 3);
+        }
+        put(2, 1);
+        put(1, 2);
+        continue;
+      }
+      g.fillStyle = this.groundColour(nx, y);
+      for (const [i, j] of CURVE) put(i, j);
+      if (side === Terrain.Water && mine === Terrain.Grass && ground.beach) {
+        // The beach follows the coast round.
+        g.fillStyle = ground.beach;
+        put(2, 2);
+        put(3, 1);
+        put(1, 3);
+      }
+    }
+  }
+
+  /** A square and its four neighbours: shores, rounded corners and peaks depend on the squares around. */
+  private paintTerrainAround(c: number): void {
+    const tx = c % this.state.width;
+    const ty = (c / this.state.width) | 0;
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = cellAt(this.state, tx + dx, ty + dy);
+      if (n >= 0) this.paintTerrain(n);
     }
   }
 
@@ -590,7 +736,7 @@ export class Renderer {
       switch (e.type) {
         case 'grow':
           if (e.clearedForest) {
-            this.paintTerrain(e.cell);
+            this.paintTerrainAround(e.cell);
             if (e.owner === this.player) {
               const lx = (e.cell % this.state.width) + 0.5;
               const ly = ((e.cell / this.state.width) | 0) + 0.3;
@@ -744,16 +890,9 @@ export class Renderer {
           this.effects.push({ kind: 'blast', style: 'heal', radius: 1.4, start: now, cell: -1, x: e.x, y: e.y });
           break;
         }
-        case 'terrain': {
-          // Neighbours too: shores and snow-capped peaks depend on the squares around them.
-          const tx = e.cell % this.state.width;
-          const ty = (e.cell / this.state.width) | 0;
-          for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const n = cellAt(this.state, tx + dx, ty + dy);
-            if (n >= 0) this.paintTerrain(n);
-          }
+        case 'terrain':
+          this.paintTerrainAround(e.cell);
           break;
-        }
         case 'launch': {
           // Smoke billows from the silo as the warhead leaves.
           const strike = this.state.strikes[this.state.strikes.length - 1];
@@ -1326,6 +1465,7 @@ export class Renderer {
     this.drawCloudShadows(now, size, ox, oy);
     this.drawFlock(now, size, ox, oy);
     this.drawFog(now, size, ox, oy);
+    this.drawLighting(now, size, ox, oy);
     this.drawFloaters(now, size, ox, oy);
 
     // Health bars over damaged squares.
@@ -2720,6 +2860,184 @@ export class Renderer {
   }
 
   /** A soft darkening at the edges of the screen. */
+  /** A soft round glow of one colour, 64 pixels across, fading to nothing at its rim. */
+  private glow(color: string): HTMLCanvasElement {
+    let c = this.glows.get(color);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, color);
+    grad.addColorStop(0.35, color + 'aa');
+    grad.addColorStop(0.7, color + '33');
+    grad.addColorStop(1, color + '00');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    this.glows.set(color, c);
+    return c;
+  }
+
+  /**
+   * The time of day. By day the map is as painted; at dusk it turns gold, then blue, and the
+   * cities light up: windows, towers, campfires, burning ground, lava. Fire, magic and
+   * explosions glow at every hour, more so in the dark.
+   */
+  private drawLighting(now: number, size: number, ox: number, oy: number): void {
+    const s = this.state;
+    const t = this.tuning;
+    const g = this.ctx;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const day = this.dayNight ? daylight(s.tick / t.tickRate) : { r: 255, g: 255, b: 255, dark: 0, phase: 0 };
+    const dark = day.dark;
+    // Lights (x, y, radius in screen pixels), then those that also bloom.
+    const lights: Array<[number, number, number, string, number]> = [];
+    const blooms: Array<[number, number, number, string, number]> = [];
+    const at = (x: number, y: number): [number, number] => [this.wx(x) * size - ox, this.wy(y) * size - oy];
+    const seen = (x: number, y: number, r: number) => x > -r && y > -r && x < W + r && y < H + r;
+    const add = (list: typeof lights, x: number, y: number, r: number, color: string, a: number) => {
+      if (a > 0.01 && seen(x, y, r)) list.push([x, y, r, color, a]);
+    };
+    const flick = (seed: number, speed = 90) => 0.82 + 0.18 * Math.sin(now / speed + seed * 12.9898);
+
+    // Things that glow at every hour: fire, lava, magic, explosions, shots in flight.
+    for (const f of s.fires) {
+      const [x, y] = at(f.x, f.y);
+      add(blooms, x, y, (f.radius + 1.2) * size, '#ff8a30', 0.8 * flick(f.x + f.y));
+    }
+    for (const d of s.disasters) {
+      if (d.kind === 'volcano') {
+        const [x, y] = at(d.x + 0.5, d.y + 0.5);
+        add(blooms, x, y, 4 * size, '#ff5a1e', 0.9 * flick(d.x, 140));
+      } else if (d.kind === 'wildfire' && d.cells) {
+        for (const c of d.cells) {
+          const [x, y] = at((c % s.width) + 0.5, ((c / s.width) | 0) + 0.5);
+          add(blooms, x, y, 1.6 * size, '#ff8a30', 0.7 * flick(c));
+        }
+      }
+    }
+    for (const e of this.effects) {
+      if (e.kind !== 'blast') continue;
+      const age = now - e.start;
+      const life = BLAST_MS[e.style ?? 'cannon'];
+      if (age < 0 || age >= life) continue;
+      const p = age / life;
+      const style = e.style ?? 'cannon';
+      if (style === 'terrain' || style === 'quake' || style === 'fear') continue;
+      const color = style === 'magic' || style === 'hex' ? '#c06cff' : style === 'frost' ? '#9fe6ff' : style === 'heal' ? '#9cff8a' : style === 'emp' || style === 'tesla' ? '#7ff0ff' : style === 'nuke' ? '#fff1b0' : '#ffaa48';
+      const [x, y] = at(e.x, e.y);
+      add(blooms, x, y, ((e.radius ?? 1) + 1.2) * size * (0.7 + 0.5 * p), color, 1.1 * (1 - p) * (1 - p));
+    }
+    for (const shot of this.shots) {
+      const color = SHOT_GLOW[shot.style];
+      if (!color) continue;
+      const p = (now - shot.start) / (shot.ms ?? SHOT_MS[shot.style]);
+      if (p < 0 || p >= 1) continue;
+      const [x, y] = at(shot.x0 + (shot.x1 - shot.x0) * p, shot.y0 + (shot.y1 - shot.y0) * p);
+      add(blooms, x, y, 1.1 * size, color, 0.8);
+    }
+    for (const m of this.muzzles) {
+      const age = now - m.start;
+      if (age < 0 || age > 140) continue;
+      const [x, y] = at(m.x, m.y);
+      add(blooms, x, y, 1.4 * size, SHOT_GLOW[m.style as ShotStyle] ?? '#ffd070', 0.7 * (1 - age / 140));
+    }
+    for (const u of s.units) {
+      if (u.hp <= 0 || (u.type !== UnitType.Phoenix && u.type !== UnitType.Mage)) continue;
+      const [x, y] = at(u.x, u.y);
+      add(blooms, x, y, (u.type === UnitType.Phoenix ? 2.2 : 0.9) * size, u.type === UnitType.Phoenix ? '#ff9a3c' : '#c06cff', 0.6 * flick(u.id, 160));
+    }
+
+    if (dark > 0.01) {
+      // Lit windows, towers and campfires, only worth drawing once the light goes.
+      const x0 = Math.floor(ox / size) - 2;
+      const y0 = Math.floor(oy / size) - 2;
+      const x1 = Math.ceil((ox + W) / size) + 2;
+      const y1 = Math.ceil((oy + H) / size) + 2;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const c = cellAt(s, x, y);
+          if (c < 0 || s.owner[c] === 0) continue;
+          const k = s.kind[c];
+          if (k === Kind.Tower || k === Kind.Farm || k === Kind.Rubble || isWall(k)) continue;
+          if (s.cutOff[c]) continue;
+          const px = x * size - ox + size / 2;
+          const py = y * size - oy + size / 2;
+          if (k === Kind.House) {
+            // Not every window is lit; some go dark late in the night.
+            const h = hash2(s.seed + 9001, c, 1);
+            if (h > 0.55 + 0.25 * (1 - dark)) continue;
+            add(lights, px, py, 1.25 * size, '#ffb950', 0.5);
+          } else if (isTower(k)) {
+            add(lights, px, py - size * 0.2, 2.2 * size, '#ffb054', 0.75 * flick(c, 110));
+          } else {
+            add(lights, px, py, 1.5 * size, '#ffd08a', 0.5);
+          }
+        }
+      }
+      for (const colony of s.colonies) {
+        if (!colony.alive) continue;
+        const tx = (colony.tower % s.width) + TOWER_SIZE / 2;
+        const ty = ((colony.tower / s.width) | 0) + TOWER_SIZE / 2;
+        const [x, y] = at(tx, ty);
+        add(lights, x, y, 4.5 * size, '#ffc870', 0.9);
+        add(lights, x, y, 2.4 * size, COLONY[(colony.id - 1) % COLONY.length].light, 0.45);
+      }
+      s.camps.forEach((camp) => {
+        if (!camp.alive) return;
+        const [x, y] = at((camp.cell % s.width) + 1, ((camp.cell / s.width) | 0) + 1);
+        add(lights, x, y, 3.2 * size, '#ff9a40', 0.9 * flick(camp.cell));
+      });
+
+      // The night itself: a dim colour over everything, with the lights added back in, laid
+      // over the scene by multiplying (so the lights reveal the colours underneath).
+      const scale = 4;
+      const lw = Math.ceil(W / scale);
+      const lh = Math.ceil(H / scale);
+      if (!this.lightMap || this.lightMap.width !== lw || this.lightMap.height !== lh) {
+        this.lightMap = document.createElement('canvas');
+        this.lightMap.width = lw;
+        this.lightMap.height = lh;
+        this.lightCtx = this.lightMap.getContext('2d') as CanvasRenderingContext2D;
+      }
+      const lg = this.lightCtx as CanvasRenderingContext2D;
+      lg.globalCompositeOperation = 'source-over';
+      lg.globalAlpha = 1;
+      lg.fillStyle = `rgb(${Math.round(day.r)}, ${Math.round(day.g)}, ${Math.round(day.b)})`;
+      lg.fillRect(0, 0, lw, lh);
+      lg.globalCompositeOperation = 'lighter';
+      for (const list of [lights, blooms]) {
+        for (const [x, y, r, color, a] of list) {
+          lg.globalAlpha = Math.min(1, a * dark * (list === blooms ? 1.3 : 1));
+          lg.drawImage(this.glow(color), (x - r) / scale, (y - r) / scale, (2 * r) / scale, (2 * r) / scale);
+        }
+      }
+      lg.globalAlpha = 1;
+      lg.globalCompositeOperation = 'source-over';
+      g.save();
+      g.imageSmoothingEnabled = true;
+      g.globalCompositeOperation = 'multiply';
+      g.drawImage(this.lightMap, 0, 0, lw, lh, 0, 0, lw * scale, lh * scale);
+      g.restore();
+    }
+
+    // Bloom: fire and magic shine a little by day, and blaze at night.
+    if (blooms.length > 0) {
+      g.save();
+      g.imageSmoothingEnabled = true;
+      g.globalCompositeOperation = 'lighter';
+      const strength = 0.22 + 0.3 * dark;
+      for (const [x, y, r, color, a] of blooms) {
+        g.globalAlpha = Math.min(1, a * strength);
+        const rr = r * 0.8;
+        g.drawImage(this.glow(color), x - rr, y - rr, 2 * rr, 2 * rr);
+      }
+      g.restore();
+    }
+  }
+
   private drawVignette(): void {
     const w = this.canvas.width;
     const h = this.canvas.height;
@@ -2956,34 +3274,23 @@ export class Renderer {
         break;
       }
       case 'spear': {
-        // A real spear flying the whole line, piercing everything on it: a faint wake, an
-        // ink-edged wooden shaft about a square long, and a broad iron head with a bright edge.
+        // A slim spear flying fast along the whole line, piercing everything on it: a short
+        // faint wake, a one-pixel wooden shaft about half a square long, and a small iron head.
         const [hx, hy] = along(p);
         const len = Math.hypot(ex - sx, ey - sy) || 1;
         const ux = (ex - sx) / len;
         const uy = (ey - sy) / len;
-        const shaft = Math.min(size * 1.1, p * len);
+        const shaft = Math.min(size * 0.6, p * len);
         const tx = hx - ux * shaft;
         const ty = hy - uy * shaft;
-        const [wx, wy] = along(Math.max(0, p - 0.35));
-        g.globalAlpha = 0.3;
+        const [wx, wy] = along(Math.max(0, p - 0.18));
+        g.globalAlpha = 0.25;
         this.pixelLine(wx, wy, tx, ty, half, PAL.paper);
         g.globalAlpha = 1;
-        this.pixelLine(tx, ty, hx, hy, z * 2, PAL.ink);
         this.pixelLine(tx, ty, hx, hy, z, PAL.trunk);
-        // The head: a leaf of iron, two pixels wide, just ahead of the shaft.
-        const nx = -uy;
-        const ny = ux;
-        for (let k = 0; k <= 3; k++) {
-          const wide = k === 1 || k === 2 ? 1 : 0;
-          const px = hx + ux * k * z;
-          const py = hy + uy * k * z;
-          g.fillStyle = PAL.ink;
-          g.fillRect(Math.round(px - z + nx * wide * z), Math.round(py - z + ny * wide * z), 2 * z, 2 * z);
-          g.fillRect(Math.round(px - z - nx * wide * z), Math.round(py - z - ny * wide * z), 2 * z, 2 * z);
-        }
-        for (let k = 0; k <= 3; k++) {
-          g.fillStyle = k === 3 ? '#ffffff' : PAL.stoneLight;
+        // The head: two pixels of iron with a bright tip.
+        for (let k = 0; k <= 2; k++) {
+          g.fillStyle = k === 2 ? '#ffffff' : PAL.stoneLight;
           g.fillRect(Math.round(hx + ux * k * z - half), Math.round(hy + uy * k * z - half), z, z);
         }
         break;

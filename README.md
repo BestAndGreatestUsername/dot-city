@@ -304,6 +304,9 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Buildings** come down in a rolling cloud of dust, and finish building with a ring of gold light and twinkling sparkles.
 - **A new age** sets off fireworks over your Center Tower.
 - **The world is alive:** cloud shadows drift slowly over the land, sunlight glints on lakes and rivers, and now and then a flock of birds crosses high overhead.
+- **Day and night:** a day lasts eight game minutes. Late in the afternoon the light turns gold, then night falls blue and dark, and the cities light up: windows glow (some go dark late at night), towers burn torches, Center Towers shine, campfires flicker. Lava, burning ground, magic, explosions and shots in flight glow at every hour, and blaze at night. Dawn comes up pink. It is only for looks; the menu's **DAY & NIGHT** switch keeps it midday, and is remembered.
+- **Soft ground:** coasts, lake shores, forest edges, the feet of ranges and the borders between biomes curve round their corners instead of stepping along the grid, with the beach and a line of foam following the curve. Meadows of lighter grass lie in soft, rounded patches. Mountain ranges stand on bare stony ground, so a range reads as one massif. Open water is one smooth sheet, darker out deep.
+- **Loading:** while the game loads, a little city fills in around its tower, so the page never shows half-built.
 - **Support units keep up:** monks, bearers and engineers follow the front of the army rather than waiting at home.
 - **Burning ground** flickers where napalm landed; **stunned** units have stars circling over their heads.
 - **Range outlines:** placing or hovering any building that reaches an area (Market, Granary, Harbor, Causeway Works, Terraformer, Power Plant and more) outlines exactly the squares it reaches.

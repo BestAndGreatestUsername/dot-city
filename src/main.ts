@@ -49,6 +49,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const canvas = $<HTMLCanvasElement>('view');
 const renderer = new Renderer(canvas, tuning);
+/** Day and night is a matter of taste, kept between games. */
+const DAYNIGHT_KEY = 'dot-city-daynight';
+renderer.dayNight = localStorage.getItem(DAYNIGHT_KEY) !== 'off';
 
 interface Tool {
   kind: number;
@@ -681,6 +684,7 @@ const edgeButton = $<HTMLButtonElement>('btn-edge');
 const rivalsButton = $<HTMLButtonElement>('btn-rivals');
 const attacksButton = $<HTMLButtonElement>('btn-attacks');
 const disastersButton = $<HTMLButtonElement>('btn-disasters');
+const dayNightButton = $<HTMLButtonElement>('btn-daynight');
 const levelButton = $<HTMLButtonElement>('btn-level');
 const LEVELS = ['EASY', 'NORMAL', 'HARD', 'BRUTAL', 'NIGHTMARE'];
 /** What each start flavour means for the player. */
@@ -1400,6 +1404,8 @@ function syncControls(): void {
   attacksButton.classList.toggle('on', settings.aiAttacks);
   disastersButton.textContent = `DISASTERS: ${settings.disasters ? 'ON' : 'OFF'}`;
   disastersButton.classList.toggle('on', settings.disasters);
+  dayNightButton.textContent = `DAY & NIGHT: ${renderer.dayNight ? 'ON' : 'OFF'}`;
+  dayNightButton.classList.toggle('on', renderer.dayNight);
   levelButton.textContent = `LEVEL: ${LEVELS[settings.level]}`;
   // The map: which kind is chosen, and what this game's map and start are like.
   $('btn-maptype').textContent = `MAP: ${settings.mapType === 'any' ? 'ANY' : MAP_NAMES[settings.mapType].toUpperCase()}`;
@@ -2222,6 +2228,15 @@ disastersButton.addEventListener('click', () => {
   settings.disasters = !settings.disasters;
   if (settings.disasters && !state.disastersOn) enableDisasters(state, tuning);
   if (!settings.disasters) state.disastersOn = false;
+  syncControls();
+});
+dayNightButton.addEventListener('click', () => {
+  renderer.dayNight = !renderer.dayNight;
+  try {
+    localStorage.setItem(DAYNIGHT_KEY, renderer.dayNight ? 'on' : 'off');
+  } catch {
+    // Private mode: it just will not be remembered.
+  }
   syncControls();
 });
 $('btn-maptype').addEventListener('click', () => {
