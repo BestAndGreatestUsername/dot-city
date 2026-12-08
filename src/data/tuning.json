@@ -242,7 +242,7 @@
       "cooldownSeconds": 1,
       "cap": 2,
       "spawnSeconds": 14,
-      "aura": 2.5,
+      "aura": 3,
       "auraDamage": 0.25,
       "auraSpeed": 0.15
     },

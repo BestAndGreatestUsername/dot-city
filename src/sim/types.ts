@@ -789,6 +789,8 @@ export interface Unit {
   spearReady?: number;
   /** Spearman: has thrown his only spear, and fights on bare-handed. */
   spent?: boolean;
+  /** Under one of its colony's banners this tick (hits harder and moves faster). */
+  inspired?: boolean;
   /** Knight: ticks spent moving since the last strike. */
   charge?: number;
   /** Bomber: the square it is flying to bomb (-1 = none chosen yet). */

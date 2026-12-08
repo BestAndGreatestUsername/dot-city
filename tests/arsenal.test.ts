@@ -509,6 +509,27 @@ describe('plazas, thorn walls and banners', () => {
     run(s, 20);
     expect(foe.hp).toBe(1000);
   });
+
+  it('on the attack, bearers and monks spread along the front instead of bunching behind the middle', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    s.colonies[0].counts[Kind.BannerHall] = 1;
+    // A deep column: eight ranks of six shields marching right.
+    const army: Unit[] = [];
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 6; y++) army.push(unit(s, 1, UnitType.Shield, 4.5 + x * 0.8, 3.2 + y * 1.1));
+    const bearers = [unit(s, 1, UnitType.Bearer, 3.5, 4.5), unit(s, 1, UnitType.Bearer, 3.5, 7.5)];
+    const monks = [unit(s, 1, UnitType.Monk, 3.0, 5.5), unit(s, 1, UnitType.Monk, 3.0, 6.5)];
+    run(s, 100);
+    const front = Math.max(...army.map((u) => u.x));
+    // The banners reach the very front of the column...
+    expect(army.filter((u) => u.x > front - 1).some((u) => u.inspired)).toBe(true);
+    for (const b of bearers) expect(b.x).toBeGreaterThan(front - 3);
+    for (const m of monks) expect(m.x).toBeGreaterThan(front - 3);
+    // ...and the two bearers, like the two monks, stand apart.
+    const apart = (a: Unit, b: Unit) => Math.hypot(a.x - b.x, a.y - b.y);
+    expect(apart(bearers[0], bearers[1])).toBeGreaterThan(2);
+    expect(apart(monks[0], monks[1])).toBeGreaterThan(2);
+  });
 });
 
 describe('the later ages: every new thing has its own job', () => {

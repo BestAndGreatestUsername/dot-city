@@ -764,6 +764,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
 
     // (Only colonies that have a Banner Hall can have a banner nearby: skip the search otherwise.)
     const banner = u.type !== UnitType.Bearer && colony.counts[Kind.BannerHall] > 0 && underBanner(s, t, blocks, u);
+    u.inspired = banner;
     const bearer = unitTuning(t, UnitType.Bearer);
     const baseDamage = def.damage * colony.mods.unitDamage * rallyMultiplier(s, blocks, u, def) * (banner ? 1 + (bearer.auraDamage ?? 0) : 1);
     const speed = def.speed * (banner ? 1 + (bearer.auraSpeed ?? 0) : 1);
@@ -1575,9 +1576,44 @@ function assignLane(s: GameState, u: Unit, victim: Colony): void {
 }
 
 /**
- * Monks and standard bearers keep with their army. A monk goes to the most hurt friend close by
- * (and heals on its own as it arrives); otherwise both stay a step behind the middle of the
- * nearest group of fighters. Returns false when no fighter of theirs is anywhere about.
+ * A support unit's fighter to shadow on the attack: well out towards the front, not far from it,
+ * no quicker than it can keep up with, and not one that another of its kind is already beside.
+ */
+function pickCharge(s: GameState, t: Tuning, u: Unit, isSupport: (o: Unit) => boolean, out: (o: { x: number; y: number }) => number): Unit | undefined {
+  const pace = unitTuning(t, u.type).speed * 1.6;
+  const reach = u.type === UnitType.Bearer ? (unitTuning(t, UnitType.Bearer).aura ?? 2.5) : (unitTuning(t, u.type).range ?? 2.5);
+  const spacing = reach * 1.6;
+  // Where the others of its kind are: beside the fighters they shadow (or where they stand).
+  const byId = new Map<number, Unit>();
+  for (const o of s.units) if (o.owner === u.owner) byId.set(o.id, o);
+  const kin: Unit[] = [];
+  for (const o of s.units) {
+    if (o === u || o.owner !== u.owner || o.type !== u.type || o.hp <= 0) continue;
+    const lead = o.buddy !== undefined ? byId.get(o.buddy) : undefined;
+    kin.push(lead && lead.hp > 0 ? lead : o);
+  }
+  let best: Unit | undefined;
+  let bestScore = -Infinity;
+  for (const o of s.units) {
+    if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || offGround(t, o.type)) continue;
+    if (o.type === UnitType.Hound || o.type === UnitType.Assassin || unitTuning(t, o.type).speed > pace) continue;
+    let score = out(o) - 0.3 * dist(s, u.x, u.y, o.x, o.y);
+    for (const k of kin) if (dist(s, k.x, k.y, o.x, o.y) < spacing) score -= 25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = o;
+    }
+  }
+  return best;
+}
+
+/**
+ * Monks and standard bearers keep with their army. On the attack each one shadows a fighter of
+ * its own near the front, a step behind it, picked away from the others of its kind, so banners
+ * and healing spread along the whole front line instead of piling up behind the middle of it.
+ * A monk breaks off for a badly hurt friend close by. Otherwise (on Hold, called out to defend)
+ * they stay a step behind the middle of the nearest group of fighters. Returns false when no
+ * fighter of theirs is anywhere about.
  */
 function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: Blocks, speed: number, alert: boolean): boolean {
   const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer || o.type === UnitType.Engineer;
@@ -1585,29 +1621,53 @@ function supportMove(s: GameState, t: Tuning, u: Unit, colony: Colony, blocks: B
   const homeX = (colony.tower % w0) + 1;
   const homeY = ((colony.tower / w0) | 0) + 1;
   const out = (o: { x: number; y: number }) => Math.hypot(deltaX(s, o.x, homeX), deltaY(s, o.y, homeY));
-  // On the attack, keep with the front: the group round a fighter well out from home, not the
-  // fresh recruits still standing at the barracks. Chosen again every couple of seconds.
-  let ax = u.x;
-  let ay = u.y;
   if (colony.order > 0) {
     let lead = u.buddy !== undefined && (s.tick + u.id) % 20 !== 0 ? s.units.find((o) => o.id === u.buddy && o.hp > 0) : undefined;
     if (!lead) {
-      let bestScore = -Infinity;
-      for (const o of s.units) {
-        if (o.owner !== u.owner || o.hp <= 0 || isSupport(o) || offGround(t, o.type)) continue;
-        const score = out(o) - 0.3 * dist(s, u.x, u.y, o.x, o.y);
-        if (score > bestScore) {
-          bestScore = score;
-          lead = o;
-        }
-      }
+      lead = pickCharge(s, t, u, isSupport, out);
       u.buddy = lead?.id;
     }
-    if (lead && out(lead) > out(u) + 4) {
-      ax = lead.x;
-      ay = lead.y;
+    if (lead) {
+      if (u.type === UnitType.Monk) {
+        // A badly hurt friend within a few steps comes first.
+        const def = unitTuning(t, u.type);
+        let patient: Unit | null = null;
+        let worst = 0.7;
+        forEachNearby(blocks, u.x, u.y, 4, (o) => {
+          if (o === u || o.owner !== u.owner || o.hp <= 0 || offGround(t, o.type) || dist(s, u.x, u.y, o.x, o.y) > 4) return;
+          const share = o.hp / unitMaxHp(t, colony, o.type);
+          if (share < worst) {
+            worst = share;
+            patient = o;
+          }
+        });
+        const p = patient as Unit | null;
+        if (p) {
+          if (dist(s, u.x, u.y, p.x, p.y) <= (def.range ?? 1) * 0.6) return true;
+          if (walkTo(s, t, u, p.x, p.y, speed, separation(s, blocks, u), 12)) return true;
+        }
+      }
+      // A step behind its fighter, on the side towards home.
+      const hx = deltaX(s, lead.x, homeX);
+      const hy = deltaY(s, lead.y, homeY);
+      const hl = Math.hypot(hx, hy) || 1;
+      let gx = lead.x + (hx / hl) * 1.1;
+      let gy = lead.y + (hy / hl) * 1.1;
+      for (let k = 0; k < 5; k++) {
+        const p = { x: gx, y: gy };
+        wrapPoint(s, p);
+        const c = cellOfPoint(s, p.x, p.y);
+        if (c >= 0 && passableFor(s, c, u.owner)) break;
+        gx += hx / hl;
+        gy += hy / hl;
+      }
+      const gap = dist(s, u.x, u.y, gx, gy);
+      if (gap <= 0.4) return true;
+      if (walkTo(s, t, u, gx, gy, speed * (gap > 4 ? 1.5 : 1.1), separation(s, blocks, u), 12)) return true;
     }
   } else u.buddy = undefined;
+  const ax = u.x;
+  const ay = u.y;
   let sx = 0;
   let sy = 0;
   let n = 0;

@@ -122,7 +122,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   bolt: 150,
   arrow: 220,
   ballista: 220,
-  spear: 260,
+  spear: 420,
   lightning: 170,
   cannon: 380,
   rock: 440,
@@ -1777,7 +1777,7 @@ export class Renderer {
       // A standard bearer's banner reaches the friends around it: show how far.
       if (u.type === UnitType.Bearer) {
         const aura = unitTuning(this.tuning, UnitType.Bearer).aura ?? 0;
-        const pulse = 0.18 + 0.08 * Math.sin(now / 300 + u.id);
+        const pulse = 0.26 + 0.1 * Math.sin(now / 300 + u.id);
         this.ring(cx, feet - z, aura * size, z, COLONY[(u.owner - 1) % COLONY.length].light, pulse);
       }
 
@@ -1819,6 +1819,16 @@ export class Renderer {
         g.globalAlpha = 0.85;
         g.drawImage(team.unitsFlash[look][facing], x, y - bob - lift, unitSize, unitSize);
         g.globalAlpha = 1;
+      }
+      if (u.inspired) {
+        // Under a banner: a small gold chevron floats over the head, glinting now and then.
+        const p = Math.max(1, Math.round(unitSize / 12));
+        const top = Math.round(y - bob - lift - 3 * p - (Math.floor(now / 400 + u.id) % 2) * p);
+        const mid = Math.round(cx - p / 2);
+        g.fillStyle = (now + u.id * 211) % 1800 < 120 ? '#ffffff' : PAL.gold;
+        g.fillRect(mid - p, top + p, p, p);
+        g.fillRect(mid, top, p, p);
+        g.fillRect(mid + p, top + p, p, p);
       }
       if ((u.slowUntil ?? 0) > s.tick) {
         // Frost: an icy tint and a glint of ice.
