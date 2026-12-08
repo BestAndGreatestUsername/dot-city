@@ -120,8 +120,12 @@ export const Kind = {
   Wharf: 100,
   /** Trains the beast native to the ground it stands on (see NATIVE in catalog.ts). */
   Lodge: 101,
+  // More premium wonders for the late game.
+  StormSpire: 102,
+  Colossus: 103,
+  Earthshaker: 104,
 } as const;
-export const KIND_COUNT = 102;
+export const KIND_COUNT = 105;
 
 /** The Center Tower is a 2x2 structure, so it is clearly the most important thing on the map. */
 export const TOWER_SIZE = 2;
@@ -280,6 +284,8 @@ export interface UnlockTuning {
   /** Tesla Coil, EMP Tower: how long a hit unit is stunned (machines: `mechStunSeconds`). */
   stunSeconds?: number;
   mechStunSeconds?: number;
+  /** Earthshaker: what its quake does to each enemy building in reach. */
+  quake?: number;
   /** Tesla Coil: coils this close arc to each other, zapping everyone between. */
   arcRange?: number;
   /** Napalm: how long the burning ground lasts, and damage per second to anyone in it. */
@@ -398,7 +404,9 @@ export interface Tuning {
     firstSeconds: number;
     everyMinSeconds: number;
     everyMaxSeconds: number;
-    volcano: { seconds: number; eruptEvery: number; reach: number; damage: number; radius: number; unitDamage: number; flightSeconds: number };
+    volcano: VolcanoTuning;
+    /** The volcano a fallen Titan wakes: fiercer and shorter, and it spares the Titan's colony. */
+    titanVolcano?: VolcanoTuning & { blast: number; blastUnits: number; blastRadius: number };
     tornado: { seconds: number; speed: number; radius: number; damage: number; unitDamage: number };
     hail: { seconds: number; radius: number; damage: number; unitDamage: number; slow: number };
     /** Biome storms: snow brings blizzards, desert sandstorms, marsh a poison miasma, autumn wildfires. */
@@ -663,6 +671,10 @@ export interface Tuning {
     spamSeconds?: number;
     spamRampSeconds?: number;
     spamMax?: number;
+    /** From this many seconds rivals reach for game enders (silos, nukes, titans, dragons, aircraft...), more each endgameRampSeconds, up to endgameMax. */
+    endgameSeconds?: number;
+    endgameRampSeconds?: number;
+    endgameMax?: number;
     /** A colony with this many attacking towers counts as fortified: rivals answer with siege. */
     fortifiedTowers: number;
     /** By difficulty: rivals' units' health and damage. */
@@ -1058,6 +1070,16 @@ export type Command =
   | { type: 'champion'; owner: number; choice: number };
 
 /** A warhead in flight, from a Missile Silo or a Nuke Silo. */
+export interface VolcanoTuning {
+  seconds: number;
+  eruptEvery: number;
+  reach: number;
+  damage: number;
+  radius: number;
+  unitDamage: number;
+  flightSeconds: number;
+}
+
 export interface Strike {
   owner: number;
   /** The colony it was fired at. */
@@ -1071,8 +1093,10 @@ export interface Strike {
   radius: number;
   damage: number;
   nuke: boolean;
-  /** A volcano's burning rock (owned by nobody: it hits everyone, units included). */
+  /** A volcano's burning rock (owned by nobody: it hits everyone, units included; a Titan's volcano spares its own colony). */
   meteor?: boolean;
+  /** A burning rock: what it does to each unit it lands on. */
+  unitDamage?: number;
 }
 
 /**
@@ -1128,6 +1152,8 @@ export interface Disaster {
   until: number;
   /** Volcano: its mountain square, and the tick of its next eruption. */
   cell?: number;
+  /** A fallen Titan's volcano: the colony whose Titan woke it. Its rocks spare that colony. */
+  owner?: number;
   next?: number;
   /** Wildfire: the squares burning now, and the tick each caught fire; and how many have burnt. */
   cells?: number[];
@@ -1188,9 +1214,10 @@ export type ShotStyle =
   | 'flare'
   | 'ion'
   | 'meteor';
-export type BlastStyle = 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
+export type BlastStyle = 'quake' | 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
 
 export type SimEvent =
+  | { type: 'eruption'; owner: number; x: number; y: number; radius: number }
   | { type: 'grow'; cell: number; owner: number; clearedForest: boolean; timber?: number }
   | { type: 'convert'; cell: number; owner: number; to: number }
   | { type: 'hit'; cell: number }

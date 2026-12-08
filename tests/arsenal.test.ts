@@ -941,3 +941,49 @@ describe('the AI uses its research', () => {
     }
   }, 300000);
 });
+
+describe('late-game wonders', () => {
+  it('a Storm Spire brings lightning down on the thickest crowd, leaping through it', () => {
+    const s = board();
+    place(s, 10, 5, 1, Kind.StormSpire);
+    const loner = unit(s, 2, UnitType.Shield, 13.5, 5.5, 10000);
+    const crowd: Unit[] = [];
+    for (let i = 0; i < 6; i++) crowd.push(unit(s, 2, UnitType.Shield, 20.5 + (i % 3) * 0.6, 4.5 + Math.floor(i / 3) * 0.8, 10000));
+    const events = defend(s, 1);
+    expect(crowd.filter((u) => u.hp < 10000).length).toBeGreaterThanOrEqual(5);
+    expect(events.filter((e) => e.type === 'shot' && e.style === 'lightning').length).toBeGreaterThanOrEqual(6);
+    expect(loner.hp).toBeLessThanOrEqual(10000);
+  });
+
+  it('an Earthshaker batters enemy buildings around it and knocks attackers flat, sparing its own', () => {
+    const s = board();
+    place(s, 12, 5, 1, Kind.Earthshaker);
+    const theirs = place(s, 18, 5, 2, Kind.Wall);
+    const ours = place(s, 14, 5, 1, Kind.Wall);
+    const foe = unit(s, 2, UnitType.Warrior, 16.5, 6.5, 1000);
+    const events = defend(s, 1);
+    expect(s.hp[theirs]).toBeLessThan(maxHealthAt(s, calm, theirs));
+    expect(s.hp[ours]).toBe(maxHealthAt(s, calm, ours));
+    expect(foe.hp).toBeLessThan(1000);
+    expect(foe.stunUntil ?? 0).toBeGreaterThan(s.tick);
+    expect(events.some((e) => e.type === 'blast' && e.style === 'quake')).toBe(true);
+  });
+
+  it('the Colossus earns gold for every house, and a city can have only one', () => {
+    const s = board();
+    const colony = s.colonies[0];
+    colony.unlocked.push(Kind.Colossus);
+    const c = place(s, 6, 5, 1, Kind.Colossus);
+    const spec = calm.unlockables.colossus;
+    colony.houses = 200;
+    expect(buildingYield(s, calm, c, 1, Kind.Colossus).gold).toBeCloseTo((spec.gold! + spec.per! * 200) * colony.mods.gold, 3);
+    colony.gold = 100000;
+    const open = at(6, 8);
+    s.owner[open] = 1;
+    s.kind[open] = Kind.House;
+    expect(applyCommand(s, calm, { type: 'convert', owner: 1, cell: open, to: Kind.Colossus }, [])).toBe(false);
+    // (Only because it already has one.)
+    colony.counts[Kind.Colossus] = 0;
+    expect(applyCommand(s, calm, { type: 'convert', owner: 1, cell: open, to: Kind.Colossus }, [])).toBe(true);
+  });
+});

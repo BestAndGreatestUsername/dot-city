@@ -37,8 +37,8 @@ export function enableDisasters(s: GameState, t: Tuning): void {
 }
 
 export function stepDisasters(s: GameState, t: Tuning, events: SimEvent[]): void {
-  if (!s.disastersOn) return;
-  if (s.tick >= s.nextDisaster) {
+  // (A fallen Titan's volcano erupts even in a game without natural disasters.)
+  if (s.disastersOn && s.tick >= s.nextDisaster) {
     startDisaster(s, t, events);
     const d = t.disasters;
     s.nextDisaster = s.tick + Math.round((d.everyMinSeconds + nextFloat(s) * (d.everyMaxSeconds - d.everyMinSeconds)) * t.tickRate);
@@ -257,20 +257,43 @@ function nearestMountain(s: GameState, x: number, y: number, reach: number): num
   return best;
 }
 
+/**
+ * A fallen Titan wakes a volcano where it lies: a blast that flattens its enemies around it, then
+ * half a minute of burning rocks raining down on everything near that is not its own colony's.
+ */
+export function wakeVolcano(s: GameState, t: Tuning, x: number, y: number, owner: number, events: SimEvent[]): void {
+  const v = t.disasters.titanVolcano;
+  if (!v) return;
+  const cell = cellAt(s, Math.floor(x), Math.floor(y));
+  if (cell < 0) return;
+  const r = Math.ceil(v.blastRadius);
+  for (let cy = Math.floor(y) - r; cy <= Math.floor(y) + r; cy++) {
+    for (let cx = Math.floor(x) - r; cx <= Math.floor(x) + r; cx++) {
+      const c = cellAt(s, cx, cy);
+      if (c < 0 || s.owner[c] === 0 || s.owner[c] === owner) continue;
+      const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y);
+      if (d <= v.blastRadius) damageCell(s, t, c, v.blast * (1 - (0.5 * d) / v.blastRadius), events);
+    }
+  }
+  for (const u of s.units) if (u.hp > 0 && u.owner !== owner && dist(s, x, y, u.x, u.y) <= v.blastRadius) u.hp -= v.blastUnits;
+  s.disasters.push({ kind: 'volcano', x: (cell % s.width) + 0.5, y: ((cell / s.width) | 0) + 0.5, cell, owner, start: s.tick, until: s.tick + Math.round(v.seconds * t.tickRate), next: s.tick + Math.round(t.tickRate * 0.8), radius: v.reach });
+  events.push({ type: 'eruption', owner, x, y, radius: v.blastRadius });
+}
+
 /** A volcano lobs a burning rock every few seconds onto a random square within its reach. */
 function stepVolcano(s: GameState, t: Tuning, d: Disaster): void {
   if (s.tick < (d.next ?? 0)) return;
-  const v = t.disasters.volcano;
+  const v = (d.owner ? t.disasters.titanVolcano : undefined) ?? t.disasters.volcano;
   d.next = s.tick + Math.round(v.eruptEvery * t.tickRate * (0.6 + nextFloat(s) * 0.8));
-  // Two or three rocks at a time.
-  const rocks = 2 + nextInt(s, 2);
+  // Two or three rocks at a time (three or four from a Titan's volcano).
+  const rocks = 2 + nextInt(s, 2) + (d.owner ? 1 : 0);
   for (let i = 0; i < rocks; i++) {
     const angle = nextFloat(s) * Math.PI * 2;
     const far = 2 + nextFloat(s) * (v.reach - 2);
     const p = { x: d.x + Math.cos(angle) * far, y: d.y + Math.sin(angle) * far };
     wrapPoint(s, p);
     s.strikes.push({
-      owner: 0,
+      owner: d.owner ?? 0,
       victim: 0,
       x0: d.x,
       y0: d.y,
@@ -280,6 +303,7 @@ function stepVolcano(s: GameState, t: Tuning, d: Disaster): void {
       land: s.tick + Math.round(v.flightSeconds * t.tickRate * (0.8 + nextFloat(s) * 0.4)),
       radius: v.radius,
       damage: v.damage,
+      unitDamage: v.unitDamage,
       nuke: false,
       meteor: true,
     });

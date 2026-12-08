@@ -33,6 +33,8 @@ export function costOf(s: GameState, t: Tuning, owner: number, kind: number): nu
 /** Affordable, and (for buildings research unlocks) already unlocked. */
 export function canAfford(s: GameState, t: Tuning, owner: number, kind: number): boolean {
   const colony = s.colonies[owner - 1];
+  // A wonder is one of a kind: one per city.
+  if (kind === Kind.Colossus && colony.counts[kind] > 0) return false;
   return !isLocked(colony, kind) && colony.gold >= costOf(s, t, owner, kind);
 }
 
@@ -188,6 +190,9 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.Academy:
     case Kind.GreatLibrary:
       return { gold: 0, science: spec.science ?? 0 };
+    case Kind.Colossus:
+      // A wonder the whole city pays homage to: gold for every house it has.
+      return { gold: (spec.gold ?? 0) + per * colony.houses, science: 0 };
     case Kind.Granary:
       return { gold: per * kindAround(s, cell, owner, spec.radius ?? 1, Kind.Farm), science: 0 };
     case Kind.Exchange: {

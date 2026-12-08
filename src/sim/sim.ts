@@ -40,6 +40,8 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     if (!buildingTuning(t, cmd.to) || !canConvertTo(s, cmd.owner, cmd.cell, cmd.to)) return false;
     // Buildings that research unlocks cannot be built before they are unlocked.
     if (isLocked(colony, cmd.to)) return false;
+    // A wonder is one of a kind: one per city.
+    if (cmd.to === Kind.Colossus && colony.counts[cmd.to] > 0) return false;
     const cost = costOf(s, t, cmd.owner, cmd.to);
     if (colony.gold < cost) return false;
     colony.gold -= cost;

@@ -29,7 +29,7 @@
 import { ATTACKING, ECONOMY, isAttacking, isLocked, isWall, PRODUCERS, PRODUCES, SCIENCE, SHORE, towerRange, unitTuning, unlockTuning } from './catalog';
 import { buildingTuning, buildingYield, canAfford, costOf, terrainAround, terrainWithin } from './economy';
 import { towerMaxHealth } from './health';
-import { researchOption } from './research';
+import { endgame, GAME_ENDERS, researchOption } from './research';
 import { nextFloat, nextInt } from './rng';
 import { colonySize, isGrowable, ownFarmNeighbours } from './state';
 import { inCoalition, massing } from './coalition';
@@ -56,6 +56,8 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.Marksman]: 0.6,
   [Kind.Railgun]: 0.6,
   [Kind.IonCannon]: 0.2,
+  [Kind.StormSpire]: 0.2,
+  [Kind.Earthshaker]: 0.15,
   [Kind.Watchtower]: 0.7,
   [Kind.Mortar]: 0.6,
   [Kind.Tesla]: 0.6,
@@ -67,6 +69,9 @@ const DEFENCE_MIX: Record<number, number> = {
   [Kind.Volley]: 0.7,
   [Kind.DreadTotem]: 0.3,
 };
+
+/** Buildings that end games: a rival past the hour mark keeps adding them. */
+const ENDER_KINDS: number[] = [Kind.NukeSilo, Kind.MissileSilo, Kind.IonCannon, Kind.StormSpire, Kind.Earthshaker, Kind.TitanVault, Kind.DragonRoost, Kind.Airfield, Kind.Helipad, Kind.MechBay];
 
 /** How the AI spreads its army over the buildings it has unlocked. */
 const ARMY_MIX: Record<number, number> = {
@@ -118,6 +123,7 @@ const ECONOMY_MIX: Record<number, number> = {
   [Kind.OilDerrick]: 0.6,
   [Kind.Mall]: 0.6,
   [Kind.Harbor]: 0.8,
+  [Kind.Colossus]: 0.3,
 };
 const SCIENCE_MIX: Record<number, number> = {
   [Kind.Library]: 1,
@@ -1032,6 +1038,10 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
   const wharf = !isLocked(colony, Kind.Wharf) && colony.counts[Kind.Wharf] < 2 ? [{ kind: Kind.Wharf, cell: -2 }] : [];
   const economyOrder = [...economy, ...wharf];
 
+  // Deep into a long game: the game enders it has unlocked.
+  const late = endgame(s, t);
+  const enders = late > 0 ? ENDER_KINDS.filter((k) => !isLocked(colony, k)) : [];
+
   const slots: Slot[] = [
     { weight: 1, want: Math.floor(size * Math.min(0.42, a.farmShare * (style.farmScale ?? 1))), have: colony.counts[Kind.Farm], kinds: [Kind.Farm], place: () => bestFarmCell(v) },
     {
@@ -1120,6 +1130,14 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
       have: colony.counts[Kind.ShieldGen],
       kinds: [Kind.ShieldGen],
       place: (k) => bestSupportCell(v, k),
+    },
+    {
+      // Past the hour mark: the game enders it has, again and again, saving up for them.
+      weight: late > 0 ? 0.7 + 0.25 * late : 0,
+      want: late > 0 ? enders.length * (1 + Math.floor(late)) : 0,
+      have: sumCounts(colony, enders),
+      kinds: byShortage(t, colony, Object.fromEntries(enders.map((k) => [k, 1]))),
+      place: (k) => (k === Kind.MissileSilo || k === Kind.NukeSilo ? bestInnerCell(v) : bestSupportCell(v, k)),
     },
     {
       weight: 0.6,
@@ -1243,7 +1261,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
  * The index of the option the AI takes: whatever its doctrine wants most; failing that, a new
  * building before a modifier.
  */
-export function pickResearch(offer: string[], colony?: Colony): number {
+export function pickResearch(offer: string[], colony?: Colony, late = 0): number {
   const taste = colony ? doctrineOf(colony).research : {};
   let best = 0;
   let bestScore = -Infinity;
@@ -1254,7 +1272,9 @@ export function pickResearch(offer: string[], colony?: Colony): number {
     // Anti-Air only turns up once someone flies: then it is wanted badly.
     const bonus = id === 'aa' ? 4 : (taste[id] ?? 1);
     // Boxed in: growing again comes before anything else.
-    const score = id === 'restart' ? 100 : option.kind === 'modifier' ? 2 * (1 + (bonus - 1) / 2) : 3 * bonus;
+    // Deep into a long game, game enders win out more and more.
+    const ender = late > 0 && GAME_ENDERS.includes(id) ? 1 + 1.5 * late : 1;
+    const score = id === 'restart' ? 100 : option.kind === 'modifier' ? 2 * (1 + (bonus - 1) / 2) : 3 * bonus * ender;
     if (score > bestScore) {
       bestScore = score;
       best = i;
@@ -1517,7 +1537,7 @@ export function aiCommands(s: GameState, t: Tuning): Command[] {
     if (!colony.alive) continue;
     stepCampaign(s, t, colony);
     // D19: the AI drafts from the same pool by the same rules. It takes an offer as soon as it has one.
-    if (colony.offer) commands.push({ type: 'research', owner: id, choice: pickResearch(colony.offer, colony) });
+    if (colony.offer) commands.push({ type: 'research', owner: id, choice: pickResearch(colony.offer, colony, endgame(s, t)) });
     if ((s.tick + id * 7) % interval === 0) {
       const command = decide(s, t, colony);
       if (command) commands.push(command);

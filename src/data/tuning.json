@@ -475,30 +475,30 @@
       "flamer": true
     },
     "titan": {
-      "hp": 1500,
-      "speed": 0.5,
-      "damage": 70,
-      "cooldownSeconds": 2.4,
+      "hp": 4000,
+      "speed": 0.6,
+      "damage": 130,
+      "cooldownSeconds": 2,
       "cap": 1,
       "spawnSeconds": 90,
-      "armor": 0.5,
+      "armor": 0.35,
       "siege": 2,
-      "splash": 1.6,
+      "splash": 2.4,
       "crush": true,
-      "mountains": 6
+      "mountains": 10
     },
     "dragon": {
-      "hp": 1500,
-      "speed": 0.9,
-      "damage": 55,
-      "cooldownSeconds": 2.2,
+      "hp": 3000,
+      "speed": 1,
+      "damage": 95,
+      "cooldownSeconds": 1.8,
       "cap": 1,
       "spawnSeconds": 80,
-      "range": 2.5,
+      "range": 3,
       "hunt": 9,
-      "splash": 1.5,
+      "splash": 2.2,
       "flies": true,
-      "armor": 0.7
+      "armor": 0.5
     },
     "warlord": {
       "hp": 700,
@@ -749,6 +749,9 @@
     "spamSeconds": 1800,
     "spamRampSeconds": 600,
     "spamMax": 4,
+      "endgameSeconds": 3600,
+      "endgameRampSeconds": 1200,
+      "endgameMax": 3,
     "fortifiedTowers": 15,
     "graceSeconds": 100,
     "grudgeSeconds": 180,
@@ -1334,6 +1337,32 @@
       "health": 220,
       "science": 4.5
     },
+    "stormspire": {
+      "cost": 1300,
+      "health": 280,
+      "range": 13,
+      "damage": 110,
+      "cooldownSeconds": 4,
+      "jumps": 9,
+      "jumpRange": 3,
+      "falloff": 0.92
+    },
+    "colossus": {
+      "cost": 1100,
+      "health": 260,
+      "gold": 2,
+      "per": 0.012
+    },
+    "earthshaker": {
+      "cost": 1600,
+      "health": 320,
+      "range": 11,
+      "damage": 90,
+      "quake": 150,
+      "cooldownSeconds": 14,
+      "stunSeconds": 2.5,
+      "mechStunSeconds": 2.5
+    },
     "dock": {
       "cost": 110,
       "health": 90
@@ -1343,7 +1372,7 @@
       "health": 130
     },
     "drydock": {
-      "cost": 420,
+      "cost": 850,
       "health": 200
     },
     "wharf": {
@@ -1404,6 +1433,18 @@
       "radius": 1.4,
       "unitDamage": 40,
       "flightSeconds": 2
+    },
+    "titanVolcano": {
+      "seconds": 30,
+      "eruptEvery": 1.6,
+      "reach": 7,
+      "damage": 170,
+      "radius": 1.6,
+      "unitDamage": 70,
+      "flightSeconds": 1.6,
+      "blast": 320,
+      "blastUnits": 220,
+      "blastRadius": 3.2
     },
     "tornado": {
       "seconds": 26,

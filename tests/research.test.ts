@@ -5,7 +5,7 @@ import { costOf, goldPerSecond, sciencePerSecond } from '../src/sim/economy';
 import { growthFactor, sprawlFactor } from '../src/sim/growth';
 import { damageCell, maxHealthAt, towerMaxHealth } from '../src/sim/health';
 import { refreshLinks } from '../src/sim/link';
-import { RESEARCH, defaultMods, isIncomeOption, nextThreshold, openTier, rerollCost, researchOption, rollOffer } from '../src/sim/research';
+import { GAME_ENDERS, RESEARCH, defaultMods, isIncomeOption, nextThreshold, offerPool, openTier, rerollCost, researchOption, rollOffer } from '../src/sim/research';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
 import { Kind, UnitType, type GameState, type SimEvent, type Tuning } from '../src/sim/types';
@@ -465,6 +465,39 @@ describe('modifiers', () => {
 });
 
 describe('the AI researches too (D19)', () => {
+  it('past the hour mark, rivals turn up game enders more and more, whatever their age, and take them', () => {
+    const s = createGame({ seed: 5, model: 'local', colonies: 3, tuning, bots: [2, 3] });
+    const bot = s.colonies[1];
+    const player = s.colonies[0];
+    bot.age = 1;
+    player.age = 1;
+    const enders = (c: typeof bot) => offerPool(calm, c, s).filter((o) => GAME_ENDERS.includes(o.id)).length;
+    const before = enders(bot);
+    const share = (minutes: number) => {
+      s.tick = minutes * 60 * calm.tickRate;
+      let hits = 0;
+      let all = 0;
+      for (let i = 0; i < 400; i++) {
+        for (const id of rollOffer(s, calm, bot, true)) {
+          all++;
+          if (GAME_ENDERS.includes(id)) hits++;
+        }
+      }
+      return hits / all;
+    };
+    expect(share(30)).toBeLessThan(0.05);
+    s.tick = 61 * 60 * calm.tickRate;
+    expect(enders(bot)).toBeGreaterThan(before);
+    // The player's own draws are untouched.
+    expect(enders(player)).toBe(before);
+    const early = share(62);
+    const late = share(110);
+    expect(late).toBeGreaterThan(early);
+    expect(late).toBeGreaterThan(0.3);
+    // And it takes one when offered.
+    expect(pickResearch(['ballista', 'titans'], bot, 2)).toBe(1);
+  });
+
   it('takes a new building over a modifier', () => {
     expect(pickResearch(['march', 'ballista'])).toBe(1);
     expect(pickResearch(['ballista', 'march'])).toBe(0);

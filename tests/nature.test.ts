@@ -68,6 +68,46 @@ describe('the Titan', () => {
     expect(events.some((e) => e.type === 'terrain')).toBe(true);
   });
 
+  it('wakes a volcano where it falls: it erupts on its enemies, and spares its own side', () => {
+    const s = board();
+    const wall = (x: number, y: number, owner: number) => {
+      const c = at(x, y);
+      s.kind[c] = Kind.Wall;
+      s.owner[c] = owner;
+      s.colonies[owner - 1].buildings++;
+      s.colonies[owner - 1].counts[Kind.Wall]++;
+      s.hp[c] = maxHealthAt(s, calm, c);
+      s.vigor[c] = 1;
+      refreshAround(s, c);
+      return c;
+    };
+    const theirs = [wall(23, 5, 2), wall(23, 4, 2), wall(23, 6, 2), wall(17, 5, 2)];
+    const ours = [wall(16, 5, 1), wall(16, 4, 1), wall(24, 5, 1)];
+    const foe = unit(s, 2, UnitType.Shield, 22.5, 7.5, 100000);
+    const friend = unit(s, 1, UnitType.Shield, 18.5, 7.5, 100000);
+    const titan = unit(s, 1, UnitType.Titan, 20.5, 5.5);
+    titan.hp = 0;
+    const events: SimEvent[] = [];
+    step(s, calm, events);
+    expect(events.some((e) => e.type === 'eruption' && e.owner === 1)).toBe(true);
+    expect(s.disasters.some((d) => d.kind === 'volcano' && d.owner === 1)).toBe(true);
+    const seconds = calm.disasters.titanVolcano!.seconds;
+    for (let i = 0; i < seconds * calm.tickRate; i++) {
+      // Hold everyone still, so only the volcano does anything.
+      foe.x = 22.5;
+      foe.y = 7.5;
+      friend.x = 18.5;
+      friend.y = 7.5;
+      step(s, calm, events);
+    }
+    expect(s.disasters.some((d) => d.owner === 1)).toBe(false);
+    expect(foe.hp).toBeLessThan(100000);
+    expect(friend.hp).toBe(100000);
+    const hurt = (c: number) => s.kind[c] !== Kind.Wall || s.hp[c] < maxHealthAt(s, calm, c);
+    expect(theirs.filter(hurt).length).toBeGreaterThan(0);
+    for (const c of ours) expect(hurt(c)).toBe(false);
+  });
+
   it('never closes a gap: a one-square pass through a ridge stays open', () => {
     const s = board();
     // A ridge across the whole board with a single gap at (20, 5).

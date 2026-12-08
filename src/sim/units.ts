@@ -32,6 +32,7 @@ import { defaultMods } from './research';
 import { nextInt } from './rng';
 import { fireShell, FLIGHT_TICKS } from './shells';
 import { raiseMountains } from './terrain';
+import { wakeVolcano } from './disasters';
 import { groundFor, orderCode, passableFor, solidFor, targetStands, terrainSpeed } from './nav';
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
@@ -2557,7 +2558,7 @@ export function mostValuableBuilding(s: GameState, t: Tuning, owner: number): nu
   return best;
 }
 
-/** Drop every unit that died this tick. A fallen Titan turns to mountains where it lies. */
+/** Drop every unit that died this tick. A fallen Titan turns to a volcano where it lies. */
 export function removeDeadUnits(s: GameState, events: SimEvent[], t?: Tuning): void {
   let keep = 0;
   const titans: Unit[] = [];
@@ -2573,5 +2574,11 @@ export function removeDeadUnits(s: GameState, events: SimEvent[], t?: Tuning): v
   for (const u of titans) {
     const raised = raiseMountains(s, u.x, u.y, (t ? unitTuning(t, UnitType.Titan).mountains : undefined) ?? 6, events);
     if (raised.length > 0) events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.2, style: 'terrain' });
+    // ...and erupts: a blast, then burning rocks raining on its enemies around it.
+    // (The crater sits on the peak nearest where it fell.)
+    const peak = raised[0];
+    const vx = peak !== undefined ? (peak % s.width) + 0.5 : u.x;
+    const vy = peak !== undefined ? ((peak / s.width) | 0) + 0.5 : u.y;
+    if (t && u.owner > 0) wakeVolcano(s, t, vx, vy, u.owner, events);
   }
 }

@@ -74,6 +74,7 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.Exchange, name: 'EXCHANGE', label: 'Stock Exchange' },
       { kind: Kind.OilDerrick, name: 'OIL', label: 'Oil Derrick' },
       { kind: Kind.Mall, name: 'MALL', label: 'Shopping Mall' },
+      { kind: Kind.Colossus, name: 'COLOSSUS', label: 'Colossus' },
       { kind: Kind.Harbor, name: 'HARBOR', label: 'Harbor' },
       { kind: Kind.Wharf, name: 'WHARF', label: 'Wharf' },
       { kind: Kind.Causeway, name: 'CAUSEWAY', label: 'Causeway Works' },
@@ -137,6 +138,8 @@ const TABS: Array<{ id: Category; name: string; key: string; tools: Tool[] }> = 
       { kind: Kind.DreadTotem, name: 'TOTEM', label: 'Dread Totem' },
       { kind: Kind.NukeSilo, name: 'NUKE', label: 'Nuke Silo' },
       { kind: Kind.IonCannon, name: 'ION', label: 'Ion Cannon' },
+      { kind: Kind.StormSpire, name: 'STORM', label: 'Storm Spire' },
+      { kind: Kind.Earthshaker, name: 'QUAKE', label: 'Earthshaker' },
     ],
   },
   {
@@ -225,6 +228,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Archive]: 'Makes science, more for each discovery you have made.',
   [Kind.DataCenter]: 'Makes lots of science. Next to a Power Plant (a modern money building) it makes 50% more.',
   [Kind.GreatLibrary]: 'PREMIUM. A wonder: makes a flood of science.',
+  [Kind.Colossus]: 'PREMIUM. A golden wonder: gold for every house you have. One per city.',
   // Towers
   [Kind.Crossbow]: 'Shoots the nearest enemy.',
   [Kind.Ballista]: 'Long range. Big bolts at the toughest enemy in reach.',
@@ -246,6 +250,8 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.SAM]: 'Homing missiles. Aircraft first, then ground troops.',
   [Kind.EMP]: 'Every so often, stuns every nearby attacker. Machines stay down longer.',
   [Kind.IonCannon]: 'PREMIUM. A beam from orbit hits the toughest enemy and everything near it.',
+  [Kind.StormSpire]: 'PREMIUM. Calls lightning down on the thickest crowd of attackers, leaping through up to ten.',
+  [Kind.Earthshaker]: 'PREMIUM. Every so often it shakes the ground: enemy buildings around it are battered, attackers knocked flat.',
   // Tower helpers
   [Kind.Bell]: 'Nearby towers reload 40% faster.',
   [Kind.Shrine]: 'Heals your buildings and troops nearby.',
@@ -510,7 +516,7 @@ function playEvents(): void {
         break;
       }
       case 'blast': {
-        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build', meteor: 'boom' };
+        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build', meteor: 'boom', quake: 'collapse' };
         sound.play(names[e.style], 1, { x: e.x, y: e.y }, ear);
         break;
       }
@@ -911,6 +917,12 @@ function noteEvents(): void {
       const info = modeInfo(tuning, state.mode);
       if (e.owner === PLAYER) showEnd(true, 'VICTORY', `${info.name}: you ${e.reason}.`);
       else showEnd(false, 'DEFEAT', `${info.name}: ${colonyName(e.owner)} ${e.reason}.`);
+      continue;
+    }
+    if (e.type === 'eruption') {
+      const whose = e.owner === PLAYER ? 'YOUR' : `${colonyName(e.owner).toUpperCase()}'S`;
+      showToast(`${whose} TITAN FELL: A VOLCANO ERUPTS!`, e.owner !== PLAYER, [e.x, e.y]);
+      sound.play('boom');
       continue;
     }
     if (e.type === 'disaster') {
@@ -1339,6 +1351,8 @@ function statsFor(kind: number): string[] {
   if (kind === Kind.Tesla && spec) out.push('PIERCES ARMOUR', `ARCS ${spec.arcRange} TO OTHER COILS`);
   if (kind === Kind.Napalm && spec) out.push(`BURNS ${spec.burnDps}/S FOR ${spec.burnSeconds}S`);
   if (kind === Kind.SAM && spec) out.push(`x${spec.vsAir} VS AIRCRAFT`);
+  if (kind === Kind.StormSpire && spec) out.push(`LEAPS THROUGH ${(spec.jumps ?? 0) + 1}`, 'HITS AIRCRAFT');
+  if (kind === Kind.Earthshaker && spec) out.push(`${spec.quake} TO EVERY BUILDING`, `STUN ${spec.stunSeconds}S`);
   if (kind === Kind.EMP && spec) out.push(`STUN ${spec.stunSeconds}S (MACHINES ${spec.mechStunSeconds}S)`);
   if (kind === Kind.ShieldGen && spec) out.push(`-${Math.round((1 - (spec.shield ?? 1)) * 100)}% DAMAGE`, 'STOPS MISSILES', `NUKES -${Math.round((1 - (spec.nukeShield ?? 1)) * 100)}%`, `REACH ${spec.radius}`);
   if (kind === Kind.Watchtower && spec) out.push(`LIT FOES TAKE +${Math.round((spec.markBonus ?? 0) * 100)}%`);

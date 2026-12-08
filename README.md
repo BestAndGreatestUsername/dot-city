@@ -134,6 +134,8 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Teleport Tower | research (Modern) | Every 9 seconds it grabs the nearest group of attackers and flings them 14 to 22 squares away from your city, dazed for 3 seconds, always onto ground they can walk back from (never an island or behind rock). |
 | Marksman Tower | research (Gunpowder) | Range 8, armour-piercing; picks off the back line first (monks, bearers, sappers, mages, catapults, artillery). |
 | Radar | research (Industrial) | Every tower within 3 squares reaches 2 squares further. |
+| Storm Spire | **premium** research (Industrial) | 1300 gold. Range 13. Every 4 seconds lightning comes down out of the sky on the thickest crowd of attackers (aircraft included), 110 damage, and leaps on through up to nine more of them. |
+| Earthshaker | **premium** research (Modern) | 1600 gold. Every 14 seconds the ground heaves for 11 squares around it: every enemy building in reach takes up to 150 damage (Center Towers excepted), every attacker on the ground takes 90 and is knocked flat for 2.5 seconds. |
 | Ion Cannon | **premium** research (Modern) | 1500 gold, 420 health. Range 16. Every 9 seconds it locks on to the toughest enemy in reach (four brackets spin in round it while a sighting laser flickers down), then a crackling beam from orbit slams down: 900 damage through any armour, and most of that to everything within 2.8 squares. The ground shakes and is left scorched. |
 | Railgun | research (Modern) | A slug through every enemy unit in a straight line, 10 squares long, armour and all. |
 | Nuke Silo | **rare** research (Modern) | Every 150 seconds a nuclear warhead flattens everything within 4 squares of a random building of the colony you attack, armies included (the Center Tower only takes a share). 900 gold. |
@@ -175,6 +177,7 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |
+| Colossus | **premium** research (Gunpowder) | 1100 gold, one per city. A golden wonder: 2 gold/s, plus 0.012 gold/s for every house you have. |
 | Great Library | **premium** research (Gunpowder) | 900 gold. A wonder of learning: 4.5 science/s anywhere (more than four Academies for the same gold, on one square). |
 | Plaza | research | Your city grows 2.5 times as fast within 3 squares of it: steer where it spreads. |
 | Granary | research (Medieval) | +0.06 gold/s for every farm of yours within 2 squares. |
@@ -217,10 +220,10 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Spear Hall | Spearman | The line-breaker | Carries one spear: hurls it at the first enemy building in reach (or when first struck), piercing every building in a straight line, then fights on bare-handed. | Poor against units: weak melee, and the spear only grazes them. One throw each. |
 | Stable | Knight | The hunter | Spots enemy units from 6 squares and rides them down; a charge hits three times as hard. | Poor against buildings. |
 | Siege Workshop | Catapult | The artillery | Boulders at buildings from 6 squares, beyond crossbow range. | Never fights units. |
-| Monastery | Monk | The healer | Keeps with the army, a step behind the middle of it, and goes to whoever is hurt most; heals 6 health a second to everyone around it (a green +N shows how much). | Never fights. |
+| Monastery | Monk | The healer | On the attack each monk shadows a fighter of its own near the front, spread out from the other monks, and breaks off for anyone badly hurt close by; heals 6 health a second to everyone around it (a green +N shows how much). | Never fights. |
 | Powder House | Sapper | The demolisher | The only unit that can blast a way through mountains, and it blasts any ridge in its path rather than walking round; blows apart the squares it reaches. | Dies doing it. |
 | Giant's Lair | Giant | The juggernaut | Its stomp hits every enemy around it and crushes the buildings too. | One at a time; slow. |
-| Banner Hall | Standard Bearer | The inspiration | Marches just behind the army, each bearer in a spot of its own so the banners cover the whole line; every unit within 2.5 squares of a banner hits 25% harder and moves 15% faster. On Hold it rests at home until intruders come. | Never fights. |
+| Banner Hall | Standard Bearer | The inspiration | On the attack each bearer shadows a fighter of its own near the front, spread out from the other bearers, so the banners cover the whole front line; every unit within 3 squares of a banner hits 25% harder and moves 15% faster, and wears a small gold chevron over its head. On Hold it rests at home until intruders come. | Never fights. |
 | Ram Works | Battering Ram | The wall-breaker | Armoured (takes half damage); smashes buildings three times as hard. | Never fights units; slow. |
 | Arcane Hall | Mage | The artillery mage | Fireballs from 3.5 squares that burst over a whole group of enemy units. | Fragile; barely scratches buildings. |
 | Thieves' Guild | Assassin | The infiltrator | Enemy towers cannot see it until it is 1.5 squares away: it slips past defences. Fast, deadly up close. | Fragile once spotted. |
@@ -232,8 +235,8 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 | Golem Forge | Golem | The rock | 580 health, takes half of every blow, and mends 6 health a second even in battle. | One at a time; very slow. |
 | Elephant Pen | War Elephant | The trampler | Armoured, and tramples every enemy it walks through. | Big and slowish; pricey. |
 | Armory | Juggernaut | The unstoppable | Plate armour (takes 40%), draws tower fire like a shield, and nothing slows, stuns, frightens or dazes it. | Slow; hits modestly. |
-| Dragon Roost | Dragon | The scourge (premium) | Medieval, 1000 gold: 1100 health; flies over walls, water and mountains and breathes fire that scorches every enemy unit and building where it lands, leaving the ground burning. Over an enemy city it sets the Center Tower ablaze. | One at a time; very dear; AA, SAM and Center Towers can shoot it down. |
-| Titan Vault | Titan | The colossus (premium) | Modern, 1200 gold: 1500 health, takes half of every blow, and its stomp crushes every enemy and building around it. Where it falls, up to 6 squares of mountain rise; a square only turns to rock if that cuts nobody off, so no path is ever closed. | One at a time; very slow; very dear. |
+| Dragon Roost | Dragon | The scourge (premium) | Medieval, 1000 gold: 3000 health, takes half of every blow; flies over walls, water and mountains and breathes fire (95 damage, 2.2 squares wide, every 1.8 s) that scorches every enemy unit and building where it lands, leaving the ground burning. Over an enemy city it sets the Center Tower ablaze. | One at a time; very dear; AA, SAM and Center Towers can shoot it down. |
+| Titan Vault | Titan | The colossus (premium) | Modern, 1200 gold: 4000 health, takes only 35% of every blow, and its stomp (130 damage, 2.4 squares wide, every 2 s) crushes every enemy and building around it. Where it falls a volcano wakes: up to 10 squares of mountain rise (never cutting anybody off), a blast hits every enemy within 3 squares, and for 30 seconds the crater hurls burning rocks onto its enemies around it (never onto its own side). | One at a time; very slow; very dear. |
 | Mech Bay | Mech | The war machine | Heavily armoured walker that burns everything round its target. | Very dear; EMP stuns it for long. |
 | Drone Bay | Drone | The tower-hunter | Cheap, fast, flying: dives into the nearest enemy tower (two to a tower) and blows itself up on it, 30 damage to that one building and nothing around it. | Dies doing it; AA, SAM and lasers shoot it down. |
 
@@ -251,7 +254,7 @@ Every unit changes a battle in its own way, with a clear strength and a clear we
 
 ### Premium
 
-A few things are **premium**: hugely expensive, one-of-a-kind game changers you have to save up for: the **Dragon Roost** (1000 gold), the **Great Library** (900), the **Titan Vault** (1200), the **Ion Cannon** (1500) and the **Nuke Silo**. They turn up in research less often than ordinary buildings, and rivals rarely afford them.
+A few things are **premium**: hugely expensive, one-of-a-kind game changers you have to save up for: the **Dragon Roost** (1000 gold), the **Great Library** (900), the **Colossus** (1100, one per city), the **Titan Vault** (1200), the **Storm Spire** (1300), the **Ion Cannon** (1500), the **Earthshaker** (1600) and the **Nuke Silo**. They turn up in research less often than ordinary buildings, and rivals rarely afford them until the game runs long (see the AI's endgame below).
 
 The Titan is drawn twice the size of a soldier, black rock with horns, burning eyes and a molten core; the Dragon is a winged beast in its colony's colour, breathing fire.
 
@@ -377,6 +380,7 @@ Walls are part of each style: a ring hugging the tower (most styles), two rings 
 - **It hits back.** A rival remembers who attacked it for 3 minutes and usually goes after them, setting out with only half an army if it must. Otherwise it favours the leading colony, close and weakly defended colonies, and colonies whose army is away.
 - It finishes off a tower that is about to fall, falls back when beaten or when home is in danger, and builds new towers on the side the enemy comes from.
 - **Late game:** once its city is fully covered it keeps adding towers in layers (up to a cap), a rich rival buys its strongest unlocked towers and units and keeps more army buildings, it answers a heavily fortified enemy with siege units (catapults, sappers, giants, spearmen, shields), and after 15 minutes it attacks with a smaller share of its full army, so the pressure keeps coming.
+- **Endgame:** past the hour mark rivals reach for game enders (Missile and Nuke Silos, the Ion Cannon, Storm Spire and Earthshaker, Titans, Dragons, aircraft, mechs and tanks): they can discover them whatever age they are in, they draw and pick them more and more often as the game goes on (the odds keep climbing for another hour), and they save up to build them again and again.
 - `LEVEL` sets the difficulty, from **Easy** to **Nightmare** (see Difficulty above). Changing it in the menu restarts the game.
 - The `AI ATTACKS` button turns the attacks off.
 

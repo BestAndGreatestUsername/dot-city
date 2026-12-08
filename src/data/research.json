@@ -1609,5 +1609,38 @@
     "name": "Restart Expansion",
     "text": "Your city turns every building on its outer edge back into houses, so it can grow again.",
     "auto": true
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "stormspire",
+    "age": 3,
+    "kind": "building",
+    "name": "Storm Spire",
+    "text": "Unlocks the Storm Spire (PREMIUM, very dear): it calls lightning down on the thickest crowd of attackers in a huge reach, leaping through up to ten of them.",
+    "unlock": "stormspire",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "colossus",
+    "age": 2,
+    "kind": "building",
+    "name": "Colossus",
+    "text": "Unlocks the Colossus (PREMIUM, very dear): a golden wonder that earns gold for every house you have.",
+    "unlock": "colossus",
+    "weight": 0.6
+  },
+  {
+    "tier": 1,
+    "effects": [],
+    "id": "earthshaker",
+    "age": 4,
+    "kind": "building",
+    "name": "Earthshaker",
+    "text": "Unlocks the Earthshaker (PREMIUM, very dear): every so often it shakes the ground for a wide ring around it, battering every enemy building and stunning every attacker.",
+    "unlock": "earthshaker",
+    "weight": 0.5
   }
 ]

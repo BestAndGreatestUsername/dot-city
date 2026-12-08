@@ -81,7 +81,29 @@ export function offerPool(t: Tuning, colony: Colony, s?: GameState): ResearchOpt
   const tier = openTier(t, colony);
   const age = s ? colony.age : 99;
   const wet = s ? coastal(s, colony) : true;
-  return RESEARCH.filter((o) => !o.auto && (!o.needsAir || (s?.airborne ?? false)) && (!o.needsWater || wet) && o.tier <= tier && (o.age ?? 1) <= age && !colony.picks.includes(o.id));
+  // Deep into a long game, rivals can turn up game enders whatever age they have reached.
+  const late = s && s.bots.includes(colony.id) && endgame(s, t) > 0;
+  return RESEARCH.filter(
+    (o) =>
+      !o.auto &&
+      (!o.needsAir || (s?.airborne ?? false) || (late && GAME_ENDERS.includes(o.id))) &&
+      (!o.needsWater || wet) &&
+      o.tier <= tier &&
+      ((o.age ?? 1) <= age || (late && GAME_ENDERS.includes(o.id))) &&
+      !colony.picks.includes(o.id),
+  );
+}
+
+/** Discoveries that end games: silos, nukes, the premium monsters, aircraft and the like. */
+export const GAME_ENDERS = ['silo', 'nuke', 'ion', 'stormspire', 'earthshaker', 'titans', 'dragons', 'airfield', 'helipad', 'dronebay', 'mechs', 'tankworks'];
+
+/**
+ * How far into the endgame a long game is: 0 until endgameSeconds (an hour), then climbing by
+ * one every endgameRampSeconds up to endgameMax. Rivals reach for game enders more and more.
+ */
+export function endgame(s: GameState, t: Tuning): number {
+  const late = s.tick / t.tickRate - (t.ai.endgameSeconds ?? 3600);
+  return late <= 0 ? 0 : Math.min(t.ai.endgameMax ?? 3, late / (t.ai.endgameRampSeconds ?? 1200));
 }
 
 /** Is there a fair amount of water (12 squares or more) within 10 squares of this colony's tower? */
@@ -115,14 +137,15 @@ export function optionWeight(t: Tuning, option: ResearchOption): number {
   return rare * (option.kind === 'modifier' ? t.research.incomeModifierWeight : t.research.incomeWeight);
 }
 
-/** Draw one option, by weight, and take it out of the list. */
-function drawWeighted(s: GameState, t: Tuning, from: ResearchOption[]): ResearchOption {
+/** Draw one option, by weight, and take it out of the list. Late on, a rival draws game enders far more often. */
+function drawWeighted(s: GameState, t: Tuning, from: ResearchOption[], boost = 0): ResearchOption {
+  const weight = (o: ResearchOption) => optionWeight(t, o) * (boost > 0 && GAME_ENDERS.includes(o.id) ? Math.max(1, 1 / (o.weight ?? 1)) * (1 + 4 * boost) : 1);
   let total = 0;
-  for (const o of from) total += optionWeight(t, o);
+  for (const o of from) total += weight(o);
   let roll = nextFloat(s) * total;
   let i = 0;
   for (; i < from.length - 1; i++) {
-    roll -= optionWeight(t, from[i]);
+    roll -= weight(from[i]);
     if (roll < 0) break;
   }
   return from.splice(i, 1)[0];
@@ -190,10 +213,11 @@ function drawOffer(s: GameState, t: Tuning, colony: Colony): string[] {
   const pool = offerPool(t, colony, s);
   const buildings = pool.filter((o) => o.kind === 'building');
   const modifiers = pool.filter((o) => o.kind === 'modifier');
+  const boost = s.bots.includes(colony.id) ? endgame(s, t) : 0;
   const offer: string[] = [];
   while (offer.length < t.research.offerSize && buildings.length + modifiers.length > 0) {
     const rare = modifiers.length > 0 && (buildings.length === 0 || nextFloat(s) < t.research.modifierChance);
-    offer.push(drawWeighted(s, t, rare ? modifiers : buildings).id);
+    offer.push(drawWeighted(s, t, rare ? modifiers : buildings, boost).id);
   }
   return offer;
 }

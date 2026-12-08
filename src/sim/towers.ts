@@ -118,13 +118,14 @@ function stepStrikes(s: GameState, t: Tuning, events: SimEvent[]): void {
       for (let cy = Math.floor(strike.y) - r; cy <= Math.floor(strike.y) + r; cy++) {
         for (let cx = Math.floor(strike.x) - r; cx <= Math.floor(strike.x) + r; cx++) {
           const c = cellAt(s, cx, cy);
-          if (c < 0 || s.owner[c] === 0 || s.kind[c] === Kind.Tower) continue;
+          if (c < 0 || s.owner[c] === 0 || s.kind[c] === Kind.Tower || (strike.owner > 0 && s.owner[c] === strike.owner)) continue;
           const d = Math.hypot(cx + 0.5 - strike.x, cy + 0.5 - strike.y);
           if (d <= strike.radius) damageCell(s, t, c, strike.damage * (1 - (0.5 * d) / strike.radius), events);
         }
       }
-      const hurtUnits = t.disasters.volcano.unitDamage;
-      for (const u of s.units) if (u.hp > 0 && dist(s, strike.x, strike.y, u.x, u.y) <= strike.radius) u.hp -= hurtUnits;
+      // (A Titan's volcano spares its own colony's people.)
+      const hurtUnits = strike.unitDamage ?? t.disasters.volcano.unitDamage;
+      for (const u of s.units) if (u.hp > 0 && (strike.owner === 0 || u.owner !== strike.owner) && dist(s, strike.x, strike.y, u.x, u.y) <= strike.radius) u.hp -= hurtUnits;
       events.push({ type: 'blast', x: strike.x, y: strike.y, radius: strike.radius, style: 'meteor' });
       continue;
     }
@@ -619,6 +620,77 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
           { owner, x0: x, y0: y, x: shell.x, y: shell.y, radius: splash, units: (spec.damage ?? 0) * m.towerDamage, tower: true, hex: hex.owner, shot: 'mortar', blast: 'cannon', shatter: true },
           events,
         );
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.StormSpire: {
+        // Premium: a thunderstorm on call. Lightning comes down out of the sky on the thickest
+        // crowd of attackers in a huge reach, then leaps from one to the next through the crowd.
+        if (!spec) break;
+        const foes: Unit[] = [];
+        enemiesIn(x, y, owner, range, (u) => foes.push(u), 'both');
+        if (foes.length === 0) break;
+        let target = foes[0];
+        let most = -1;
+        const stride = Math.max(1, Math.floor(foes.length / 30));
+        for (let i = 0; i < foes.length; i += stride) {
+          const a = foes[i];
+          let near = 0;
+          for (const b of foes) if (Math.abs(b.x - a.x) < 2 && Math.abs(b.y - a.y) < 2) near++;
+          if (near > most) {
+            most = near;
+            target = a;
+          }
+        }
+        const struck = new Set<number>();
+        let damage = (spec.damage ?? 0) * m.towerDamage;
+        let fromX = target.x;
+        let fromY = target.y - 12;
+        let hit: Unit | null = target;
+        for (let j = 0; j <= (spec.jumps ?? 0) && hit; j++) {
+          const now: Unit = hit;
+          struck.add(now.id);
+          hurt(t, now, damage);
+          events.push({ type: 'shot', x0: fromX, y0: fromY, x1: now.x, y1: now.y, owner, style: 'lightning' });
+          fromX = now.x;
+          fromY = now.y;
+          damage *= spec.falloff ?? 1;
+          hit = null;
+          let best = Infinity;
+          enemiesIn(fromX, fromY, owner, spec.jumpRange ?? 0, (u, d) => {
+            if (!struck.has(u.id) && d < best) {
+              best = d;
+              hit = u;
+            }
+          }, 'both');
+        }
+        events.push({ type: 'blast', x: target.x, y: target.y, radius: 1.2, style: 'tesla' });
+        reload = spec.cooldownSeconds ?? 1;
+        break;
+      }
+      case Kind.Earthshaker: {
+        // Premium: every so often the ground heaves for a wide ring around it. Every enemy
+        // building in reach is battered and every attacker on the ground is knocked flat.
+        if (!spec) break;
+        const victims: Unit[] = [];
+        enemiesIn(x, y, owner, range, (u) => victims.push(u));
+        let buildings = 0;
+        const r = Math.ceil(range);
+        const quake = (spec.quake ?? 0) * m.towerDamage;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const n = cellAt(s, Math.floor(x) + dx, Math.floor(y) + dy);
+            if (n < 0 || s.owner[n] === 0 || s.owner[n] === owner || s.kind[n] === Kind.Tower || Math.hypot(dx, dy) > range) continue;
+            damageCell(s, t, n, quake * (1 - (0.4 * Math.hypot(dx, dy)) / range), events);
+            buildings++;
+          }
+        }
+        if (victims.length === 0 && buildings === 0) break;
+        for (const u of victims) {
+          hurt(t, u, (spec.damage ?? 0) * m.towerDamage);
+          if (unitTuning(t, u.type).unstoppable !== true) u.stunUntil = Math.max(u.stunUntil ?? 0, s.tick + Math.round((spec.stunSeconds ?? 1) * t.tickRate));
+        }
+        events.push({ type: 'blast', x, y, radius: range, style: 'quake' });
         reload = spec.cooldownSeconds ?? 1;
         break;
       }

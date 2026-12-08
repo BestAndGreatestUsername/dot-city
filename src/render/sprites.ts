@@ -211,6 +211,9 @@ const MECH_UNIT = ['..MMMM..', '..MpZM..', '.MMMMMMo', 'MMRRRRMO', '.MRRRRM.', '
 const TITANVAULT = ['K.KKKK.K', 'KKSSSSKK', 'KSoSSoSK', 'KSSSSSSK', 'KRRRRRRK', 'KRppppRK', 'KRppppRK', 'DDDDDDDD'];
 const DRAGONROOST = ['O.....O.', 'pp...pp.', 'SpSSSpS.', 'SSpppSS.', 'SSpOopSS', 'SSpoOpSS', 'SRRRRRRS', 'DDDDDDDD'];
 const IONCANNON = ['...ZZ...', '..AeeA..', '..AeeA..', '.MMAAMM.', '..MRRM..', '.SSMMSs.', 'SsRRRRsS', 'DDDDDDDD'];
+const STORMSPIRE = ['..Z..Z..', '...ZZ...', '..aAAa..', '...MM...', '..aMMa..', '...MM...', '.SsMMsS.', 'DDDDDDDD'];
+const COLOSSUS = ['...gg...', '..gBBg..', '.g.BB.g.', '...BB...', '..BBBB..', '..B..B..', 'SSSSSSSS', 'DDDDDDDD'];
+const EARTHSHAKER = ['.MMMMMM.', '.MppppM.', '...MM...', '...MM...', '.KKMMKK.', 'KKoOOoKK', 'KpKKKKpK', 'DDDDDDDD'];
 const GREATLIBRARY = ['...gg...', '..EEEE..', '.EEEEEE.', 'SSSSSSSS', 'SpSpSpSp', 'SpSpSpSp', 'SSSSSSSS', 'DDDDDDDD'];
 // On the coast: yards that launch warships, a fishing Wharf, and the boats themselves (facing right).
 const DOCK = ['...R....', '..RHR...', '...k....', 'kkkkkkk.', 'k.k.k.k.', 'QQkQQkQQ', 'QqQQqQQq', 'QQQQQQQQ'];
@@ -556,6 +559,9 @@ function colonySprites(c: ColonyColors): ColonySprites {
       [Kind.DragonRoost]: paint(DRAGONROOST, colors),
       [Kind.IonCannon]: paint(IONCANNON, colors),
       [Kind.GreatLibrary]: paint(GREATLIBRARY, colors),
+      [Kind.StormSpire]: paint(STORMSPIRE, colors),
+      [Kind.Colossus]: paint(COLOSSUS, colors),
+      [Kind.Earthshaker]: paint(EARTHSHAKER, colors),
       [Kind.Dock]: paint(DOCK, colors),
       [Kind.Lodge]: paint(LODGE, colors),
       [Kind.Shipyard]: paint(SHIPYARD, colors),

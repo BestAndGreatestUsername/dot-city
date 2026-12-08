@@ -144,7 +144,7 @@ const SHOT_MS: Record<ShotStyle, number> = {
   meteor: 1100,
 };
 /** How long each kind of blast lasts. */
-const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760 };
+const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760, quake: 1100 };
 
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
@@ -664,6 +664,7 @@ export class Renderer {
             this.scorches.push({ x: e.x, y: e.y, r: Math.min(4, e.radius * (e.style === 'nuke' ? 1 : 0.75)), start: now + delay, seed: Math.floor(now) % 997 });
             if (this.scorches.length > 80) this.scorches.splice(0, this.scorches.length - 80);
           }
+          if (e.style === 'quake') this.shake(now, 2, 600, e.x, e.y);
           if (e.style === 'meteor') {
             this.burst(e.x, e.y, 18, [PAL.fire, PAL.fireLight, PAL.rockMid, PAL.rockDark, '#ffffff'], now, 4, 1.6);
             this.shake(now, 2, 220, e.x, e.y);
@@ -688,6 +689,18 @@ export class Renderer {
               this.whiteUntil = now + 650;
             }
           }
+          break;
+        }
+        case 'eruption': {
+          // A fallen Titan's volcano blows: a fountain of lava and rock, a ring of fire racing
+          // out across the ground, and a column of ash.
+          this.burst(e.x, e.y - 0.4, 50, [PAL.fire, PAL.fireLight, '#ffffff', PAL.bad, PAL.rockDark], now, 6, 1.4);
+          this.burst(e.x, e.y - 0.8, 30, [PAL.rockMid, PAL.rockDark, PAL.ink, PAL.stoneLight], now + 120, 2.2, -1.2);
+          this.effects.push({ kind: 'blast', style: 'napalm', radius: e.radius, start: now, cell: -1, x: e.x, y: e.y });
+          this.effects.push({ kind: 'blast', style: 'meteor', radius: e.radius * 0.8, start: now + 80, cell: -1, x: e.x, y: e.y });
+          this.effects.push({ kind: 'blast', style: 'terrain', radius: e.radius * 1.2, start: now + 160, cell: -1, x: e.x, y: e.y });
+          this.scorches.push({ x: e.x, y: e.y, r: Math.min(4, e.radius), start: now, seed: Math.floor(now) % 997 });
+          this.shake(now, 3, 900, e.x, e.y, true);
           break;
         }
         case 'landmark': {
@@ -3282,6 +3295,25 @@ export class Renderer {
           g.globalAlpha = 1 - p;
           g.fillStyle = i % 2 ? PAL.void : PAL.paper;
           g.fillRect(Math.round(cx + Math.cos(a) * radius * 0.6 - z / 2), Math.round(cy + Math.sin(a) * radius * 0.6 - p * size - z / 2), z, 2 * z);
+        }
+        g.globalAlpha = 1;
+        break;
+      }
+      case 'quake': {
+        // The ground heaves: a ring of cracked earth and dust racing out, and rocks jolted up.
+        const front = radius * Math.min(1, p * 1.4);
+        const n = Math.max(24, Math.round(radius / size) * 6);
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + hash2(Math.floor(e.start), i, 2) * 0.2;
+          const jolt = Math.sin(Math.min(1, p * 3) * Math.PI) * z * 2 * hash2(Math.floor(e.start), i, 6);
+          g.globalAlpha = Math.max(0, 1 - p);
+          g.fillStyle = i % 3 === 0 ? PAL.rockLight : i % 3 === 1 ? PAL.trunk : PAL.rockDark;
+          const px = Math.round(cx + Math.cos(a) * front - z);
+          const py = Math.round(cy + Math.sin(a) * front * 0.7 - jolt - z);
+          g.fillRect(px, py, 2 * z, 2 * z);
+          g.globalAlpha = Math.max(0, 0.5 * (1 - p));
+          g.fillStyle = PAL.stoneLight;
+          g.fillRect(Math.round(px - Math.cos(a) * 3 * z), Math.round(py - Math.sin(a) * 2 * z - 2 * z), 3 * z, 2 * z);
         }
         g.globalAlpha = 1;
         break;
