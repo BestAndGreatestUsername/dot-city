@@ -241,16 +241,13 @@ describe('towers', () => {
 });
 
 describe('money and science buildings', () => {
-  it('a mine earns more beside mountains, a fishery beside water', () => {
+  it('a mine earns more beside mountains', () => {
     const s = board();
     const cell = at(10, 5);
     const bare = buildingYield(s, calm, cell, 1, Kind.Mine).gold;
     for (const [x, y] of [[9, 4], [10, 4], [11, 4]]) s.terrain[at(x, y)] = Terrain.Mountain;
     const rocky = buildingYield(s, calm, cell, 1, Kind.Mine).gold;
     expect(rocky).toBeCloseTo(bare + 3 * calm.unlockables.mine.per!, 9);
-    expect(buildingYield(s, calm, cell, 1, Kind.Fishery).gold).toBe(calm.unlockables.fishery.gold);
-    for (const [x, y] of [[9, 6], [10, 6]]) s.terrain[at(x, y)] = Terrain.Water;
-    expect(buildingYield(s, calm, cell, 1, Kind.Fishery).gold).toBeCloseTo(calm.unlockables.fishery.gold! + 2 * calm.unlockables.fishery.per!, 9);
   });
 
   it('a market earns from the houses around it', () => {

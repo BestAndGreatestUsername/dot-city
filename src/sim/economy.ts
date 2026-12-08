@@ -146,7 +146,6 @@ function scienceNeighbours(s: GameState, cell: number, owner: number): number {
  * What a money or science building of this kind yields standing on this cell, per second.
  * Used for buildings that stand, and to preview a building before it is placed.
  *   Mine         gold, more for every mountain around it
- *   Fishery      gold, more for every water square around it
  *   Market       gold for every house of yours nearby
  *   Bank         interest on the gold you have saved, up to a cap
  *   Library      science, more for every science building touching it
@@ -177,8 +176,6 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
   switch (kind) {
     case Kind.Mine:
       return { gold: ((spec.gold ?? 0) + per * terrainAround(s, cell, Terrain.Mountain)), science: 0 };
-    case Kind.Fishery:
-      return { gold: (spec.gold ?? 0) + per * terrainAround(s, cell, Terrain.Water), science: 0 };
     case Kind.Market:
       return { gold: per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
     case Kind.Bank:

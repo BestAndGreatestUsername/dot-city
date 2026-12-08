@@ -169,9 +169,9 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | --- | --- | --- |
 | Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.014 gold/s, +0.01 for every farm touching it: alone it earns two thirds of a house, in a full block nearly three houses. |
 | Research building | start | 0.2 science/s. |
-| Trading Post | start | 55 gold. A flat 0.08 gold/s (4.8 a minute) wherever it stands, no bonus from neighbours (each one costs 10% more than the last). Easy to place, so it earns little. |
+| Trading Post | start | 55 gold. A flat 0.08 gold/s wherever it stands, no bonus from neighbours (each one costs 10% more than the last). Easy to place, so it earns little. |
 | Mine | research | Almost nothing on open ground (0.04 gold/s), +0.2 for every mountain around it: build it in the hills. |
-| Fishery | research | Almost nothing on dry land (0.04 gold/s), +0.14 for every water square around it: build it on the shore. |
+| Fishery | research (needs water near your tower) | Must touch water. Two fishing boats sail out, fish for a while and bring the catch home as gold: the farther out they fish, the bigger the catch. Sinks its boats if it is lost. |
 | Library | research | 0.3 science/s, +0.15 for every science building touching it. |
 | Market | research | +0.045 gold/s for every house of yours within 2 squares. |
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
@@ -307,7 +307,7 @@ Everything you hear is synthesised in the browser (no audio files):
 - **Pop-ups** (the menu, discoveries, the end screen) dim everything behind them and drop in with a little bounce; their headings carry a small gold marker.
 - **Damage numbers** are centred on whoever was hit and stack upwards in a big fight instead of piling on top of each other.
 - **Missiles and nukes** are in the air for a few seconds: a target marker (red for a missile, gold for a nuke) appears where they will land, and the warhead climbs, arcs and plunges with a flame and a smoke trail. The damage happens when it lands. A nuke flashes the screen white, sends a shockwave out and raises a mushroom cloud. Everyone is warned when a nuke is launched; you are warned when a missile is coming for you.
-- **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a minute right now (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), and research. Hovering a placed money building also says what it is earning.
+- **Income view** (`I`, the INCOME VIEW button, or a click on the gold split): every money and science building shows over its roof what it earns a second right now, as a clean number (* when a Power Plant boosts it, red when it earns nothing), and a panel breaks your whole income down: houses, farms, each kind of building (with its best one), and research. Hovering a placed money building also says what it is earning.
 - **Defence view** (`G`): the reach of every one of your towers at once, so the gaps in your cover stand out.
 - **Hover a unit** to see whose it is, its health, and what it does.
 - **Health bars** have a dark frame, notches every quarter, green, then gold, then red as health falls, a pale chunk that shows what was just lost and drains away, and a blink below a quarter. Center Towers get a bigger bar framed in their colony's colour.

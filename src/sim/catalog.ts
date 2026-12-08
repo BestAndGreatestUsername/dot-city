@@ -20,7 +20,6 @@ export const CATALOG_KEY: Record<number, string> = {
   [Kind.Cannon]: 'cannon',
   [Kind.Obelisk]: 'obelisk',
   [Kind.Mine]: 'mine',
-  [Kind.Fishery]: 'fishery',
   [Kind.Market]: 'market',
   [Kind.Bank]: 'bank',
   [Kind.Library]: 'library',
@@ -276,7 +275,7 @@ export const ATTACKING: number[] = [
 ];
 /** Buildings that help their own side instead: towers that boost or heal, and the production and power boosters. */
 export const SUPPORT: number[] = [Kind.Bell, Kind.Shrine, Kind.Factory, Kind.PowerPlant, Kind.Radar, Kind.Hex, Kind.ShieldGen, Kind.Decoy];
-export const ECONOMY: number[] = [Kind.Mine, Kind.Fishery, Kind.Market, Kind.Bank, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor, Kind.Causeway, Kind.Terraformer, Kind.Wharf, Kind.Colossus];
+export const ECONOMY: number[] = [Kind.Mine, Kind.Market, Kind.Bank, Kind.Granary, Kind.Exchange, Kind.TradingPost, Kind.OilDerrick, Kind.Mall, Kind.Harbor, Kind.Causeway, Kind.Terraformer, Kind.Wharf, Kind.Colossus];
 export const SCIENCE: number[] = [Kind.Library, Kind.Observatory, Kind.Academy, Kind.PrintingPress, Kind.Alchemist, Kind.University, Kind.SpyDen, Kind.DataCenter, Kind.Archive, Kind.GreatLibrary];
 /** Modern towers that run faster on a Power Plant's grid (the Power Grid combo). */
 export const GRID_TOWERS: number[] = [Kind.Tesla, Kind.Laser, Kind.SAM, Kind.EMP, Kind.ShieldGen];

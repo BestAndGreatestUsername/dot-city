@@ -130,16 +130,6 @@
     "age": 1
   },
   {
-    "id": "fishery",
-    "tier": 1,
-    "kind": "building",
-    "name": "Fishing",
-    "text": "Unlocks the Fishery: earns gold, and more for every square of water around it.",
-    "effects": [],
-    "unlock": "fishery",
-    "age": 1
-  },
-  {
     "id": "library",
     "tier": 1,
     "kind": "building",
@@ -681,8 +671,8 @@
     "id": "wharf",
     "age": 1,
     "kind": "building",
-    "name": "Fishing Fleet",
-    "text": "Unlocks the Wharf (must touch water): two fishing boats sail out and bring back gold. The farther out, the bigger the catch.",
+    "name": "Fishery",
+    "text": "Unlocks the Fishery (must touch water): two fishing boats sail out and bring back gold. The farther out, the bigger the catch.",
     "unlock": "wharf",
     "needsWater": true
   },

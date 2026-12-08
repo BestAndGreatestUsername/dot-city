@@ -903,13 +903,7 @@
       "health": 60,
       "gold": 0.04,
       "per": 0.2
-    },
-    "fishery": {
-      "cost": 50,
-      "health": 50,
-      "gold": 0.04,
-      "per": 0.14
-    },
+    },
     "market": {
       "cost": 80,
       "health": 60,

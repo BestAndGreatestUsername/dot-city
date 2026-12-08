@@ -28,6 +28,7 @@ export const Kind = {
   Obelisk: 17,
   // Money:
   Mine: 18,
+  /** Retired: the old shore Fishery (the Wharf, shown as "Fishery", replaced it). Never offered. */
   Fishery: 19,
   Market: 20,
   Bank: 21,

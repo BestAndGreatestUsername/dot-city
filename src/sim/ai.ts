@@ -114,7 +114,6 @@ const ARMY_MIX: Record<number, number> = {
 const ECONOMY_MIX: Record<number, number> = {
   [Kind.Wharf]: 0.7,
   [Kind.Mine]: 1,
-  [Kind.Fishery]: 1,
   [Kind.Market]: 0.7,
   [Kind.Bank]: 0.3,
   [Kind.Granary]: 0.6,
@@ -229,7 +228,7 @@ export const DOCTRINES: Doctrine[] = [
   {
     // Gets rich first, then buys the expensive things: giants, knights, cannons.
     name: 'Merchant',
-    research: { mine: 3, fishery: 3, market: 3, bank: 3, plaza: 3, power: 3, press: 3, silo: 2, library: 2, observatory: 2, academy: 2, lair: 2, cannon: 2, stable: 2, trade: 3, golden: 3, scribes: 2, granary: 3, exchange: 3, alchemist: 2, university: 3, spyden: 2, nuke: 2, charters: 3, soil: 3, mercantilism: 3, automation: 3 },
+    research: { mine: 3, wharf: 3, market: 3, bank: 3, plaza: 3, power: 3, press: 3, silo: 2, library: 2, observatory: 2, academy: 2, lair: 2, cannon: 2, stable: 2, trade: 3, golden: 3, scribes: 2, granary: 3, exchange: 3, alchemist: 2, university: 3, spyden: 2, nuke: 2, charters: 3, soil: 3, mercantilism: 3, automation: 3 },
     army: { [Kind.GiantLair]: 3, [Kind.Stable]: 2, [Kind.Workshop]: 2 },
     defence: { [Kind.Cannon]: 2, [Kind.Lightning]: 2 },
     defenceScale: 1.1,
@@ -1034,7 +1033,7 @@ function decide(s: GameState, t: Tuning, colony: Colony): Command | null {
             .filter((k) => k !== Kind.Wharf && !isLocked(colony, k) && (k !== Kind.Bank || colony.counts[Kind.Bank] < 3)),
         )
       : [];
-  // The Wharf earns through its boats, not its square: it joins in when the colony has few.
+  // The Fishery (a Wharf inside) earns through its boats, not its square: it joins in when the colony has few.
   const wharf = !isLocked(colony, Kind.Wharf) && colony.counts[Kind.Wharf] < 2 ? [{ kind: Kind.Wharf, cell: -2 }] : [];
   const economyOrder = [...economy, ...wharf];
 

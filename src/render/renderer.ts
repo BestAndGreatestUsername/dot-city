@@ -10,6 +10,7 @@ import { ownFarmNeighbours } from '../sim/state';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type BlastStyle, type Colony, type GameState, type ShotStyle, type SimEvent, type Strike, type Tuning, type Unit } from '../sim/types';
 import { GROUND } from './biomes';
 import { COLONY, PAL } from './palette';
+import { rate } from './format';
 import { BARBARIAN, buildSprites, silhouette, SPEARLESS, TILE, type Sprite, type SpriteSet } from './sprites';
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
@@ -2498,7 +2499,7 @@ export class Renderer {
 
   /**
    * The income view: over every money and science building of the player, what it earns a
-   * minute right now (gold in gold, science in teal; a spark when a Power Plant boosts it, and a
+   * second right now (gold in gold, science in teal; a spark when a Power Plant boosts it, and a
    * zero in red when it earns nothing).
    */
   private drawIncomeView(size: number, ox: number, oy: number, onScreen: (x: number, y: number) => boolean): void {
@@ -2514,9 +2515,9 @@ export class Renderer {
       if (!onScreen(x, y)) continue;
       const e = earningAt(s, this.tuning, c);
       const science = SCIENCE.includes(kind);
-      const perMin = (science ? e.science : e.gold) * 60;
-      const label = (perMin >= 0 ? '+' : '') + perMin.toFixed(Math.abs(perMin) < 10 ? 1 : 0) + (e.powered ? '*' : '');
-      const color = Math.abs(perMin) < 0.05 || perMin < 0 ? PAL.bad : science ? PAL.science : PAL.gold;
+      const perSecond = science ? e.science : e.gold;
+      const label = (perSecond >= 0 ? '+' : '') + rate(perSecond) + (e.powered ? '*' : '');
+      const color = Math.abs(perSecond) < 0.005 || perSecond < 0 ? PAL.bad : science ? PAL.science : PAL.gold;
       const px = Math.max(8, z * 3.5);
       this.ctx.font = `${Math.round(px)}px Silkscreen, monospace`;
       const width = this.ctx.measureText(label).width;
