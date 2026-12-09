@@ -754,7 +754,7 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // Aircraft fly straight over everything and are not part of the ground battle.
     if (def.flies) {
       if (u.cooldown > 0) u.cooldown--;
-      if (u.type === UnitType.Gunship || u.type === UnitType.Dragon || u.type === UnitType.SkyFortress || u.type === UnitType.Phoenix) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
+      if (u.type === UnitType.Gunship || u.type === UnitType.Dragon || u.type === UnitType.SkyFortress) stepGunship(s, t, u, def, colony, cooldownTicks, blocks, intruders.get(u.owner) ?? [], events);
       else stepBomber(s, t, u, def, colony, cooldownTicks, events);
       continue;
     }
@@ -1559,8 +1559,8 @@ function stepGunship(
     wrapPoint(s, u);
     if (Math.abs(dx) > 0.01) u.facing = dx > 0 ? 1 : -1;
   };
-  // Dragons and the Phoenix breathe fire; the Sky Fortress drops bombs. Both hit buildings too.
-  const dragon = u.type === UnitType.Dragon || u.type === UnitType.Phoenix || def.bombs === true;
+  // Dragons breathe fire; the Sky Fortress drops bombs. Both hit buildings too.
+  const dragon = u.type === UnitType.Dragon || def.bombs === true;
   /** A gout of fire (or a bomb) that hits units and buildings where it lands; fire leaves it burning. */
   const breathe = (tx: number, ty: number) => {
     const damage = def.damage * colony.mods.unitDamage;
@@ -2667,21 +2667,6 @@ export function removeDeadUnits(s: GameState, events: SimEvent[], t?: Tuning): v
   let keep = 0;
   const titans: Unit[] = [];
   for (const u of s.units) {
-    // The Phoenix rises again from its ashes, once, in a burst of flame.
-    if (u.hp <= 0 && u.type === UnitType.Phoenix && !u.reborn && t && u.owner > 0) {
-      const def = unitTuning(t, u.type);
-      const colony = s.colonies[u.owner - 1];
-      u.reborn = true;
-      u.hp = unitMaxHp(t, colony, u.type);
-      const burst = (def.rebirth ?? 0) * (colony?.mods.unitDamage ?? 1);
-      for (const o of s.units) if (o.owner !== u.owner && o.hp > 0 && dist(s, u.x, u.y, o.x, o.y) <= 2.5) o.hp -= burst;
-      blastSquares(s, t, u.owner, u.x, u.y, 2.5, burst * 0.5, events);
-      events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.5, style: 'napalm' });
-      events.push({ type: 'blast', x: u.x, y: u.y, radius: 2.5, style: 'fire' });
-      events.push({ type: 'reborn', owner: u.owner, x: u.x, y: u.y });
-      s.units[keep++] = u;
-      continue;
-    }
     if (u.hp <= 0) {
       events.push({ type: 'unitDied', x: u.x, y: u.y, owner: u.owner, unitType: u.type });
       if (u.type === UnitType.Titan) titans.push(u);

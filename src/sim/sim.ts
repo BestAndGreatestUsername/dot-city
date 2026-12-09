@@ -140,7 +140,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
 export function step(s: GameState, t: Tuning, events: SimEvent[]): void {
   // The first Airfield or Helipad anywhere: from now on Anti-Air can turn up in research, and often.
   if (!s.airborne) {
-    const flier = s.colonies.find((c) => c.alive && (c.counts[Kind.Airfield] > 0 || c.counts[Kind.Helipad] > 0 || c.counts[Kind.DroneBay] > 0 || c.counts[Kind.DragonRoost] > 0 || c.counts[Kind.SkyDock] > 0 || c.counts[Kind.PhoenixNest] > 0));
+    const flier = s.colonies.find((c) => c.alive && (c.counts[Kind.Airfield] > 0 || c.counts[Kind.Helipad] > 0 || c.counts[Kind.DroneBay] > 0 || c.counts[Kind.DragonRoost] > 0 || c.counts[Kind.SkyDock] > 0));
     if (flier) {
       s.airborne = true;
       events.push({ type: 'airborne', owner: flier.id });

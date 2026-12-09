@@ -866,13 +866,6 @@ export class Renderer {
           }
           break;
         }
-        case 'reborn': {
-          // The Phoenix rises from its ashes: a column of flame and a shower of sparks.
-          this.burst(e.x, e.y, 36, [PAL.fire, PAL.fireLight, '#ffffff', PAL.gold], now, 4.5, -1.6);
-          this.burst(e.x, e.y + 0.3, 16, [PAL.ink, PAL.rockDark, PAL.stoneLight], now, 1.6, 0.6);
-          this.shake(now, 2, 300, e.x, e.y);
-          break;
-        }
         case 'eruption': {
           // A fallen Titan's volcano blows: a fountain of lava and rock, a ring of fire racing
           // out across the ground, and a column of ash.
@@ -1872,9 +1865,7 @@ export class Renderer {
           ? 2
           : u.type === UnitType.Dreadnought
             ? 1.7
-            : u.type === UnitType.Phoenix
-              ? 1.4
-              : u.type === UnitType.Dragon
+            : u.type === UnitType.Dragon
             ? 1.8
             : giant || u.type === UnitType.Battleship
               ? 1.5
@@ -2168,14 +2159,6 @@ export class Renderer {
         // Every heavy footfall throws up a ring of dust.
         if (walking && step) for (let i = -1; i <= 1; i += 2) for (let k = 0; k < 2; k++) dot(i * (h * 0.4 + k * 1.5), h - 0.5 - k * 0.5, PAL.stoneLight, 0.55);
         break;
-      case UnitType.Phoenix: {
-        // It burns as it flies: a trail of flame streaming behind, flickering.
-        for (let i = 1; i <= 7; i++) {
-          const p = cyc(500, i * 70);
-          dot(back * (h * 0.45 + i * 0.9), h * 0.5 + Math.sin(p * 6 + i) * 0.8, i < 3 ? '#ffffff' : i < 5 ? PAL.fireLight : PAL.fire, (1 - i / 8) * (0.6 + 0.4 * p));
-        }
-        break;
-      }
       case UnitType.SkyFortress: {
         // Propellers whirring at its sides, and a lazy plume of engine smoke.
         const spin = Math.floor(now / 60) % 2;
@@ -3120,9 +3103,9 @@ export class Renderer {
       add(blooms, x, y, 1.4 * size, SHOT_GLOW[m.style as ShotStyle] ?? '#ffd070', 0.7 * (1 - age / 140));
     }
     for (const u of s.units) {
-      if (u.hp <= 0 || (u.type !== UnitType.Phoenix && u.type !== UnitType.Mage)) continue;
+      if (u.hp <= 0 || u.type !== UnitType.Mage) continue;
       const [x, y] = at(u.x, u.y);
-      add(blooms, x, y, (u.type === UnitType.Phoenix ? 2.2 : 0.9) * size, u.type === UnitType.Phoenix ? '#ff9a3c' : '#c06cff', 0.6 * flick(u.id, 160));
+      add(blooms, x, y, 0.9 * size, '#c06cff', 0.6 * flick(u.id, 160));
     }
 
     if (dark > 0.01) {

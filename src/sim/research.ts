@@ -95,7 +95,7 @@ export function offerPool(t: Tuning, colony: Colony, s?: GameState): ResearchOpt
 }
 
 /** Discoveries that end games: silos, nukes, the premium monsters, aircraft and the like. */
-export const GAME_ENDERS = ['silo', 'nuke', 'ion', 'stormspire', 'earthshaker', 'titans', 'dragons', 'skydock', 'phoenixnest', 'dreadnoughts', 'airfield', 'helipad', 'dronebay', 'mechs', 'tankworks'];
+export const GAME_ENDERS = ['silo', 'nuke', 'ion', 'stormspire', 'earthshaker', 'titans', 'dragons', 'skydock', 'dreadnoughts', 'airfield', 'helipad', 'dronebay', 'mechs', 'tankworks'];
 
 /**
  * How far into the endgame a long game is: 0 until endgameSeconds (an hour), then climbing by

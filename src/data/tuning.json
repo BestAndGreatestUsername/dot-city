@@ -504,20 +504,6 @@
       "bombs": true,
       "mech": true
     },
-    "phoenix": {
-      "hp": 1400,
-      "speed": 2.4,
-      "damage": 45,
-      "cooldownSeconds": 1.2,
-      "cap": 1,
-      "spawnSeconds": 60,
-      "range": 2,
-      "hunt": 9,
-      "splash": 1.4,
-      "flies": true,
-      "armor": 0.8,
-      "rebirth": 160
-    },
     "dreadnought": {
       "hp": 5000,
       "speed": 0.45,
@@ -1364,10 +1350,6 @@
     "skydock": {
       "cost": 1400,
       "health": 240
-    },
-    "phoenixnest": {
-      "cost": 1100,
-      "health": 200
     },
     "dreadnoughts": {
       "cost": 1500,

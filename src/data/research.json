@@ -1647,17 +1647,6 @@
   {
     "tier": 1,
     "effects": [],
-    "id": "phoenixnest",
-    "age": 2,
-    "kind": "building",
-    "name": "Phoenix",
-    "text": "Unlocks the Phoenix Nest (PREMIUM, very dear): one fire bird, swift and burning. Struck down, it rises again from its ashes once, in a burst of flame.",
-    "unlock": "phoenixnest",
-    "weight": 0.6
-  },
-  {
-    "tier": 1,
-    "effects": [],
     "id": "dreadnoughts",
     "age": 4,
     "kind": "building",

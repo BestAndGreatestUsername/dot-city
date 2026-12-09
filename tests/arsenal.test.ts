@@ -1034,22 +1034,6 @@ describe('aircraft fly escort', () => {
 });
 
 describe('premium units', () => {
-  it('the Phoenix rises from its ashes once, burning everyone round it, and the second time it falls for good', () => {
-    const s = board();
-    const phoenix = unit(s, 1, UnitType.Phoenix, 20.5, 5.5);
-    const foe = unit(s, 2, UnitType.Shield, 21.5, 5.5, 1000);
-    phoenix.hp = 0;
-    const events = run(s, 1);
-    expect(s.units.includes(phoenix)).toBe(true);
-    expect(phoenix.reborn).toBe(true);
-    expect(phoenix.hp).toBeGreaterThan(0);
-    expect(foe.hp).toBeLessThan(1000);
-    expect(events.some((e) => e.type === 'reborn')).toBe(true);
-    phoenix.hp = 0;
-    run(s, 1);
-    expect(s.units.includes(phoenix)).toBe(false);
-  });
-
   it("a Dreadnought's turrets shell three different targets at once", () => {
     const s = board();
     s.colonies[0].order = 2;
