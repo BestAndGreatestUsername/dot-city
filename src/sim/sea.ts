@@ -11,13 +11,14 @@
 // their yards and shoot any enemy that comes close. Sent at a rival they cannot reach by sea,
 // they roam the coasts instead and shell any rival city they come across.
 
+import { campCentre } from './camps';
 import { isAttacking, unitMaxHp, unitTuning } from './catalog';
 import { isActive } from './health';
 import { nextInt } from './rng';
 import { fireShell } from './shells';
 import { forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step, wrapPoint } from './topo';
-import { Kind, Terrain, UnitType, type Colony, type GameState, type ShotStyle, type BlastStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
+import { Kind, Terrain, UnitType, type Camp, type Colony, type GameState, type ShotStyle, type BlastStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
 
 const AROUND = [
   [0, -1],
@@ -90,6 +91,23 @@ export function coastGoals(s: GameState, target: number): number[] {
   }
   return goals;
 }
+
+/** Water close enough to a barbarian camp for a warship there to shell its stockade. */
+export function campWater(s: GameState, camp: Camp): number[] {
+  const [cx, cy] = campCentre(s, camp);
+  const goals: number[] = [];
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      if (Math.hypot(dx, dy) > CAMP_REACH) continue;
+      const n = cellAt(s, Math.floor(cx) + dx, Math.floor(cy) + dy);
+      if (n >= 0 && s.terrain[n] === Terrain.Water) goals.push(n);
+    }
+  }
+  return goals;
+}
+
+/** How far out from a camp's middle a warship may lie and still shell it. */
+const CAMP_REACH = 3.5;
 
 /** The water right beside a colony's finished yards, where its warships wait on Hold. */
 export function yardWater(s: GameState, owner: number): number[] {
@@ -212,12 +230,18 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
   const gun = GUNS[u.type] ?? GUNS[UnitType.Longship];
   const damage = def.damage * colony.mods.unitDamage;
   const attacking = colony.order > 0 && s.colonies[colony.order - 1]?.alive;
+  // Sent against a barbarian camp it can reach by sea: it shells the stockade from the water.
+  const campIndex = colony.order === 0 && colony.campOrder > 0 ? colony.campOrder - 1 : -1;
+  const camp = campIndex >= 0 ? s.camps[campIndex] : undefined;
+  const raiding = !!camp && camp.alive && !!colony.nav.sea;
 
-  // Enemy units first (boats above all, so fleets fight each other), never aircraft or barbarians.
+  // Enemy units first (boats above all, so fleets fight each other), never aircraft, nor
+  // barbarians (except the guards of a camp it was sent against).
   let foe: Unit | null = null;
   let foeScore = Infinity;
   forEachNearby(blocks, u.x, u.y, range, (o) => {
-    if (o.owner === u.owner || o.hp <= 0 || (o.owner === 0 && o.camp !== undefined && o.camp >= 0)) return;
+    if (o.owner === u.owner || o.hp <= 0) return;
+    if (o.owner === 0 && o.camp !== undefined && o.camp >= 0 && !(raiding && o.camp === campIndex)) return;
     const odef = unitTuning(t, o.type);
     if (odef.flies) return;
     const d = dist(s, u.x, u.y, o.x, o.y);
@@ -234,16 +258,23 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
   // Then, on the attack, the target's buildings within reach: towers that shoot back first.
   let square = -1;
   if (!foe && attacking) square = buildingInReach(s, u, roaming ? -1 : colony.order, range);
-  const fighting = foe !== null || square >= 0;
+  let stockade: [number, number] | null = null;
+  if (!foe && raiding && camp) {
+    const [cx, cy] = campCentre(s, camp);
+    if (dist(s, u.x, u.y, cx, cy) <= range + 1) stockade = [cx, cy];
+  }
+  const fighting = foe !== null || square >= 0 || stockade !== null;
 
   if (fighting && u.cooldown === 0) {
     const w = s.width;
     const enemy = foe as Unit | null;
-    const tx = enemy ? enemy.x : (square % w) + 0.5;
-    const ty = enemy ? enemy.y : ((square / w) | 0) + 0.5;
+    const tx = enemy ? enemy.x : stockade ? stockade[0] : (square % w) + 0.5;
+    const ty = enemy ? enemy.y : stockade ? stockade[1] : ((square / w) | 0) + 0.5;
     const splash = def.splash ?? 0.45;
     const siege = (def.siege ?? 1) * colony.mods.siege;
-    if (u.type === UnitType.Longship && enemy) {
+    if (stockade) {
+      fireShell(s, { owner: u.owner, x0: u.x, y0: u.y, x: tx, y: ty, radius: Math.max(splash, 1), units: damage, squares: 0, camp: campIndex + 1, campDamage: damage * siege, shot: gun.shot, blast: gun.blast }, events);
+    } else if (u.type === UnitType.Longship && enemy) {
       // Arrows strike at once.
       events.push({ type: 'shot', x0: u.x, y0: u.y, x1: tx, y1: ty, owner: u.owner, style: 'arrow' });
       enemy.hp -= damage * (def.vsUnits ?? 1) * (unitTuning(t, enemy.type).armor ?? 1);
@@ -259,7 +290,7 @@ export function stepBoat(s: GameState, t: Tuning, u: Unit, def: UnitTuning, colo
   // A ship in a fight holds its spot; otherwise it sails to the enemy's coast, or home.
   if (fighting) return;
   const speed = def.speed * colony.mods.unitSpeed;
-  if (attacking && !roaming && follow(s, t, u, colony.nav.sea, speed)) return;
+  if ((attacking || raiding) && !roaming && follow(s, t, u, colony.nav.sea, speed)) return;
   if (roaming) {
     roam(s, t, u, here, speed);
     return;

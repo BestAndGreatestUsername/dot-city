@@ -1186,6 +1186,37 @@ describe('warships', () => {
   });
 });
 
+describe('warships and camps', () => {
+  it('sent at a camp by the water, they sail over and shell its stockade', () => {
+    const s = arena();
+    for (let y = 0; y < H; y++) for (let x = 12; x <= 16; x++) s.terrain[at(x, y)] = Terrain.Water;
+    const camp = addCamp(s, calm, at(17, 4), 1);
+    for (const g of s.units) if (g.owner === 0) g.hp = 0;
+    const ship: Unit = { id: s.nextUnitId++, owner: 1, type: UnitType.Frigate, x: 12.5, y: 0.5, hp: calm.units.frigate.hp, home: -1, cooldown: 0, facing: 1 };
+    s.units.push(ship);
+    s.navDirty = true;
+    const full = camp.hp;
+    expect(applyCommand(s, calm, { type: 'raid', owner: 1, camp: 1 }, [])).toBe(true);
+    run(s, 300);
+    expect(camp.hp < full || !camp.alive).toBe(true);
+  });
+
+  it('sent at a camp far from any water, they stay on Hold and still take the next order', () => {
+    const s = arena();
+    for (let y = 0; y <= 1; y++) for (let x = 6; x <= 18; x++) s.terrain[at(x, y)] = Terrain.Water;
+    addCamp(s, calm, at(13, 7), 1);
+    const ship: Unit = { id: s.nextUnitId++, owner: 1, type: UnitType.Frigate, x: 12.5, y: 0.5, hp: calm.units.frigate.hp, home: -1, cooldown: 0, facing: 1 };
+    s.units.push(ship);
+    s.navDirty = true;
+    expect(applyCommand(s, calm, { type: 'raid', owner: 1, camp: 1 }, [])).toBe(true);
+    run(s, 20);
+    expect(ship.assign ?? 0).toBe(0);
+    expect(order(s, 1, 2)).toBe(true);
+    run(s, 5);
+    expect(ship.assign).toBe(2);
+  });
+});
+
 describe('fleet fire', () => {
   it('a fleet spreads its fire over the city instead of all shelling one house', () => {
     const s = arena();

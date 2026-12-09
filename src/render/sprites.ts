@@ -230,7 +230,9 @@ const BATTLESHIP_UNIT = ['........', '...ss...', '..sMMs..', 'ppMMMMpp', 'MMMMMM
 const FISHINGBOAT_UNIT = ['........', '........', '...k....', '...kW...', '...kWW..', 'RRRRRRR.', '.rrrrr..', '........'];
 const DRAGON_UNIT = ['..p.....', '.pRp..pp', '.pRRp.Rp', '..pRRRRO', '.RRRRRro', 'Rr.RrRR.', 'r..p..p.', '........'];
 const SKYFORTRESS_UNIT = ['.RRRRRR.', 'RHHRRRRr', 'RRRRRRRr', '.rrrrrr.', '..M..M..', '.MMMMMM.', '.MnMnMM.', '..MMMM..'];
-const PHOENIX_UNIT = ['..o.....', '.oOo..O.', '..OOo.Oo', '.ROOOOOo', 'RrOOOOO.', '.R.OoO..', '..O.o...', '........'];
+// The Phoenix seen from above, flying right: swept-back wings of flame, a forked fiery tail,
+// a body in its colony's colour, a dark eye and a golden beak.
+const PHOENIX_UNIT = ['.oO......', '..oOO....', '...oOOo..', 'O...oOOO.', 'oOORRROpy', 'O...oOOO.', '...oOOo..', '..oOO....', '.oO......'];
 const DREADNOUGHT_UNIT = ['.MM..MMM', 'MMMM.MM.', 'RRRRMMMM', 'RRRRRRRR', 'RHRRRRHR', 'pMpMpMpM', 'MpMpMpMp', '.pppppp.'];
 const TITAN_UNIT = ['.D....D.', '.pDppDp.', '.pOppOp.', 'DppooppD', 'pRpOOpRp', 'pDpOppDp', '.pp..pp.', 'Dpp..ppD'];
 const DRONE_UNIT = ['........', '........', 'MM....MM', '.MRRRRM.', '..RpRR..', '.M.RR.M.', 'MM....MM', '........'];

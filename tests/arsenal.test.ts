@@ -1010,6 +1010,27 @@ describe('aircraft fly escort', () => {
     // It moves about round the army rather than hanging in one spot.
     expect(seen.size).toBeGreaterThan(3);
   });
+  it("a dragon at war with one colony still burns a third colony's troops that come near its army", () => {
+    const s = board();
+    addColony(s, at(20, H - 2), calm);
+    s.colonies[1].order = 3;
+    const army: Unit[] = [];
+    for (let i = 0; i < 8; i++) army.push(unit(s, 2, UnitType.Shield, 20.5 + (i % 4) * 0.7, 5.5 + Math.floor(i / 4) * 0.8, 5000));
+    unit(s, 2, UnitType.Dragon, 21.5, 6.5, 5000);
+    // The player's troops, right beside that army.
+    const mine = unit(s, 1, UnitType.Shield, 22.5, 7.5, 5000);
+    let breaths = 0;
+    for (let i = 0; i < 60; i++) {
+      const events: SimEvent[] = [];
+      step(s, calm, events);
+      breaths += events.filter((e) => e.type === 'shot' && e.style === 'napalm' && e.owner === 2 && Math.hypot(e.x1 - 22.5, e.y1 - 7.5) < 1).length;
+      mine.x = 22.5;
+      mine.y = 7.5;
+      mine.hp = 5000;
+      for (const a of army) a.hp = 5000;
+    }
+    expect(breaths).toBeGreaterThan(0);
+  });
 });
 
 describe('premium units', () => {

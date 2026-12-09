@@ -39,7 +39,7 @@ import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type ColonyNav, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
 import { haulWaypoint } from './hauls';
 import { campCentre, campGap, guardMaxHp, guardPost, hitCamp } from './camps';
-import { shoreWater, stepBoat } from './sea';
+import { campWater, shoreWater, stepBoat } from './sea';
 
 /** D13: every finished army building keeps a fixed number of units alive, for free. */
 export function stepProduction(s: GameState, t: Tuning): void {
@@ -727,7 +727,11 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // were on Hold. Once its target falls it is free again.
     if (u.assign && !targetStands(s, u.assign)) u.assign = 0;
     const now = orderCode(colony);
-    if (!u.assign && now !== 0) u.assign = now;
+    // A warship only takes on a camp it can shell from the water; otherwise it stays on Hold,
+    // free for the next order, instead of waiting for good on a camp it will never reach.
+    const shoreCamp = (code: number) => code >= 0 || !def.naval || campWater(s, s.camps[-code - 1]).length > 0;
+    if ((u.assign ?? 0) < 0 && !shoreCamp(u.assign ?? 0)) u.assign = 0;
+    if (!u.assign && now !== 0 && shoreCamp(now)) u.assign = now;
     if (u.assign && u.assign !== now) {
       const held = colony.nav.held?.get(u.assign);
       if (!held) s.navDirty = true;
@@ -1513,10 +1517,11 @@ function stepGunship(
   const reach = escort ? leash : (def.hunt ?? 8);
   const consider = (o: Unit) => {
     if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies) return;
-    if (colony.order > 0 ? o.owner !== colony.order : false) return;
     const d = dist(s, fromX, fromY, o.x, o.y);
     if (d > reach) return;
-    const score = d + 0.3 * dist(s, u.x, u.y, o.x, o.y);
+    // Any enemy close by is fair game (a third army in the way, raiders at home); the colony it
+    // is marching on comes first.
+    const score = d + 0.3 * dist(s, u.x, u.y, o.x, o.y) + (colony.order > 0 && o.owner !== colony.order ? 3 : 0);
     if (score < best) {
       best = score;
       prey = o;

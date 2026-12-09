@@ -682,7 +682,7 @@
       "rage": 1.6,
       "siege": 0.9
     },
-    "longship": {      "hp": 260,
+    "longship": {      "hp": 220,
       "speed": 1.5,
       "damage": 9,
       "cooldownSeconds": 1.2,
@@ -693,7 +693,7 @@
       "naval": true
     },
     "frigate": {
-      "hp": 620,
+      "hp": 520,
       "speed": 0.9,
       "damage": 30,
       "cooldownSeconds": 3,
@@ -707,7 +707,7 @@
       "mech": true
     },
     "battleship": {
-      "hp": 1500,
+      "hp": 1250,
       "speed": 0.6,
       "damage": 70,
       "cooldownSeconds": 4.5,

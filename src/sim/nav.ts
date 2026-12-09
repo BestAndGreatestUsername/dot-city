@@ -8,7 +8,7 @@
 
 import { campRing } from './camps';
 import { isAttacking, isProducer, towerRange, unitTuning } from './catalog';
-import { coastGoals, seaField, yardWater } from './sea';
+import { campWater, coastGoals, seaField, yardWater } from './sea';
 import { healthAt, isActive } from './health';
 import { cellAt, step } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type ColonyNav, type GameState, type Tuning, type UnitTuning } from './types';
@@ -279,7 +279,9 @@ function targetFields(s: GameState, t: Tuning, colony: Colony, nav: ColonyNav, o
   const camp = order === 0 && campOrder > 0 ? s.camps[campOrder - 1] : undefined;
   nav.camp = camp && camp.alive ? computeField(s, t, campRing(s, camp), { owner: colony.id, unit: t.units.shield, target: 0, roads }) : null;
   const target = order > 0 ? s.colonies[order - 1] : null;
-  nav.sea = warships && target && target.alive ? seaField(s, coastGoals(s, target.id)) : null;
+  // Warships go for the target's coast, or for the water by a camp (if any is close enough).
+  const campSea = warships && camp && camp.alive ? campWater(s, camp) : [];
+  nav.sea = warships && target && target.alive ? seaField(s, coastGoals(s, target.id)) : campSea.length > 0 ? seaField(s, campSea) : null;
   if (!target || !target.alive) {
     nav.tower = null;
     nav.rock = null;

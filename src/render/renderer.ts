@@ -1811,7 +1811,11 @@ export class Renderer {
     const s = this.state;
     const z = this.zoom;
     const alive = new Set<number>();
-    for (const u of s.units) {
+    // Aircraft are drawn last, so they always fly over the troops on the ground.
+    const ground: Unit[] = [];
+    const air: Unit[] = [];
+    for (const u of s.units) (unitTuning(this.tuning, u.type).flies === true ? air : ground).push(u);
+    for (const u of air.length > 0 ? ground.concat(air) : ground) {
       alive.add(u.id);
       let seen = this.seen.get(u.id);
       if (!seen) {
@@ -2167,7 +2171,7 @@ export class Renderer {
         // It burns as it flies: a trail of flame streaming behind, flickering.
         for (let i = 1; i <= 7; i++) {
           const p = cyc(500, i * 70);
-          dot(back * (h * 0.35 + i * 0.9), h * 0.4 + Math.sin(p * 6 + i) * 0.8, i < 3 ? '#ffffff' : i < 5 ? PAL.fireLight : PAL.fire, (1 - i / 8) * (0.6 + 0.4 * p));
+          dot(back * (h * 0.45 + i * 0.9), h * 0.5 + Math.sin(p * 6 + i) * 0.8, i < 3 ? '#ffffff' : i < 5 ? PAL.fireLight : PAL.fire, (1 - i / 8) * (0.6 + 0.4 * p));
         }
         break;
       }
