@@ -4256,21 +4256,43 @@ export class Renderer {
     for (const u of s.units) byId.set(u.id, u);
     const ramp = this.tuning.unlockables.obelisk?.rampSeconds ?? 1;
     for (const c of s.military) {
-      if (s.kind[c] === Kind.Laser && s.lock[c] !== 0) {
-        // A laser: a thin, steady red line with a white core.
-        const target = byId.get(s.lock[c]);
-        if (!target) continue;
-        const bx = this.wx((c % s.width) + 0.5);
-        const by = this.wy(((c / s.width) | 0) + 0.5) - 0.3;
-        const x0 = bx * size - ox;
-        const y0 = by * size - oy;
-        const x1 = (bx + deltaX(s, (c % s.width) + 0.5, target.x)) * size - ox;
-        const y1 = (by + 0.3 + deltaY(s, ((c / s.width) | 0) + 0.5, target.y)) * size - oy;
+      if (s.kind[c] === Kind.Laser) {
+        // A laser turret: its barrel turns to its target, and the beam (a thin, steady red line
+        // with a white core) comes out of the barrel's tip.
+        const w = s.width;
+        const left = (this.wx((c % w) + 0.5) - 0.5) * size - ox;
+        const top = (this.wy(((c / w) | 0) + 0.5) - 0.5) * size - oy;
+        if (left < -size * 8 || top < -size * 8 || left > this.canvas.width + size * 8 || top > this.canvas.height + size * 8) continue;
+        // The turret's pivot, in the sprite's pixels.
+        const px = (c % w) + 3.5 / TILE;
+        const py = ((c / w) | 0) + 2.5 / TILE;
+        const target = s.lock[c] !== 0 ? byId.get(s.lock[c]) : undefined;
+        let ux = 1;
+        let uy = 0;
+        if (target) {
+          const dx = deltaX(s, px, target.x);
+          const dy = deltaY(s, py, target.y);
+          const d = Math.hypot(dx, dy) || 1;
+          ux = dx / d;
+          uy = dy / d;
+        }
+        const cx = left + 3.5 * z;
+        const cy = top + 2.5 * z;
+        const g = this.ctx;
+        g.fillStyle = PAL.metal;
+        for (let k = 1.5; k <= 3.5; k += 0.5) g.fillRect(Math.round(cx + ux * k * z - z / 2), Math.round(cy + uy * k * z - z / 2), z, z);
         const flicker = Math.floor(now / 40) % 2 === 0;
-        this.pixelLine(x0, y0, x1, y1, Math.max(2, z) + (flicker ? 1 : 0), 'rgba(255, 80, 80, 0.45)');
-        this.pixelLine(x0, y0, x1, y1, Math.max(1, Math.floor(z / 2)), '#ffffff');
-        this.ctx.fillStyle = flicker ? '#ffffff' : PAL.bad;
-        this.ctx.fillRect(Math.round(x1 - z), Math.round(y1 - z), 2 * z, 2 * z);
+        const tx = cx + ux * 4 * z;
+        const ty = cy + uy * 4 * z;
+        g.fillStyle = target ? (flicker ? '#ffffff' : PAL.bad) : PAL.fireLight;
+        g.fillRect(Math.round(tx - z / 2), Math.round(ty - z / 2), z, z);
+        if (!target) continue;
+        const x1 = tx + (deltaX(s, px, target.x) - ux * (4 / TILE)) * size;
+        const y1 = ty + (deltaY(s, py, target.y) - uy * (4 / TILE)) * size;
+        this.pixelLine(tx, ty, x1, y1, Math.max(2, z) + (flicker ? 1 : 0), 'rgba(255, 80, 80, 0.45)');
+        this.pixelLine(tx, ty, x1, y1, Math.max(1, Math.floor(z / 2)), '#ffffff');
+        g.fillStyle = flicker ? '#ffffff' : PAL.bad;
+        g.fillRect(Math.round(x1 - z), Math.round(y1 - z), 2 * z, 2 * z);
         continue;
       }
       if (s.kind[c] !== Kind.Obelisk || s.lock[c] === 0) continue;

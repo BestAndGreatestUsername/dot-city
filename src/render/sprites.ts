@@ -180,7 +180,8 @@ const NAPALM = ['.....oO.', '....MMo.', '...MM...', '..MM....', '.SOOOSs.', '.So
 const BUNKER = ['........', '........', '.SSSSSS.', 'SSSSSSSS', 'SppppppS', 'SSSSSSSs', 'sSRRRRSs', 'DDDDDDDD'];
 const SAM = ['.W...W..', '.WR..WR.', '..WR..WR', '..MMMMM.', '.SSMMSs.', '.SRRRSs.', '.SsssSs.', 'DDDDDDDD'];
 const EMP = ['..AAAA..', '.A....A.', 'A..ZZ..A', '.A.ZZ.A.', '..AMMA..', '.SSMMSs.', '.SRRRSs.', 'DDDDDDDD'];
-const LASER = ['........', '..MMM...', '.MMMMMMo', '.MRRM...', '..MM....', '.SSRRSs.', '.SsssSs.', 'DDDDDDDD'];
+// The Laser's barrel is drawn live, turning to its target (see the renderer's drawBeams).
+const LASER = ['........', '..MMM...', '.MMMMM..', '.MRRM...', '..MM....', '.SSRRSs.', '.SsssSs.', 'DDDDDDDD'];
 const SHIELDGEN = ['..AAAA..', '.A....A.', 'A..MM..A', 'A.MeeM.A', 'A.MRRM.A', '.SSSSSs.', 'SSsssSSs', 'DDDDDDDD'];
 const DRONEBAY = ['M.M..M.M', '.M....M.', 'M.M..M.M', 'DDDDDDDD', 'DSSSSSSD', 'DSRRRRSD', 'DSSddSSD', 'DDDDDDDD'];
 const ROCKETS = ['.W......', '.WW.....', '.RW.....', '.R..HRr.', '.RHRRRRr', '..WWWWw.', '..WnWdw.', '..WWWdw.'];
