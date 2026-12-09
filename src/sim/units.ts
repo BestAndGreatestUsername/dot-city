@@ -940,7 +940,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
               forEachNearby(blocks, u.x, u.y, def.splash ?? 1, (o) => {
                 if (o.owner !== u.owner && dist(s, u.x, u.y, o.x, o.y) <= (def.splash ?? 1)) o.hp -= damage;
               });
-              if (def.crush) blastSquares(s, t, u.owner, u.x, u.y, def.splash ?? 1, baseDamage * siege * 0.5, events, true);
+              // (A rival that never attacks never crushes anyone's city either, even fighting beside it.)
+              if (def.crush && breaksThrough(s, u.owner)) blastSquares(s, t, u.owner, u.x, u.y, def.splash ?? 1, baseDamage * siege * 0.5, events, true);
               events.push({ type: 'blast', x: u.x, y: u.y, radius: def.splash ?? 1, style: 'cannon' });
             } else if (u.type === UnitType.Mage) {
               // A fireball bursts over the whole group around its target, when it gets there.
