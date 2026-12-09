@@ -250,10 +250,10 @@ describe('money and science buildings', () => {
     expect(rocky).toBeCloseTo(bare + 3 * calm.unlockables.mine.per!, 9);
   });
 
-  it('a market earns from the houses around it', () => {
+  it('a market earns a little on its own, and more from the houses around it', () => {
     const s = board();
     for (let x = 8; x <= 12; x++) for (let y = 3; y <= 7; y++) if (!(x === 10 && y === 5)) place(s, x, y, 1, Kind.House);
-    expect(buildingYield(s, calm, at(10, 5), 1, Kind.Market).gold).toBeCloseTo(24 * calm.unlockables.market.per!, 9);
+    expect(buildingYield(s, calm, at(10, 5), 1, Kind.Market).gold).toBeCloseTo(calm.unlockables.market.gold! + 24 * calm.unlockables.market.per!, 9);
   });
 
   it('a bank pays interest on saved gold, up to its cap', () => {

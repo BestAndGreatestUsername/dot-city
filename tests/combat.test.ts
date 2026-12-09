@@ -818,6 +818,64 @@ describe('the AI at war', () => {
     expect(fresh.drag).toBe(s.colonies[1].haul);
   });
 
+  it('a haul works like an attack order: Hold for the rest, crews see their load home, only free hands take the next one', () => {
+    const s = arena();
+    const colony = s.colonies[1];
+    const chestA = at(15, 5);
+    const chestB = at(15, 8);
+    s.feature[chestA] = 2;
+    s.feature[chestB] = 1;
+    colony.order = 1;
+    const away = spawn(s, 2, UnitType.Shield, 20.5, 8.5);
+    away.assign = 1;
+    const crewA = [0, 1, 2].map((i) => spawn(s, 2, UnitType.Shield, 20.5, 3.5 + i * 0.3));
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chestA }, [])).toBe(true);
+    // In place of the attack: the colony is on Hold (the HOLD button lights up), the troops already out carry on.
+    expect(colony.order).toBe(0);
+    expect(colony.campOrder).toBe(0);
+    run(s, 2);
+    const loadA = colony.haul;
+    for (const u of crewA) expect(u.drag).toBe(loadA);
+    expect(away.drag ?? 0).toBe(0);
+    expect(away.assign).toBe(1);
+    // The next chest: only new hands go for it; the first crew does not switch mid-route.
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chestB }, [])).toBe(true);
+    const fresh = spawn(s, 2, UnitType.Shield, 21.5, 6.5);
+    run(s, 2);
+    const loadB = colony.haul;
+    expect(loadB).not.toBe(loadA);
+    for (const u of crewA) expect(u.drag).toBe(loadA);
+    expect(fresh.drag).toBe(loadB);
+    // Both brought home: everyone is free, and the colony is on Hold.
+    let landed = 0;
+    for (let k = 0; k < 10 * 240 && landed < 2; k++) landed += run(s, 1).filter((e) => e.type === 'landmark').length;
+    expect(landed).toBe(2);
+    expect(colony.haul).toBe(0);
+    expect(colony.order).toBe(0);
+    for (const u of [...crewA, fresh]) {
+      expect(u.drag ?? 0).toBe(0);
+      expect(u.assign ?? 0).toBe(0);
+    }
+  });
+
+  it('an attack order after a haul sends no more hands to the rope, but the crew on it brings it home', () => {
+    const s = arena();
+    const colony = s.colonies[1];
+    const chest = at(15, 5);
+    s.feature[chest] = 2;
+    const crew = [0, 1, 2].map((i) => spawn(s, 2, UnitType.Shield, 20.5, 3.5 + i * 0.3));
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    run(s, 2);
+    const load = colony.haul;
+    expect(applyCommand(s, calm, { type: 'order', owner: 2, target: 1 }, [])).toBe(true);
+    expect(colony.haul).toBe(0);
+    const fresh = spawn(s, 2, UnitType.Shield, 21.5, 6.5);
+    run(s, 2);
+    for (const u of crew) expect(u.drag).toBe(load);
+    expect(fresh.drag ?? 0).toBe(0);
+    expect(fresh.assign).toBe(1);
+  });
+
   it('more than three hands pull a load a little faster, the more the faster', () => {
     const pulled = (n: number) => {
       const s = arena();

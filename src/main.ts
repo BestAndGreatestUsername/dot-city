@@ -208,7 +208,7 @@ const KIND_NOTES: Record<number, string> = {
   // Money
   [Kind.Farm]: 'Free. Earns more for every farm touching it: plant them in big blocks.',
   [Kind.Mine]: 'Earns gold for each mountain around it. Build it in the hills.',
-  [Kind.Market]: 'Earns gold for each of your houses nearby.',
+  [Kind.Market]: 'Earns a little gold, and more for each of your houses nearby.',
   [Kind.Bank]: 'Earns interest on the gold you have saved.',
   [Kind.Granary]: 'Earns gold for each of your farms nearby.',
   [Kind.Exchange]: 'Earns gold for each money building nearby. Put it in the middle of them.',
@@ -1272,7 +1272,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Mine:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER MOUNTAIN AROUND`];
     case Kind.Market:
-      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.Bank:
       return [`${rate((spec?.rate ?? 0) * 6000)}% OF SAVED GOLD EACH MINUTE`, `UP TO ${g(spec?.cap ?? 0)} GOLD/MIN`];
     case Kind.Library:
@@ -1305,7 +1305,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.OilDerrick:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`];
     case Kind.Mall:
-      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.Causeway:
     case Kind.Terraformer:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${spec?.yield} GOLD PER SQUARE RESHAPED`];
@@ -2107,13 +2107,15 @@ window.addEventListener('mouseup', (e) => {
     const rival = rivalTowerAt(cell);
     const landmark = landmarkAt(cell);
     if (landmark >= 0) {
-      // Three troops go and drag it home (Hold calls them back). Clicking the one already being
-      // hauled lets go of it.
+      // An order like an attack: the army goes to drag it home, then holds. Clicking the one
+      // already being hauled (or Hold) sends no more hands; the crew on the rope brings it in.
       const w = state.width;
       const held = me().haul ? state.loads.find((l) => l.id === me().haul) : undefined;
       if (held && Math.hypot(held.x - ((landmark % w) + 0.5), held.y - (((landmark / w) | 0) + 0.5)) < 1.6) {
         applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: -1 }, events);
       } else if (applyCommand(state, tuning, { type: 'haul', owner: PLAYER, cell: landmark }, events)) sound.play('horn');
+      // (The attack, if any, gives way: HOLD lights up at once.)
+      syncControls();
     } else if (camp >= 0) {
       const off = me().campOrder === camp + 1;
       applyCommand(state, tuning, off ? { type: 'order', owner: PLAYER, target: 0 } : { type: 'raid', owner: PLAYER, camp: camp + 1 }, events);

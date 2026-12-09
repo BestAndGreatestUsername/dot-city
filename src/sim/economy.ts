@@ -177,7 +177,7 @@ function rawYield(s: GameState, t: Tuning, cell: number, owner: number, kind: nu
     case Kind.Mine:
       return { gold: ((spec.gold ?? 0) + per * terrainAround(s, cell, Terrain.Mountain)), science: 0 };
     case Kind.Market:
-      return { gold: per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
+      return { gold: (spec.gold ?? 0) + per * housesAround(s, cell, owner, spec.radius ?? 1), science: 0 };
     case Kind.Bank:
       return { gold: Math.min(spec.cap ?? 0, colony.gold * (spec.rate ?? 0)), science: 0 };
     case Kind.Library:

@@ -309,7 +309,8 @@
     "kind": "building",
     "name": "Hexcraft",
     "text": "Unlocks the Hex Tower, with a short reach. Enemies killed by your towers near it rise again, bewitched, and fight for you.",
-    "unlock": "hex"
+    "unlock": "hex",
+    "weight": 0.35
   },
   {
     "tier": 1,
@@ -1567,7 +1568,7 @@
     "name": "Dragons",
     "text": "Unlocks the Dragon Roost (PREMIUM): one dragon that flies over everything and breathes fire on crowds and buildings alike.",
     "unlock": "dragons",
-    "weight": 0.25
+    "weight": 0.12
   },
   {
     "tier": 1,

@@ -1,6 +1,7 @@
 // Hauling landmarks home. Click Ancient Ruins or a Treasure chest and your army (every unit on
 // Hold, and every new one, the way an attack order works) walks out, ropes it up and drags it,
-// very slowly, back to your city. Rivals do the same, and a load two
+// very slowly, back to your city; then it is on Hold. Click another and only the free hands go
+// for that one: crews already on a rope see their load home first. Rivals do the same, and a load two
 // colonies are pulling on goes whichever way has more hands on it. It pays out once it is dragged
 // onto its hauler's land. (A city that grows onto a landmark still claims it as before.)
 
@@ -22,15 +23,17 @@ const EXTRA_HANDS = 9;
 const ROW = 4;
 
 /**
- * Start hauling the landmark on (or right beside) this cell. Clicking it again keeps the haul
- * going; cell -1 calls the haulers off. Returns false if there is nothing to haul.
+ * Start hauling the landmark on (or right beside) this cell. It works like an attack order: from
+ * now on every unit on Hold, and every new one, goes for it, while troops already out (on an
+ * attack, or on a rope to another load) see that through. As an order (`asOrder`, the player's
+ * way) it also takes the place of any attack or raid. Cell -1 stops sending more hands; the
+ * crews on the rope bring their load home. Returns false if there is nothing to haul.
  */
-export function startHaul(s: GameState, owner: number, cell: number, events: SimEvent[]): boolean {
+export function startHaul(s: GameState, owner: number, cell: number, events: SimEvent[], asOrder = false): boolean {
   const colony = s.colonies[owner - 1];
   if (!colony?.alive) return false;
   if (cell < 0) {
     if (!colony.haul) return false;
-    for (const u of s.units) if (u.owner === owner && u.drag === colony.haul) u.drag = 0;
     colony.haul = 0;
     return true;
   }
@@ -51,9 +54,17 @@ export function startHaul(s: GameState, owner: number, cell: number, events: Sim
     s.loads.push(load);
     events.push({ type: 'terrain', cell });
   }
-  // Hauling something else: those haulers drop it first.
-  if (colony.haul && colony.haul !== load.id) for (const u of s.units) if (u.owner === owner && u.drag === colony.haul) u.drag = 0;
   colony.haul = load.id;
+  if (asOrder && (colony.order !== 0 || colony.campOrder !== 0)) {
+    // In place of the attack: the army is on Hold, every free hand on the rope.
+    colony.order = 0;
+    colony.campOrder = 0;
+    colony.orderTick = s.tick;
+    colony.launchStrength = 0;
+    events.push({ type: 'order', owner: colony.id, target: 0 });
+    s.navDirty = true;
+    s.navTick = -1000000;
+  }
   return true;
 }
 

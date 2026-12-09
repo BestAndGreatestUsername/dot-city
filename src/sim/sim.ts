@@ -83,6 +83,8 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     colony.order = cmd.target;
     colony.campOrder = 0;
     colony.orderTick = s.tick;
+    // A new order takes the place of a haul: no more hands go to the rope (crews on it carry on).
+    if (!s.bots.includes(colony.id)) colony.haul = 0;
     if (cmd.target === 0) colony.launchStrength = 0;
     events.push({ type: 'order', owner: colony.id, target: cmd.target });
     // Units should react at once, not at the next scheduled path refresh.
@@ -115,6 +117,7 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
     colony.campOrder = cmd.camp;
     colony.order = 0;
     colony.orderTick = s.tick;
+    if (!s.bots.includes(colony.id)) colony.haul = 0;
     events.push({ type: 'order', owner: colony.id, target: 0 });
     s.navDirty = true;
     s.navTick = -1000000;
@@ -122,7 +125,8 @@ export function applyCommand(s: GameState, t: Tuning, cmd: Command, events: SimE
   }
 
   if (cmd.type === 'champion') return takeChampion(s, t, colony, cmd.choice, events);
-  if (cmd.type === 'haul') return startHaul(s, colony.id, cmd.cell, events);
+  // (The player's haul is an order of its own; a rival hauls with whatever its army is not using.)
+  if (cmd.type === 'haul') return startHaul(s, colony.id, cmd.cell, events, !s.bots.includes(colony.id));
 
   if (cmd.type === 'reroll') {
     // D18: pay gold for a fresh set of options.

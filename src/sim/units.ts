@@ -733,8 +733,8 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // free for the next order, instead of waiting for good on a camp it will never reach.
     const shoreCamp = (code: number) => code >= 0 || !def.naval || campWater(s, s.camps[-code - 1]).length > 0;
     if ((u.assign ?? 0) < 0 && !shoreCamp(u.assign ?? 0)) u.assign = 0;
-    // (While its colony hauls a landmark, a unit on Hold goes to the rope instead.)
-    const roped = (colony.haul ?? 0) > 0 && (!!u.drag || canHaul(t, u));
+    // (A unit on a rope sees its load home first; while its colony hauls, a unit on Hold goes to the rope.)
+    const roped = !!u.drag || ((colony.haul ?? 0) > 0 && canHaul(t, u));
     if (!u.assign && now !== 0 && shoreCamp(now) && !roped) u.assign = now;
     if (u.assign && u.assign !== now) {
       const held = colony.nav.held?.get(u.assign);

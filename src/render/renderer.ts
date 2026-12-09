@@ -1656,10 +1656,12 @@ export class Renderer {
     const z = this.zoom;
     // The one your troops are hauling: brackets and a little flag in your colour, under the units
     // so a fight over it stays in view.
-    const mine = s.colonies[this.player - 1]?.haul ?? 0;
+    // (Any load a crew of yours is still on counts too, not just the one fresh hands are going to.)
+    const mine = new Set<number>([s.colonies[this.player - 1]?.haul ?? 0]);
+    if (s.loads.length > 0) for (const u of s.units) if (u.owner === this.player && u.drag) mine.add(u.drag);
     const team = COLONY[(this.player - 1) % COLONY.length];
     for (const load of s.loads) {
-      if (load.id === mine) this.pickMark(now, this.wx(load.x) * size - ox - size / 2, this.wy(load.y) * size - oy - size / 2, size, team.light, true);
+      if (mine.has(load.id)) this.pickMark(now, this.wx(load.x) * size - ox - size / 2, this.wy(load.y) * size - oy - size / 2, size, team.light, true);
     }
     for (const load of s.loads) {
       const lx = this.wx(load.x) * size - ox;

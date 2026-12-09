@@ -489,7 +489,7 @@
       "mountains": 10
     },
     "skyfortress": {
-      "hp": 2400,
+      "hp": 1300,
       "speed": 0.7,
       "damage": 40,
       "cooldownSeconds": 2.2,
@@ -499,7 +499,7 @@
       "hunt": 8,
       "splash": 1.5,
       "flies": true,
-      "armor": 0.6,
+      "armor": 0.7,
       "siege": 0.8,
       "bombs": true,
       "mech": true
@@ -520,7 +520,7 @@
       "mech": true
     },
     "dragon": {
-      "hp": 1500,
+      "hp": 900,
       "speed": 1,
       "damage": 95,
       "cooldownSeconds": 1.8,
@@ -530,7 +530,7 @@
       "hunt": 9,
       "splash": 2.2,
       "flies": true,
-      "armor": 0.65
+      "armor": 0.75
     },
     "warlord": {
       "hp": 700,
@@ -940,7 +940,8 @@
     "market": {
       "cost": 80,
       "health": 60,
-      "per": 0.045,
+      "gold": 0.1,
+      "per": 0.06,
       "radius": 2
     },
     "bank": {
@@ -1068,8 +1069,8 @@
     "silo": {
       "cost": 450,
       "health": 200,
-      "damage": 160,
-      "splash": 1.8,
+      "damage": 125,
+      "splash": 1.7,
       "cooldownSeconds": 45,
       "flightSeconds": 2.2
     },
