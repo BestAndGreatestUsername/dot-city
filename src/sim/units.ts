@@ -37,7 +37,7 @@ import { groundFor, orderCode, passableFor, solidFor, targetStands, terrainSpeed
 import { buildBlocks, forEachNearby, type Blocks } from './spatial';
 import { cellAt, cellOfPoint, deltaX, deltaY, dist, step as neighbour, wrapPoint } from './topo';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Camp, type Colony, type ColonyNav, type GameState, type ShotStyle, type SimEvent, type Tuning, type Unit, type UnitTuning } from './types';
-import { haulWaypoint } from './hauls';
+import { breaksThrough, canHaul, haulWaypoint } from './hauls';
 import { campCentre, campGap, guardMaxHp, guardPost, hitCamp } from './camps';
 import { campWater, shoreWater, stepBoat } from './sea';
 
@@ -194,8 +194,10 @@ function moveToward(s: GameState, t: Tuning, u: Unit, tx: number, ty: number, sp
   wrapPoint(s, next);
   const nx = next.x;
   const ny = next.y;
+  // A hauler caught on a city square (it grew under them) may still walk off it; a crew that
+  // never breaks cities slips through them.
   const aim = u.drag ? cellOfPoint(s, tx, ty) : -1;
-  const crossing = u.drag ? (aim >= 0 && !passableFor(s, aim, u.owner)) || (here >= 0 && !passableFor(s, here, u.owner)) : false;
+  const crossing = u.drag ? (here >= 0 && !passableFor(s, here, u.owner)) || (aim >= 0 && !passableFor(s, aim, u.owner) && !breaksThrough(s, u.owner)) : false;
   const open = (x: number, y: number) => {
     const there = cellOfPoint(s, x, y);
     // Haulers keep to the rope: they cross a city when their way leads through one (it avoids them if it can).
@@ -731,7 +733,9 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     // free for the next order, instead of waiting for good on a camp it will never reach.
     const shoreCamp = (code: number) => code >= 0 || !def.naval || campWater(s, s.camps[-code - 1]).length > 0;
     if ((u.assign ?? 0) < 0 && !shoreCamp(u.assign ?? 0)) u.assign = 0;
-    if (!u.assign && now !== 0 && shoreCamp(now)) u.assign = now;
+    // (While its colony hauls a landmark, a unit on Hold goes to the rope instead.)
+    const roped = (colony.haul ?? 0) > 0 && (!!u.drag || canHaul(t, u));
+    if (!u.assign && now !== 0 && shoreCamp(now) && !roped) u.assign = now;
     if (u.assign && u.assign !== now) {
       const held = colony.nav.held?.get(u.assign);
       if (!held) s.navDirty = true;
@@ -1025,10 +1029,23 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
     if (since >= 0 && since < orderLag(u)) continue;
 
     // On a rope: walk to the landmark being hauled and pull it along.
+    // A rival's city in the way (of the hauler, or of the load) is not walked through: broken.
     if (u.drag) {
       const way = haulWaypoint(s, u);
       if (!way) u.drag = 0;
       else {
+        const breach = way[2];
+        if (breach >= 0 && dist(s, u.x, u.y, way[0], way[1]) <= 1.3 + (def.shoots ? (def.range ?? 0) : 0)) {
+          if (u.cooldown === 0) {
+            const mult = strikeMultiplier(t, u, def);
+            strikeSquare(s, t, u, def, colony, breach, baseDamage * siege * mult, events);
+            events.push({ type: 'strike', id: u.id, x: u.x, y: u.y, tx: way[0], ty: way[1], owner: u.owner, heavy: mult > 1 });
+            u.cooldown = cooldownTicks;
+          }
+          const toward = deltaX(s, u.x, way[0]);
+          if (Math.abs(toward) > 0.01) u.facing = toward > 0 ? 1 : -1;
+          continue;
+        }
         if (dist(s, u.x, u.y, way[0], way[1]) > 0.2) moveToward(s, t, u, way[0], way[1], speed, separation(s, blocks, u));
         continue;
       }
@@ -1497,7 +1514,8 @@ function stepGunship(
   const homeTX = (colony.tower % w) + 1;
   const homeTY = ((colony.tower / w) | 0) + 1;
   let escort: Unit | undefined;
-  if (colony.order > 0) {
+  // (The Sky Fortress escorts nobody: it makes straight for the enemy's Center Tower.)
+  if (colony.order > 0 && !def.bombs) {
     escort = u.buddy !== undefined && (s.tick + u.id) % 20 !== 0 ? s.units.find((o) => o.id === u.buddy && o.hp > 0) : undefined;
     if (!escort) {
       const isSupport = (o: Unit) => o.type === UnitType.Monk || o.type === UnitType.Bearer || o.type === UnitType.Engineer;
@@ -1561,6 +1579,23 @@ function stepGunship(
     const a = s.tick * 0.05 * (u.id % 2 === 0 ? 1 : -1) + u.id * 1.7;
     return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius * 0.8];
   };
+  const victim = colony.order > 0 ? s.colonies[colony.order - 1] : null;
+  if (def.bombs && victim && victim.alive) {
+    // Straight for the enemy's Center Tower, bombing whatever of theirs it passes over (troops
+    // first), and the tower itself once there.
+    const tx = (victim.tower % w) + 1;
+    const ty = ((victim.tower / w) | 0) + 1;
+    fly(tx, ty, 0.3);
+    if (u.cooldown === 0) {
+      if (dist(s, u.x, u.y, tx, ty) <= range) breathe(tx, ty);
+      else if (target && target.owner === colony.order && dist(s, u.x, u.y, target.x, target.y) <= range) breathe(target.x, target.y);
+      else {
+        const c = nearestEnemySquare(s, u, range, colony.order, () => true);
+        if (c >= 0) breathe((c % w) + 0.5, ((c / w) | 0) + 0.5);
+      }
+    }
+    return;
+  }
   if (target) {
     if (dist(s, u.x, u.y, target.x, target.y) <= range) {
       if (u.cooldown === 0 && dragon) breathe(target.x, target.y);
@@ -1591,7 +1626,6 @@ function stepGunship(
     fly(px, py, 0.1);
     return;
   }
-  const victim = colony.order > 0 ? s.colonies[colony.order - 1] : null;
   if (victim && victim.alive) {
     const tx = (victim.tower % w) + 1;
     const ty = ((victim.tower / w) | 0) + 1;

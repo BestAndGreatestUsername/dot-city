@@ -489,18 +489,18 @@
       "mountains": 10
     },
     "skyfortress": {
-      "hp": 3500,
+      "hp": 2400,
       "speed": 0.7,
-      "damage": 75,
-      "cooldownSeconds": 1.6,
+      "damage": 40,
+      "cooldownSeconds": 2.2,
       "cap": 1,
       "spawnSeconds": 90,
       "range": 2.5,
       "hunt": 8,
-      "splash": 1.8,
+      "splash": 1.5,
       "flies": true,
       "armor": 0.6,
-      "siege": 1.5,
+      "siege": 0.8,
       "bombs": true,
       "mech": true
     },

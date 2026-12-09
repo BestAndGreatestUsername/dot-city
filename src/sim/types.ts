@@ -1198,6 +1198,8 @@ export interface Load {
   /** Which way it is being dragged (smoothed), so its crew walks out ahead of it. */
   hx?: number;
   hy?: number;
+  /** A rival's square in its way home, which its crew must break before it can go on. */
+  blocked?: number;
 }
 
 /** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */

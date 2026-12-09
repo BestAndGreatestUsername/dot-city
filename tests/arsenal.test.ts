@@ -1060,15 +1060,28 @@ describe('premium units', () => {
     for (const f of foes) expect(f.hp).toBeLessThan(5000);
   });
 
-  it('a Sky Fortress flies escort and bombs what the army runs into, buildings included', () => {
+  it('a Sky Fortress makes straight for the enemy tower, bombing on the way, but takes a while to bring it down', () => {
     const s = board();
     s.colonies[0].order = 2;
-    for (let i = 0; i < 6; i++) unit(s, 1, UnitType.Shield, 16.5 + (i % 3) * 0.7, 4.5 + Math.floor(i / 3), 5000);
-    const fort = unit(s, 1, UnitType.SkyFortress, 15.5, 5.5);
-    const foe = unit(s, 2, UnitType.Shield, 19.5, 5.5, 5000);
-    const events = run(s, 40);
+    // Its own army off to one side: it does not stay with them.
+    for (let i = 0; i < 6; i++) unit(s, 1, UnitType.Shield, 8.5 + (i % 3) * 0.7, 9.5 + Math.floor(i / 3) * 0.5, 5000);
+    const fort = unit(s, 1, UnitType.SkyFortress, 20.5, 5.5, 1e6);
+    const foe = unit(s, 2, UnitType.Shield, 24.5, 5.5, 5000);
+    foe.stunUntil = 1e9;
+    const tower = s.colonies[1];
+    const tx = (tower.tower % W) + 1;
+    const ty = ((tower.tower / W) | 0) + 1;
+    const start = Math.hypot(fort.x - tx, fort.y - ty);
+    const events = run(s, 60);
+    expect(Math.hypot(fort.x - tx, fort.y - ty)).toBeLessThan(start - 3);
     expect(events.some((e) => e.type === 'shot' && e.style === 'mortar')).toBe(true);
     expect(foe.hp).toBeLessThan(5000);
-    expect(fort.hp).toBeGreaterThan(0);
+    // Over the tower on its own, it takes well over a minute to bring it down.
+    fort.x = tx;
+    fort.y = ty;
+    const hp = tower.towerHp;
+    run(s, 60 * calm.tickRate);
+    expect(tower.alive).toBe(true);
+    expect(tower.towerHp).toBeLessThan(hp);
   });
 });

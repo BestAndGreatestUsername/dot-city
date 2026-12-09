@@ -1,5 +1,6 @@
-// Hauling landmarks home. Click Ancient Ruins or a Treasure chest and a few of your troops walk
-// out, rope it up and drag it, very slowly, back to your city. Rivals do the same, and a load two
+// Hauling landmarks home. Click Ancient Ruins or a Treasure chest and your army (every unit on
+// Hold, and every new one, the way an attack order works) walks out, ropes it up and drags it,
+// very slowly, back to your city. Rivals do the same, and a load two
 // colonies are pulling on goes whichever way has more hands on it. It pays out once it is dragged
 // onto its hauler's land. (A city that grows onto a landmark still claims it as before.)
 
@@ -8,12 +9,14 @@ import { groundFor, passableFor } from './nav';
 import { cellOfPoint, deltaX, deltaY, dist, step, wrapPoint } from './topo';
 import { UnitType, type GameState, type Load, type SimEvent, type Tuning, type Unit } from './types';
 
-/** Troops each colony puts on a rope. */
+/** Hands on a rope for full speed (more hands only pull a little faster). */
 export const HAULERS = 3;
 /** Squares a second a load moves with a full crew pulling. */
 const HAUL_SPEED = 0.3;
 /** How close a hauler must be to count as pulling. */
 const ROPE = 2;
+/** Haulers side by side in each row of the crew. */
+const ROW = 4;
 
 /**
  * Start hauling the landmark on (or right beside) this cell. Clicking it again keeps the haul
@@ -57,8 +60,45 @@ function rope(x: number, y: number): Unit {
 }
 
 /** Can this unit be put on a rope? Ground troops only, not champions or their skeletons. */
-function canHaul(t: Tuning, u: Unit): boolean {
+export function canHaul(t: Tuning, u: Unit): boolean {
   return u.hp > 0 && u.home > -2 && !offGround(t, u.type) && u.type !== UnitType.Skeleton && !(u.drag ?? 0);
+}
+
+/**
+ * Does this colony's crew break a rival's city in its way? Always, except a computer colony in a
+ * game where the computer never attacks: its crews slip through cities instead.
+ */
+export function breaksThrough(s: GameState, owner: number): boolean {
+  return s.aiAttacks || !s.bots.includes(owner);
+}
+
+/** The way a colony's crew pulls a load: the way it is going, or (not under way yet) towards home. */
+function pullWay(s: GameState, load: Load, owner: number): [number, number] {
+  let hx = 0;
+  let hy = 0;
+  if (load.owner === owner && load.hx !== undefined && load.hy !== undefined) {
+    hx = load.hx;
+    hy = load.hy;
+  } else {
+    const colony = s.colonies[owner - 1];
+    if (colony) {
+      hx = deltaX(s, load.x, (colony.tower % s.width) + 1);
+      hy = deltaY(s, load.y, ((colony.tower / s.width) | 0) + 1);
+    }
+  }
+  const len = Math.hypot(hx, hy) || 1;
+  return [hx / len, hy / len];
+}
+
+/** Is this hauler pulling: close to the load, and on the side it is pulling towards? */
+function pulling(s: GameState, u: Unit, load: Load): boolean {
+  const dx = deltaX(s, load.x, u.x);
+  const dy = deltaY(s, load.y, u.y);
+  const d = Math.hypot(dx, dy);
+  if (d > ROPE) return false;
+  if (d < 0.4) return true;
+  const [hx, hy] = pullWay(s, load, u.owner);
+  return (dx * hx + dy * hy) / d > -0.3;
 }
 
 export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
@@ -74,30 +114,15 @@ export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
       colony.haul = 0;
       continue;
     }
-    let crew = 0;
-    for (const u of s.units) if (u.owner === colony.id && u.drag === load.id && u.hp > 0) crew++;
-    while (crew < HAULERS) {
-      let best: Unit | null = null;
-      let bestD = Infinity;
-      for (const u of s.units) {
-        if (u.owner !== colony.id || !canHaul(t, u)) continue;
-        const d = dist(s, u.x, u.y, load.x, load.y);
-        if (d < bestD) {
-          bestD = d;
-          best = u;
-        }
-      }
-      if (!best) break;
-      best.drag = load.id;
-      crew++;
-    }
+    // The whole army on Hold goes, and every new unit joins; units out on an order see it through.
+    for (const u of s.units) if (u.owner === colony.id && !u.assign && canHaul(t, u)) u.drag = load.id;
   }
   // Each load goes the way of whoever has the most hands on it, slower if someone pulls back.
   let keep = 0;
   for (const load of s.loads) {
     const pull = new Map<number, number>();
     for (const u of s.units) {
-      if (u.hp <= 0 || u.drag !== load.id || dist(s, u.x, u.y, load.x, load.y) > ROPE) continue;
+      if (u.hp <= 0 || u.drag !== load.id || !pulling(s, u, load)) continue;
       pull.set(u.owner, (pull.get(u.owner) ?? 0) + 1);
     }
     let leader = 0;
@@ -112,6 +137,7 @@ export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
     }
     rest -= most;
     load.owner = leader;
+    load.blocked = undefined;
     const colony = leader > 0 ? s.colonies[leader - 1] : undefined;
     if (colony && most > rest) {
       // Along the shortest way onto the hauler's land, round water, rock, camps and rivals.
@@ -123,7 +149,15 @@ export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
         s.loads[keep++] = load;
         continue;
       }
-      const speed = ((HAUL_SPEED * Math.min(HAULERS, most - rest)) / HAULERS) * colony.mods.unitSpeed;
+      // A rival's city in the way: it waits while its crew breaks through.
+      const ahead = cellOfPoint(s, next[0], next[1]);
+      if (ahead >= 0 && s.owner[ahead] !== 0 && s.owner[ahead] !== leader && breaksThrough(s, leader)) {
+        load.blocked = ahead;
+        s.loads[keep++] = load;
+        continue;
+      }
+      const hands = most - rest;
+      const speed = HAUL_SPEED * (Math.min(HAULERS, hands) / HAULERS) * (1 + 0.1 * Math.min(5, Math.max(0, hands - HAULERS))) * colony.mods.unitSpeed;
       const dx = deltaX(s, load.x, next[0]);
       const dy = deltaY(s, load.y, next[1]);
       const d = Math.hypot(dx, dy);
@@ -256,13 +290,22 @@ function homeward(s: GameState, load: Load, owner: number): [number, number] | n
 
 /**
  * Where a hauler heads next: straight for its spot on the rope once close, otherwise the next
- * square on the way to the load, round anything in between. Null if it is no longer hauling.
+ * square on the way to the load, round anything in between. The third number is a rival's square
+ * it must break first (its own way, or the load's, runs through a city), or -1. Null if it is no
+ * longer hauling.
  */
-export function haulWaypoint(s: GameState, u: Unit): [number, number] | null {
+export function haulWaypoint(s: GameState, u: Unit): [number, number, number] | null {
   const load = s.loads.find((l) => l.id === u.drag);
   if (!load) return null;
+  const breaks = breaksThrough(s, u.owner);
+  const rival = (c: number) => breaks && c >= 0 && s.owner[c] !== 0 && s.owner[c] !== u.owner;
+  const near = dist(s, u.x, u.y, load.x, load.y);
+  if (load.blocked !== undefined && load.owner === u.owner && near < ROPE + 1 && rival(load.blocked)) {
+    const b = load.blocked;
+    return [(b % s.width) + 0.5, ((b / s.width) | 0) + 0.5, b];
+  }
   const spot = haulSpot(s, u) as [number, number];
-  if (dist(s, u.x, u.y, load.x, load.y) < 2.5 && clearWalk(s, u, spot[0], spot[1])) return spot;
+  if (near < 2.5 && clearWalk(s, u, spot[0], spot[1])) return [spot[0], spot[1], -1];
   const p = pathsOf(load);
   const cell = cellOfPoint(s, load.x, load.y);
   let way = p.to.get(u.owner);
@@ -272,7 +315,9 @@ export function haulWaypoint(s: GameState, u: Unit): [number, number] | null {
     way = { cell, field: walkField(s, goals, u.owner) };
     p.to.set(u.owner, way);
   }
-  return downhill(s, way.field, u.x, u.y) ?? spot;
+  const next = downhill(s, way.field, u.x, u.y) ?? spot;
+  const c = cellOfPoint(s, next[0], next[1]);
+  return [next[0], next[1], rival(c) && c !== cellOfPoint(s, u.x, u.y) ? c : -1];
 }
 
 /** Can this hauler walk straight to (x, y) without stepping on water, rock or a city? */
@@ -291,23 +336,9 @@ function clearWalk(s: GameState, u: Unit, x: number, y: number): boolean {
 export function haulSpot(s: GameState, u: Unit): [number, number] | null {
   const load = s.loads.find((l) => l.id === u.drag);
   if (!load) return null;
-  // Out in front, the way it is going (or, for a crew pulling against it, the way home), with
-  // the crew fanned out side by side.
-  let hx = 0;
-  let hy = 0;
-  if (load.owner === u.owner && load.hx !== undefined && load.hy !== undefined) {
-    hx = load.hx;
-    hy = load.hy;
-  } else {
-    const colony = s.colonies[u.owner - 1];
-    if (colony) {
-      hx = deltaX(s, load.x, (colony.tower % s.width) + 1);
-      hy = deltaY(s, load.y, ((colony.tower / s.width) | 0) + 1);
-    }
-  }
-  const len = Math.hypot(hx, hy) || 1;
-  hx /= len;
-  hy /= len;
+  // Out in front, the way it is going (or, for a crew pulling against it, the way home), in rows
+  // of crew side by side; the first two rows are on the rope, the rest march ahead of it.
+  const [hx, hy] = pullWay(s, load, u.owner);
   let rank = 0;
   let crew = 0;
   for (const o of s.units) {
@@ -315,10 +346,12 @@ export function haulSpot(s: GameState, u: Unit): [number, number] | null {
     crew++;
     if (o.id < u.id) rank++;
   }
+  const row = Math.floor(rank / ROW);
+  const inRow = Math.min(ROW, crew - row * ROW);
   // Pulled in closer where water or rock is in the way, so nobody is left stranded off the rope.
   for (const k of [1, 0.6, 0.3, 0]) {
-    const side = (rank - (crew - 1) / 2) * 0.5 * k;
-    const ahead = (1.3 + (rank % 2) * 0.15) * k;
+    const side = ((rank % ROW) - (inRow - 1) / 2) * 0.5 * k;
+    const ahead = (1.3 + row * 0.55 + (rank % 2) * 0.1) * k;
     const x = load.x + hx * ahead - hy * side;
     const y = load.y + hy * ahead + hx * side;
     const c = cellOfPoint(s, x, y);

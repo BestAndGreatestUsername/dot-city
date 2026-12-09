@@ -303,7 +303,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.MechBay]: `${cap(Kind.MechBay)} mechs. Armoured war machines that burn everything around their target.`,
   [Kind.DragonRoost]: 'PREMIUM. One dragon. Flies anywhere and sets crowds and buildings on fire.',
   [Kind.PhoenixNest]: 'PREMIUM. One phoenix. Swift fire bird; struck down, it rises again once in a burst of flame.',
-  [Kind.SkyDock]: 'PREMIUM. One Sky Fortress. A flying fortress that escorts your army and carpet-bombs crowds and buildings.',
+  [Kind.SkyDock]: 'PREMIUM. One Sky Fortress. A flying fortress that heads straight for the enemy Center Tower, carpet-bombing everything of theirs on the way.',
   [Kind.DreadnoughtWorks]: 'PREMIUM. One Dreadnought. A land battleship: three turrets, three targets at once, at long range.',
   [Kind.TitanVault]: 'PREMIUM. One titan. Its stomp crushes everything; mountains rise where it falls.',
   [Kind.Dock]: `Must touch water. ${cap(Kind.Dock)} longships. Fast; fire arrows at the enemy's coast.`,

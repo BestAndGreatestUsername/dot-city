@@ -774,7 +774,7 @@ describe('the AI at war', () => {
     for (const u of s.units) expect(s.terrain[at(Math.floor(u.x), Math.floor(u.y))]).not.toBe(Terrain.Water);
   });
 
-  it('haulers go round a rival city if they can, and through it if they must', () => {
+  it('haulers go round a rival city if they can, and break their way through it if they must', () => {
     const haulPast = (gap: boolean) => {
       const s = arena();
       // A line of the rival's houses between the chest and colony 2 (with or without a gap at the bottom).
@@ -789,10 +789,49 @@ describe('the AI at war', () => {
         paid = run(s, 1).some((e) => e.type === 'landmark');
         for (const u of s.units) if (u.owner === 2 && s.owner[at(Math.floor(u.x), Math.floor(u.y))] === 1) crossed = true;
       }
-      return { paid, crossed };
+      let broken = 0;
+      for (let y = 0; y < H; y++) if (s.owner[at(18, y)] !== 1) broken++;
+      return { paid, crossed, broken: gap ? broken - 2 : broken };
     };
-    expect(haulPast(true)).toEqual({ paid: true, crossed: false });
-    expect(haulPast(false).paid).toBe(true);
+    expect(haulPast(true)).toEqual({ paid: true, crossed: false, broken: 0 });
+    // Walled in: they smash a way through the houses rather than walking over them.
+    const walled = haulPast(false);
+    expect(walled.paid).toBe(true);
+    expect(walled.broken).toBeGreaterThan(0);
+    expect(walled.crossed).toBe(false);
+  });
+
+  it('a haul takes the whole army on Hold and every new unit, but not troops out on an attack', () => {
+    const s = arena();
+    const chest = at(15, 5);
+    s.feature[chest] = 2;
+    const away = spawn(s, 2, UnitType.Shield, 20.5, 8.5);
+    away.assign = 1;
+    const held = [0, 1, 2, 3, 4, 5, 6].map((i) => spawn(s, 2, UnitType.Shield, 20.5, 3.5 + i * 0.3));
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    run(s, 2);
+    for (const u of held) expect(u.drag).toBe(s.colonies[1].haul);
+    expect(away.drag ?? 0).toBe(0);
+    s.colonies[1].order = 1;
+    const fresh = spawn(s, 2, UnitType.Shield, 21.5, 4.5);
+    run(s, 2);
+    expect(fresh.drag).toBe(s.colonies[1].haul);
+  });
+
+  it('only troops close by, on the side it is pulled towards, pull a load', () => {
+    const s = arena();
+    const chest = at(15, 5);
+    s.feature[chest] = 2;
+    const crew = [0, 1, 2].map((i) => spawn(s, 2, UnitType.Shield, 20.5, 4.5 + i * 0.3));
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    // Pinned behind it (away from home): it does not budge.
+    const pin = () => crew.forEach((u, i) => ((u.x = 13.6), (u.y = 5 + i * 0.3)));
+    for (let i = 0; i < 40; i++) {
+      pin();
+      run(s, 1);
+    }
+    pin();
+    expect(s.loads[0].x).toBeCloseTo(15.5, 1);
   });
 
   it('rival crews on the same load fight for it, and the winners drag it home', () => {
