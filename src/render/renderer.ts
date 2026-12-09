@@ -249,6 +249,8 @@ export class Renderer {
   /** The light falling on the map this frame, drawn small and stretched (soft for free). */
   private lightMap: HTMLCanvasElement | null = null;
   private lightCtx: CanvasRenderingContext2D | null = null;
+  /** The city's lights at night, a pixel a square (sharp), and the same at half size (wide). */
+  private lightCells: { sharp: HTMLCanvasElement; wide: HTMLCanvasElement; data: ImageData; at: number; tick: number } | null = null;
   /** Soft round glows, by colour, for lights and for the bloom on fire and magic. */
   private glows = new Map<string, HTMLCanvasElement>();
   /** The camera centre in cells, for this frame: things are drawn at their copy nearest to it. */
@@ -384,19 +386,10 @@ export class Renderer {
       if (kind === Terrain.Water) {
         // Deeper water away from the shore.
         const deep = isWater(x, y - 1) && isWater(x, y + 1) && isWater(x - 1, y) && isWater(x + 1, y);
-        // Open water is one smooth sheet (no grid): darker out deep, with a dithered fringe
-        // where the shallows begin.
+        // Open water is one smooth sheet (no grid): darker out deep. Where deep meets the
+        // shallows the corners are rounded too (see roundCorners).
         g.fillStyle = deep ? PAL.waterDark : PAL.water;
         g.fillRect(px, py, TILE, TILE);
-        if (deep) {
-          g.fillStyle = PAL.water;
-          for (let i = 0; i < TILE; i += 2) {
-            if (!isWater(x, y - 1) || !isWater(x, y - 2)) g.fillRect(px + i + (frame & 1), py, 1, 1);
-            if (!isWater(x, y + 2)) g.fillRect(px + i + 1, py + TILE - 1, 1, 1);
-            if (!isWater(x - 2, y)) g.fillRect(px, py + i, 1, 1);
-            if (!isWater(x + 2, y)) g.fillRect(px + TILE - 1, py + i + 1, 1, 1);
-          }
-        }
         // A darker lip where a bank casts its shadow from the north.
         if (!isWater(x, y - 1)) {
           g.fillStyle = PAL.waterDark;
@@ -560,6 +553,16 @@ export class Renderer {
     return this.noise(x, y, 5, 11) * 0.7 + this.noise(x, y, 2.5, 12) * 0.3 > 0.6;
   }
 
+  /** Water with water on all four sides (off the edge of a flat map counts as sea): drawn darker. */
+  private deepWater(x: number, y: number): boolean {
+    const s = this.state;
+    const wet = (nx: number, ny: number) => {
+      const n = cellAt(s, nx, ny);
+      return n < 0 || s.terrain[n] === Terrain.Water;
+    };
+    return wet(x, y) && wet(x, y - 1) && wet(x, y + 1) && wet(x - 1, y) && wet(x + 1, y);
+  }
+
   /** The plain colour of a square's ground (before tufts and specks), as it lies on the map. */
   private groundColour(x: number, y: number): string {
     const s = this.state;
@@ -567,7 +570,11 @@ export class Renderer {
     if (c < 0) return PAL.water;
     const ground = GROUND[s.biome[c] ?? 0] ?? GROUND[0];
     const kind = s.terrain[c];
-    if (kind === Terrain.Water) return s.biome[c] === 3 ? '#41739c' : PAL.water;
+    if (kind === Terrain.Water) {
+      const deep = this.deepWater(x, y);
+      if (s.biome[c] === 3) return deep ? '#396487' : '#41739c';
+      return deep ? PAL.waterDark : PAL.water;
+    }
     if (kind === Terrain.Forest) return ground.dark;
     if (kind === Terrain.Mountain) return ground.rock;
     return this.meadow(c % s.width, (c / s.width) | 0) ? ground.light : ground.base;
@@ -590,7 +597,8 @@ export class Renderer {
     // Ground differs by its kind and, on land, by its biome: borders between biomes curve too.
     const lookAt = (nx: number, ny: number) => {
       const n = cellAt(s, nx, ny);
-      if (n < 0 || s.terrain[n] === Terrain.Water) return Terrain.Water;
+      // Deep and shallow water are told apart, so the shallows curve too.
+      if (n < 0 || s.terrain[n] === Terrain.Water) return this.deepWater(nx, ny) ? -1 : Terrain.Water;
       const meadow = s.terrain[n] === Terrain.Grass && this.meadow(((n % s.width) + s.width) % s.width, (n / s.width) | 0) ? 100 : 0;
       return s.terrain[n] + 16 * (s.biome[n] ?? 0) + meadow;
     };
@@ -610,6 +618,19 @@ export class Renderer {
       const nx = x + sx;
       const near = cellAt(s, nx, y);
       const theirs = GROUND[near >= 0 ? (s.biome[near] ?? 0) : 0] ?? GROUND[0];
+      const cold = s.biome[c] === 1 || (near >= 0 && s.biome[near] === 1);
+      if (mine === Terrain.Water && side === Terrain.Water) {
+        // Deep water meeting the shallows: a plain curve.
+        g.fillStyle = this.groundColour(nx, y);
+        for (const [i, j] of CURVE) put(i, j);
+        continue;
+      }
+      if (cold && (mine === Terrain.Water || side === Terrain.Water)) {
+        // A cold coast is lined with shore ice: the ice follows the curve.
+        g.fillStyle = '#e2f1fb';
+        for (const [i, j] of CURVE) put(i, j);
+        continue;
+      }
       if (mine === Terrain.Water) {
         // Land wraps the corner: fill it with the shore's own ground, and foam along the curve.
         g.fillStyle = side === Terrain.Grass ? (theirs.beach ?? theirs.base) : this.groundColour(nx, y);
@@ -639,9 +660,13 @@ export class Renderer {
   private paintTerrainAround(c: number): void {
     const tx = c % this.state.width;
     const ty = (c / this.state.width) | 0;
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const n = cellAt(this.state, tx + dx, ty + dy);
-      if (n >= 0) this.paintTerrain(n);
+    // Two squares out: a neighbour's depth of water depends on its own neighbours.
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) > 2) continue;
+        const n = cellAt(this.state, tx + dx, ty + dy);
+        if (n >= 0) this.paintTerrain(n);
+      }
     }
   }
 
@@ -2869,6 +2894,66 @@ export class Renderer {
   }
 
   /** A soft darkening at the edges of the screen. */
+  /**
+   * The city's lights as two tiny canvases: lit windows, towers and soldiers' lights, one pixel
+   * a square, and a half-size copy that spreads them into a wide soft glow when stretched.
+   * Rebuilt a few times a second, not every frame.
+   */
+  private cityLights(now: number, dark: number): [HTMLCanvasElement, HTMLCanvasElement] {
+    const s = this.state;
+    const w = s.width;
+    const h = s.height;
+    let lc = this.lightCells;
+    if (!lc || lc.sharp.width !== w || lc.sharp.height !== h) {
+      const sharp = document.createElement('canvas');
+      sharp.width = w;
+      sharp.height = h;
+      const wide = document.createElement('canvas');
+      wide.width = Math.max(1, Math.ceil(w / 2));
+      wide.height = Math.max(1, Math.ceil(h / 2));
+      const data = (sharp.getContext('2d') as CanvasRenderingContext2D).createImageData(w, h);
+      lc = this.lightCells = { sharp, wide, data, at: -Infinity, tick: -1 };
+    }
+    if (now - lc.at < 150 && lc.tick === s.tick) return [lc.sharp, lc.wide];
+    if (now - lc.at < 150 && s.tick - lc.tick < 2) return [lc.sharp, lc.wide];
+    lc.at = now;
+    lc.tick = s.tick;
+    const d = lc.data.data;
+    d.fill(0);
+    const lit = 0.55 + 0.25 * (1 - dark);
+    const put = (c: number, r: number, g: number, b: number, a: number) => {
+      const i = c * 4;
+      d[i] = Math.min(255, d[i] + r * a);
+      d[i + 1] = Math.min(255, d[i + 1] + g * a);
+      d[i + 2] = Math.min(255, d[i + 2] + b * a);
+      d[i + 3] = 255;
+    };
+    for (let c = 0; c < s.owner.length; c++) {
+      if (s.owner[c] === 0 || s.cutOff[c]) continue;
+      const k = s.kind[c];
+      if (k === Kind.Tower || k === Kind.Farm || k === Kind.Rubble || isWall(k)) continue;
+      if (k === Kind.House) {
+        // Not every window is lit; more go dark as the night deepens.
+        if (hash2(s.seed + 9001, c, 1) > lit) continue;
+        put(c, 255, 185, 80, 0.75);
+      } else if (isTower(k)) put(c, 255, 176, 84, 1);
+      else put(c, 255, 208, 138, 0.8);
+    }
+    // Every soldier carries a little light, so armies stay easy to see in the dark.
+    for (const u of s.units) {
+      if (u.hp <= 0) continue;
+      const c = cellAt(s, Math.floor(u.x), Math.floor(u.y));
+      if (c >= 0) put(c, 255, 217, 160, 0.6);
+    }
+    for (let i = 3; i < d.length; i += 4) if (d[i - 1] === 0 && d[i - 2] === 0 && d[i - 3] === 0) d[i] = 0;
+    (lc.sharp.getContext('2d') as CanvasRenderingContext2D).putImageData(lc.data, 0, 0);
+    const wg = lc.wide.getContext('2d') as CanvasRenderingContext2D;
+    wg.clearRect(0, 0, lc.wide.width, lc.wide.height);
+    wg.imageSmoothingEnabled = true;
+    wg.drawImage(lc.sharp, 0, 0, lc.wide.width, lc.wide.height);
+    return [lc.sharp, lc.wide];
+  }
+
   /** A soft round glow of one colour, 64 pixels across, fading to nothing at its rim. */
   private glow(color: string): HTMLCanvasElement {
     let c = this.glows.get(color);
@@ -2960,32 +3045,8 @@ export class Renderer {
     }
 
     if (dark > 0.01) {
-      // Lit windows, towers and campfires, only worth drawing once the light goes.
-      const x0 = Math.floor(ox / size) - 2;
-      const y0 = Math.floor(oy / size) - 2;
-      const x1 = Math.ceil((ox + W) / size) + 2;
-      const y1 = Math.ceil((oy + H) / size) + 2;
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
-          const c = cellAt(s, x, y);
-          if (c < 0 || s.owner[c] === 0) continue;
-          const k = s.kind[c];
-          if (k === Kind.Tower || k === Kind.Farm || k === Kind.Rubble || isWall(k)) continue;
-          if (s.cutOff[c]) continue;
-          const px = x * size - ox + size / 2;
-          const py = y * size - oy + size / 2;
-          if (k === Kind.House) {
-            // Not every window is lit; some go dark late in the night.
-            const h = hash2(s.seed + 9001, c, 1);
-            if (h > 0.55 + 0.25 * (1 - dark)) continue;
-            add(lights, px, py, 1.25 * size, '#ffb950', 0.5);
-          } else if (isTower(k)) {
-            add(lights, px, py - size * 0.2, 2.2 * size, '#ffb054', 0.75 * flick(c, 110));
-          } else {
-            add(lights, px, py, 1.5 * size, '#ffd08a', 0.5);
-          }
-        }
-      }
+      // Lit windows, towers and soldiers' lights go into one small map of the city (a pixel a
+      // square), stretched softly over the view: cheap however far out the view is zoomed.
       for (const colony of s.colonies) {
         if (!colony.alive) continue;
         const tx = (colony.tower % s.width) + TOWER_SIZE / 2;
@@ -2993,12 +3054,6 @@ export class Renderer {
         const [x, y] = at(tx, ty);
         add(lights, x, y, 4.5 * size, '#ffc870', 0.9);
         add(lights, x, y, 2.4 * size, COLONY[(colony.id - 1) % COLONY.length].light, 0.45);
-      }
-      // Every soldier carries a little light, so armies stay easy to see in the dark.
-      for (const u of s.units) {
-        if (u.hp <= 0) continue;
-        const [x, y] = at(u.x, u.y);
-        add(lights, x, y - size * 0.3, 1.3 * size, '#ffd9a0', 0.5);
       }
       s.camps.forEach((camp) => {
         if (!camp.alive) return;
@@ -3027,6 +3082,24 @@ export class Renderer {
         for (const [x, y, r, color, a] of list) {
           lg.globalAlpha = Math.min(1, a * dark * (list === blooms ? 1.3 : 1));
           lg.drawImage(this.glow(color), (x - r) / scale, (y - r) / scale, (2 * r) / scale, (2 * r) / scale);
+        }
+      }
+      // The city's own lights: a sharp layer for each window, and a wide soft one for the glow
+      // over the rooftops.
+      const [sharp, wide] = this.cityLights(now, dark);
+      lg.imageSmoothingEnabled = true;
+      const mw = s.width * size;
+      const mh = s.height * size;
+      const copies = s.wrap ? [-1, 0, 1] : [0];
+      for (const [layer, alpha] of [[sharp, 1], [wide, 0.8]] as const) {
+        lg.globalAlpha = alpha * dark;
+        for (const ky of copies) {
+          for (const kx of copies) {
+            const dx = (-ox + kx * mw) / scale;
+            const dy = (-oy + ky * mh) / scale;
+            if (dx > lw || dy > lh || dx + mw / scale < 0 || dy + mh / scale < 0) continue;
+            lg.drawImage(layer, dx, dy, mw / scale, mh / scale);
+          }
         }
       }
       lg.globalAlpha = 1;
