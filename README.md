@@ -170,11 +170,11 @@ Buildings sit in four tabs: **Economy** (`Z`), **Science** (`X`), **Defence** (`
 | --- | --- | --- |
 | Farm | start | **Free**, but very fragile (2 health), and enemy units go out of their way to trample farms near their path. 0.014 gold/s, +0.01 for every farm touching it: alone it earns two thirds of a house, in a full block nearly three houses. |
 | Research building | start | 0.2 science/s. |
-| Trading Post | start | 55 gold. A flat 0.08 gold/s wherever it stands, no bonus from neighbours (each one costs 10% more than the last). Easy to place, so it earns little. |
+| Trading Post | start | 55 gold. A flat 0.15 gold/s wherever it stands, no bonus from neighbours (each one costs 10% more than the last). Easy to place, so it earns little. |
 | Mine | research | Almost nothing on open ground (0.04 gold/s), +0.2 for every mountain around it: build it in the hills. |
 | Fishery | research (needs water near your tower) | Must touch water. Two fishing boats sail out, fish for a while and bring the catch home as gold: the farther out they fish, the bigger the catch. Sinks its boats if it is lost. |
 | Library | research | 0.3 science/s, +0.15 for every science building touching it. |
-| Market | research | 0.1 gold/s, plus 0.06 for every house of yours within 2 squares. |
+| Market | research | +0.045 gold/s for every house of yours within 2 squares. |
 | Observatory | research | 0.45 science/s, +0.2 for every mountain around it. |
 | Bank | research | 0.25% of your saved gold every second, up to 1.2 gold/s: worth it only if you keep a treasury. |
 | Academy | research | 0.9 science/s anywhere. |

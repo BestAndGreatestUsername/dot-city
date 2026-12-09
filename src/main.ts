@@ -208,7 +208,7 @@ const KIND_NOTES: Record<number, string> = {
   // Money
   [Kind.Farm]: 'Free. Earns more for every farm touching it: plant them in big blocks.',
   [Kind.Mine]: 'Earns gold for each mountain around it. Build it in the hills.',
-  [Kind.Market]: 'Earns a little gold, and more for each of your houses nearby.',
+  [Kind.Market]: 'Earns gold for each of your houses nearby.',
   [Kind.Bank]: 'Earns interest on the gold you have saved.',
   [Kind.Granary]: 'Earns gold for each of your farms nearby.',
   [Kind.Exchange]: 'Earns gold for each money building nearby. Put it in the middle of them.',
@@ -1272,7 +1272,7 @@ function yieldsOf(kind: number): string[] {
     case Kind.Mine:
       return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER MOUNTAIN AROUND`];
     case Kind.Market:
-      return [`+${g(spec?.gold ?? 0)} GOLD/MIN`, `+${g(spec?.per ?? 0)}/MIN PER HOUSE WITHIN ${spec?.radius}`];
+      return [`+${g(spec?.per ?? 0)} GOLD/MIN PER HOUSE WITHIN ${spec?.radius}`];
     case Kind.Bank:
       return [`${rate((spec?.rate ?? 0) * 6000)}% OF SAVED GOLD EACH MINUTE`, `UP TO ${g(spec?.cap ?? 0)} GOLD/MIN`];
     case Kind.Library:

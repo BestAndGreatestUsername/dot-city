@@ -940,8 +940,7 @@
     "market": {
       "cost": 80,
       "health": 60,
-      "gold": 0.1,
-      "per": 0.06,
+      "per": 0.045,
       "radius": 2
     },
     "bank": {
@@ -1174,7 +1173,7 @@
     "tradingpost": {
       "cost": 55,
       "health": 50,
-      "gold": 0.08
+      "gold": 0.15
     },
     "mortar": {
       "cost": 180,
