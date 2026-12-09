@@ -2139,7 +2139,7 @@ function stepRaider(s: GameState, t: Tuning, u: Unit, def: UnitTuning, camp: Cam
  * A champion: it stands guard beside its Center Tower and fights every enemy that comes near it,
  * each in its own way, but never marches off with the army. Each has two attacks:
  *   Warlord      cleaves all the foes around him    | leaps onto a far crowd and slams down
- *   Stormcaller  lightning that leaps foe to foe     | calls a meteor down on a far crowd
+ *   Stormcaller  lightning that leaps foe to foe     | a thunderstorm: bolts on many foes, spread out
  *   Ranger       long-range arrows, aircraft too     | a rain of arrows over a crowd
  *   Behemoth     a stomp that hits everyone around   | hurls a boulder at a far crowd
  *   Necromancer  soul bolts that mend him            | raises skeletons to fight for him
@@ -2340,10 +2340,31 @@ function championSpecial(
       u.leapUntil = s.tick + Math.max(3, Math.round(d * 0.9));
       return true;
     }
-    case UnitType.Stormcaller:
-      fireShell(s, { owner: u.owner, x0: aim.x, y0: aim.y, x: aim.x, y: aim.y, radius: sp.radius, units: power, pierce: true, falloff: 1, squares: 0, shot: 'meteor', blast: 'meteor' }, events);
+    case UnitType.Stormcaller: {
+      // A thunderstorm: bolts out of the sky on many foes at once, each a light blow, and spread
+      // out over its whole reach (never two on one knot of troops), so no crowd takes it all.
+      const bolts = sp.bolts ?? 6;
+      const gap = 1.6;
+      const struck: Unit[] = [];
+      const order = foes.slice().sort((a, b) => dist(s, u.x, u.y, a.x, a.y) - dist(s, u.x, u.y, b.x, b.y));
+      for (const f of order) {
+        if (struck.length >= bolts) break;
+        if (struck.some((o) => dist(s, f.x, f.y, o.x, o.y) < gap)) continue;
+        struck.push(f);
+      }
+      for (const f of struck) {
+        forEachNearby(blocks, f.x, f.y, sp.radius + 0.5, (o) => {
+          if (hits(o) && dist(s, f.x, f.y, o.x, o.y) <= sp.radius) o.hp -= power * (unitTuning(t, o.type).armor ?? 1);
+        });
+        // Jagged, from the clouds straight down.
+        const sx = f.x + ((f.id % 5) - 2) * 0.3;
+        events.push({ type: 'shot', x0: sx, y0: f.y - 6, x1: f.x, y1: f.y, owner: u.owner, style: 'lightning' });
+        events.push({ type: 'blast', x: f.x, y: f.y, radius: Math.max(0.6, sp.radius), style: 'tesla' });
+      }
+      // It calls the storm down with its staff raised.
       events.push({ type: 'shot', x0: u.x, y0: u.y - 0.6, x1: u.x, y1: u.y - 3, owner: u.owner, style: 'lightning' });
-      return true;
+      return struck.length > 0;
+    }
     case UnitType.Ranger: {
       // A rain of arrows: everyone under it is hit, and the sky fills with shafts.
       forEachNearby(blocks, aim.x, aim.y, sp.radius + 0.5, (o) => {

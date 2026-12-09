@@ -262,7 +262,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Shrine]: 'Heals your buildings and troops nearby.',
   [Kind.Radar]: 'Nearby towers reach further and can see hidden assassins.',
   [Kind.ShieldGen]: 'Everything of yours nearby takes less damage. Stops missiles that land under it, and most of a nuke.',
-  [Kind.Hex]: 'Enemies killed by nearby towers come back to life and fight for you. Short reach.',
+  [Kind.Hex]: 'Enemies killed by nearby towers come back to life beside it and fight for you. Short reach.',
   [Kind.Teleport]: 'Every so often, grabs a group of attackers and flings them far from your city.',
   [Kind.DreadTotem]: 'Every so often, scares nearby attackers into running away for a while.',
   // Long-range strikes
@@ -353,7 +353,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.SkyFortress]: 'A flying fortress: escorts the army and carpet-bombs crowds and buildings below it.',
   [UnitType.Dreadnought]: 'A land battleship: three turrets shell three targets at once, at long range.',
   [UnitType.Warlord]: 'Cleaves all foes around him. Leaps onto far crowds.',
-  [UnitType.Stormcaller]: 'Chain lightning. Calls meteors down on far crowds.',
+  [UnitType.Stormcaller]: 'Chain lightning. Calls a thunderstorm down on many foes at once.',
   [UnitType.Ranger]: 'Long-range arrows, aircraft too. Rains arrows on crowds.',
   [UnitType.Behemoth]: 'Stomps everyone around it. Hurls boulders.',
   [UnitType.Necromancer]: 'Soul bolts that heal him. Raises skeletons.',
@@ -373,7 +373,7 @@ const UNIT_ROLES: Record<number, string> = {
 /** A champion's two attacks, for the pick: its blow, and its special every few seconds. */
 const CHAMPION_MOVES: Record<number, [string, string]> = {
   [UnitType.Warlord]: ['Cleaves every foe around him.', 'Leaps onto a far crowd and stuns it.'],
-  [UnitType.Stormcaller]: ['Lightning that jumps between foes.', 'Calls a meteor down on a far crowd.'],
+  [UnitType.Stormcaller]: ['Lightning that jumps between foes.', 'A thunderstorm: bolts strike many foes, spread out.'],
   [UnitType.Ranger]: ['Long-range arrows. Hits aircraft.', 'Rains arrows on a crowd.'],
   [UnitType.Behemoth]: ['Stomps everyone around it.', 'Hurls a boulder at a far crowd.'],
   [UnitType.Necromancer]: ['Soul bolts that heal him.', 'Raises skeletons to fight for him.'],

@@ -546,14 +546,14 @@
     "stormcaller": {
       "hp": 420,
       "speed": 1.1,
-      "damage": 28,
+      "damage": 22,
       "cooldownSeconds": 1.6,
       "cap": 0,
       "spawnSeconds": 0,
       "range": 6.5,
       "shoots": true,
-      "jumps": 4,
-      "special": { "seconds": 9, "range": 16, "damage": 119, "radius": 2.2 }
+      "jumps": 6,
+      "special": { "seconds": 9, "range": 16, "damage": 42, "radius": 0.6, "bolts": 8 }
     },
     "ranger": {
       "hp": 392,

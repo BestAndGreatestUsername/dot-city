@@ -877,6 +877,31 @@ describe('the AI at war', () => {
     expect(kinds.has('blizzard')).toBe(true);
   });
 
+  it("a Stormcaller's storm strikes many foes spread far apart, each lightly", () => {
+    const s = arena();
+    const hp = calm.units.stormcaller.hp;
+    const champ: Unit = { id: s.nextUnitId++, owner: 2, type: UnitType.Stormcaller, x: 22.5, y: 5.5, hp, home: -2, cooldown: 0, facing: -1 };
+    s.units.push(champ);
+    // Foes scattered well apart, none near another, some far off.
+    const spots = [[18.5, 1.5], [14.5, 3.5], [11.5, 6.5], [16.5, 9.5], [9.5, 1.5], [13.5, 9.5]];
+    const foes = spots.map(([x, y]) => {
+      const f = spawn(s, 1, UnitType.Shield, x, y);
+      f.hp = 5000;
+      f.stunUntil = 1_000_000;
+      return f;
+    });
+    champ.cooldown = 1_000_000;
+    let bolts = 0;
+    for (let i = 0; i < 25; i++) {
+      const events = run(s, 1);
+      bolts += events.filter((e) => e.type === 'shot' && e.style === 'lightning' && e.y1 - e.y0 > 5).length;
+    }
+    expect(bolts).toBeGreaterThanOrEqual(5);
+    const hurt = foes.filter((f) => f.hp < 5000);
+    expect(hurt.length).toBeGreaterThanOrEqual(5);
+    for (const f of hurt) expect(5000 - f.hp).toBeLessThan(80);
+  });
+
   it('every champion has a second, special attack', () => {
     const tryChampion = (type: number) => {
       const s = arena();
@@ -893,7 +918,7 @@ describe('the AI at war', () => {
       return { s, champ, events };
     };
     expect(tryChampion(UnitType.Necromancer).s.units.some((u) => u.type === UnitType.Skeleton)).toBe(true);
-    expect(tryChampion(UnitType.Stormcaller).events.some((e) => e.type === 'shot' && e.style === 'meteor')).toBe(true);
+    expect(tryChampion(UnitType.Stormcaller).events.some((e) => e.type === 'shot' && e.style === 'lightning' && e.y1 - e.y0 > 5)).toBe(true);
     expect(tryChampion(UnitType.Behemoth).events.some((e) => e.type === 'shot' && e.style === 'rock')).toBe(true);
     expect(tryChampion(UnitType.Wyrmknight).events.some((e) => e.type === 'shot' && e.style === 'napalm')).toBe(true);
     expect(tryChampion(UnitType.Ranger).events.filter((e) => e.type === 'shot' && e.style === 'arrow').length).toBeGreaterThan(5);

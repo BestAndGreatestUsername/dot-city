@@ -16,6 +16,7 @@ import { BARBARIAN, buildSprites, silhouette, SPEARLESS, TILE, type Sprite, type
 import { campCentre, guardMaxHp } from '../sim/camps';
 import { buildingYield, earningAt } from '../sim/economy';
 import { catchPerSecond } from '../sim/sea';
+import { reachAt } from '../sim/towers';
 import { buildSecondsFor, ECONOMY, SCIENCE, unitMaxHp, unitTuning, unlockTuning } from '../sim/catalog';
 import { cellAt, deltaX, deltaY, step as neighbour } from '../sim/topo';
 
@@ -1466,11 +1467,11 @@ export class Renderer {
     if (view.showIncome) this.drawIncomeView(size, ox, oy, onScreen);
     if (view.showRanges) {
       // The defence view: every tower's reach, faintly, so gaps in the cover stand out.
-      const me = s.colonies[this.player - 1];
       for (const c of s.military) {
         const k = s.kind[c];
         if (s.owner[c] !== this.player || !isTower(k)) continue;
-        const range = towerRange(t, me, k);
+        // (As far as it really reaches now: a Radar's boost counts, and so does fog.)
+        const range = reachAt(s, t, this.player, k, (c % s.width) + 0.5, ((c / s.width) | 0) + 0.5);
         if (range <= 0) continue;
         const x = this.wx((c % s.width) + 0.5) * size - ox;
         const y = this.wy(((c / s.width) | 0) + 0.5) * size - oy;
@@ -4551,8 +4552,12 @@ export class Renderer {
       g.fillRect(left, top, span, span);
       g.globalAlpha = 1;
     } else if (ringKind && isTower(ringKind) && ringOwner > 0) {
-      const range = towerRange(this.tuning, s.colonies[ringOwner - 1], ringKind);
-      this.ring(x + size / 2, y + size / 2, range * size, z, ringKind === Kind.Bell || ringKind === Kind.Shrine ? PAL.holyLight : PAL.paper, 0.75);
+      // Its real reach from this square: a Radar's boost and the weather count.
+      const range = reachAt(s, this.tuning, ringOwner, ringKind, (view.hover % s.width) + 0.5, ((view.hover / s.width) | 0) + 0.5);
+      const base = towerRange(this.tuning, s.colonies[ringOwner - 1], ringKind);
+      // Boosted: the usual reach faintly, the real one bright.
+      if (range > base + 0.01) this.ring(x + size / 2, y + size / 2, base * size, z, PAL.paper, 0.3);
+      this.ring(x + size / 2, y + size / 2, range * size, z, ringKind === Kind.Bell || ringKind === Kind.Shrine ? PAL.holyLight : range > base + 0.01 ? PAL.science : PAL.paper, 0.75);
     }
     if (toolActive && view.canConvertHover) {
       const preview = this.sprites.colonies[(this.player - 1) % COLONY.length].buildings[view.toolKind];

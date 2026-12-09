@@ -729,8 +729,32 @@ describe('the later ages: every new thing has its own job', () => {
     expect(events.some((e) => e.type === 'charm')).toBe(true);
     expect(near.owner).toBe(1);
     expect(near.hp).toBeGreaterThan(0);
+    // Pulled across to stand right beside the Hex Tower, in a streak of its magic.
+    expect(Math.max(Math.abs(near.x - 6.5), Math.abs(near.y - 6.5))).toBeLessThanOrEqual(2.01);
+    expect(events.some((e) => e.type === 'teleport')).toBe(true);
     expect(far.owner).toBe(2);
     expect(far.hp).toBeLessThanOrEqual(0);
+  });
+
+  it('a bewitched attacker forgets its old orders and never turns on its new colony', () => {
+    const s = board();
+    s.colonies[1].order = 1;
+    place(s, 6, 6, 1, Kind.Hex);
+    place(s, 7, 6, 1, Kind.Crossbow);
+    for (let y = 4; y <= 8; y++) for (let x = 3; x <= 8; x++) if (s.owner[at(x, y)] === 0) place(s, x, y, 1, Kind.House);
+    const raider = unit(s, 2, UnitType.Warrior, 9.5, 6.5, 1);
+    raider.assign = 1;
+    defend(s, 2);
+    expect(raider.owner).toBe(1);
+    expect(raider.assign ?? 0).toBe(0);
+    let struck = 0;
+    for (let i = 0; i < 200; i++) {
+      const events: SimEvent[] = [];
+      step(s, calm, events);
+      struck += events.filter((e) => e.type === 'strike' && e.id === raider.id && s.owner[at(Math.floor(e.tx), Math.floor(e.ty))] === 1).length;
+      struck += events.filter((e) => e.type === 'hit' && s.owner[e.cell] === 1).length;
+    }
+    expect(struck).toBe(0);
   });
 
   it('a teleport tower flings a group of attackers far from the city, dazed', () => {

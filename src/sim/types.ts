@@ -400,7 +400,7 @@ export interface UnitTuning {
   /** Bear: hits this much harder once below half health. */
   rage?: number;
   /** Champions: a second, special attack, every `seconds`, at foes up to `range` from it. */
-  special?: { seconds: number; range: number; damage: number; radius: number };
+  special?: { seconds: number; range: number; damage: number; radius: number; bolts?: number };
   /** Warlord: every swing hits all foes this close. */
   cleave?: number;
   /** Boats: sail only on water. Only towers, other boats and aircraft can hit them. */

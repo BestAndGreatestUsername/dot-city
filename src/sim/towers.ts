@@ -30,6 +30,7 @@ import { blastSquares } from './units';
 import { fireShell } from './shells';
 import { hitCamp } from './camps';
 import { fogFactor } from './disasters';
+import { passableFor } from './nav';
 import { Kind, Terrain, TOWER_SIZE, UnitType, type Colony, type GameState, type SimEvent, type Tuning, type Unit } from './types';
 
 /** Reload multiplier from the colony's finished Bell Towers that reach this point (they do not stack). */
@@ -60,6 +61,18 @@ export function radarBonus(s: GameState, t: Tuning, owner: number, x: number, y:
     if (Math.abs(deltaX(s, Math.floor(x), c % w)) <= reach && Math.abs(deltaY(s, Math.floor(y), (c / w) | 0)) <= reach) return spec.boost ?? 0;
   }
   return 0;
+}
+
+/**
+ * How far a tower on this spot really reaches right now: its own range (with the colony's
+ * research), plus any Radar covering it, cut short in fog, blizzards and sandstorms.
+ */
+export function reachAt(s: GameState, t: Tuning, owner: number, kind: number, x: number, y: number): number {
+  const colony = s.colonies[owner - 1];
+  if (!colony) return 0;
+  const base = towerRange(t, colony, kind);
+  if (base <= 0) return 0;
+  return (base + radarBonus(s, t, owner, x, y)) * fogFactor(s, t, x, y);
 }
 
 /** Distance from a point to a line segment. */
@@ -398,7 +411,7 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
     const x = (c % w) + 0.5;
     const y = ((c / w) | 0) + 0.5;
     // (In fog a tower sees only part of its usual distance.)
-    const range = (towerRange(t, colony, kind) + radarBonus(s, t, owner, x, y)) * fogFactor(s, t, x, y);
+    const range = reachAt(s, t, owner, kind, x, y);
     // Inside a Hex Tower's aura, whatever this tower kills rises again on its side.
     setHex(s, t, events, hexAura(s, t, owner, x, y) ? owner : 0);
     firer.owner = owner;
@@ -1013,18 +1026,87 @@ function hexAura(s: GameState, t: Tuning, owner: number, x: number, y: number): 
   return false;
 }
 
-/** Hexed: the unit a tower just killed gets up again, bewitched, and fights for that tower's colony. */
+/**
+ * Where a bewitched unit is pulled to: open ground right beside the nearest of the colony's Hex
+ * Towers (a free square if there is one), or null if there is nowhere to stand.
+ */
+function hexLanding(s: GameState, owner: number, u: Unit): [number, number] | null {
+  const w = s.width;
+  let best = -1;
+  let bestD = Infinity;
+  for (const c of s.military) {
+    if (s.kind[c] !== Kind.Hex || s.owner[c] !== owner || !isActive(s, c)) continue;
+    const d = dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  if (best < 0) return null;
+  const hx = best % w;
+  const hy = (best / w) | 0;
+  // The ring of squares round it, then the ring beyond: the first one nobody is standing on.
+  let fallback: [number, number] | null = null;
+  for (const r of [1, 2]) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = cellAt(s, hx + dx, hy + dy);
+        if (c < 0 || !passableFor(s, c, owner)) continue;
+        const x = ((hx + dx + w) % w) + 0.5;
+        const y = hy + dy + 0.5;
+        fallback ??= [x, y];
+        if (!s.units.some((o) => o !== u && o.hp > 0 && Math.abs(o.x - x) < 0.5 && Math.abs(o.y - y) < 0.5)) return [x, y];
+      }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Hexed: the unit a tower just killed gets up again, bewitched, is pulled across to the Hex
+ * Tower that caught it, and fights for that tower's colony.
+ */
 function hypnotize(u: Unit): void {
   const s = hex.s;
   const t = hex.t;
   if (!s || !t) return;
   const colony = s.colonies[hex.owner - 1];
   const from = u.owner;
+  const land = unitTuning(t, u.type).naval ? null : hexLanding(s, hex.owner, u);
+  if (land) {
+    // Dragged through the air in a streak of violet, to the tower's side.
+    hex.events?.push({ type: 'blast', x: u.x, y: u.y, radius: 0.8, style: 'hex' });
+    hex.events?.push({ type: 'shot', x0: u.x, y0: u.y, x1: land[0], y1: land[1], owner: hex.owner, style: 'hex' });
+    hex.events?.push({ type: 'teleport', x0: u.x, y0: u.y, x1: land[0], y1: land[1], owner: hex.owner });
+    u.x = land[0];
+    u.y = land[1];
+    wrapPoint(s, u);
+  }
   u.owner = hex.owner;
   u.hp = unitMaxHp(t, colony, u.type) * (unlockTuning(t, Kind.Hex)?.hypnoHealth ?? 0.5);
   u.home = -1;
   u.target = -1;
   u.cooldown = 10;
+  // It forgets everything its old side told it: above all the order it was on, which would
+  // otherwise send it on against its new colony. It starts on Hold, and takes its new side's
+  // next order like any fresh unit.
+  u.assign = 0;
+  u.drag = 0;
+  u.camp = undefined;
+  u.raid = undefined;
+  u.raidUntil = undefined;
+  u.buddy = undefined;
+  u.laneFor = 0;
+  u.laneX = -1;
+  u.laneStuck = 0;
+  u.pathGoal = undefined;
+  u.patrol = undefined;
+  u.roam = undefined;
+  u.markedBy = undefined;
+  u.markedUntil = undefined;
+  u.fleeUntil = 0;
+  u.wanderUntil = 0;
   s.navDirty = true;
   hex.events?.push({ type: 'blast', x: u.x, y: u.y, radius: 0.8, style: 'hex' });
   hex.events?.push({ type: 'charm', owner: hex.owner, from, x: u.x, y: u.y });
