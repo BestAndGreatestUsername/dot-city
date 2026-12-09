@@ -491,7 +491,7 @@
     "skyfortress": {
       "hp": 1300,
       "speed": 0.7,
-      "damage": 40,
+      "damage": 28,
       "cooldownSeconds": 2.2,
       "cap": 1,
       "spawnSeconds": 90,
@@ -522,7 +522,7 @@
     "dragon": {
       "hp": 900,
       "speed": 1,
-      "damage": 95,
+      "damage": 60,
       "cooldownSeconds": 1.8,
       "cap": 1,
       "spawnSeconds": 80,

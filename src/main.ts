@@ -2059,7 +2059,25 @@ function landmarkAt(cell: number): number {
   const w = state.width;
   const x = (cell % w) + 0.5;
   const y = ((cell / w) | 0) + 0.5;
-  if (state.loads.some((l) => Math.hypot(l.x - x, l.y - y) < 1.6)) return cell;
+  // A load on the move (anyone's): a click on it, near it, or on its crew (who walk out ahead
+  // of it and hide it) picks it, as its own square.
+  let best: (typeof state.loads)[number] | undefined;
+  let bestD = 2.2;
+  for (const l of state.loads) {
+    const d = Math.hypot(l.x - x, l.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = l;
+    }
+  }
+  if (!best) {
+    for (const u of state.units) {
+      if (!u.drag || u.hp <= 0 || Math.hypot(u.x - x, u.y - y) > 0.9) continue;
+      best = state.loads.find((l) => l.id === u.drag);
+      if (best) break;
+    }
+  }
+  if (best) return Math.floor(best.y) * w + Math.floor(best.x);
   // A square off still counts: the chest's sprite spills over its square.
   for (const d of [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]) {
     const n = cell + d;
