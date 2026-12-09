@@ -1444,6 +1444,7 @@ export class Renderer {
     if (aimed && aimed.alive) this.attackMark(now, cellX(aimed.tower), cellY(aimed.tower), size);
     this.drawScorches(now, size, ox, oy);
     this.drawFires(now, size, ox, oy);
+    this.drawWaterLife(now, size, ox, oy);
     this.drawGlints(now, size, ox, oy);
     this.drawEffects(now, cellX, cellY, size, ox, oy);
 
@@ -2390,6 +2391,82 @@ export class Renderer {
     }
     this.fx.length = kept;
     if (this.fx.length > 300) this.fx.splice(0, this.fx.length - 300);
+    g.globalAlpha = 1;
+  }
+
+  /**
+   * Water and land meeting, alive: foam lapping in and out along every shore, slow swells of
+   * light rolling across open water, and a soft shadow where buildings stand on open ground.
+   * (Close enough in only: zoomed far out it would be lost, and cost too much.)
+   */
+  private drawWaterLife(now: number, size: number, ox: number, oy: number): void {
+    const z = this.zoom;
+    if (z < 2) return;
+    const g = this.ctx;
+    const s = this.state;
+    const x0 = Math.floor(ox / size) - 1;
+    const y0 = Math.floor(oy / size) - 1;
+    const x1 = Math.ceil((ox + this.canvas.width) / size);
+    const y1 = Math.ceil((oy + this.canvas.height) / size);
+    const water = (c: number) => c >= 0 && s.terrain[c] === Terrain.Water;
+    const built = (c: number) => c >= 0 && s.owner[c] !== 0 && s.kind[c] !== Kind.Farm;
+    const foam: number[] = [];
+    const swell: number[] = [];
+    const shade: number[] = [];
+    const t = now / 1000;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = cellAt(s, x, y);
+        if (c < 0) continue;
+        const px = x * size - ox;
+        const py = y * size - oy;
+        if (!water(c)) {
+          // Under the eaves: open ground just south or east of a building lies in its shadow.
+          if (!built(c) && s.terrain[c] !== Terrain.Water) {
+            if (built(cellAt(s, x, y - 1))) shade.push(px, py, size, z);
+            if (built(cellAt(s, x - 1, y))) shade.push(px, py, z, size);
+          }
+          continue;
+        }
+        if (s.biome[c] === 1) continue; // (frozen coasts keep still)
+        // Foam on each side that meets land, washing up and drawing back.
+        for (let dir = 0; dir < 4; dir++) {
+          const n = neighbour(s, c, dir);
+          if (n < 0 || water(n)) continue;
+          const wash = 0.5 + 0.5 * Math.sin(t * 1.6 + hash2(c, dir, 41) * 6.28);
+          const off = Math.round(wash * 2.2) * z;
+          const dx = neighbourDX(s, c, n);
+          const dy = neighbourDY(s, c, n);
+          // (Kept off the ends, where the shore curves round a corner.)
+          const end = 2 * z;
+          if (dy < 0) foam.push(px + end, py + off, size - 2 * end, z, wash);
+          else if (dy > 0) foam.push(px + end, py + size - z - off, size - 2 * end, z, wash);
+          else if (dx > 0) foam.push(px + size - z - off, py + end, z, size - 2 * end, wash);
+          else foam.push(px + off, py + end, z, size - 2 * end, wash);
+        }
+        // A swell of light rolling slowly over the water, diagonally.
+        const band = Math.sin(x * 0.7 + y * 0.35 - t * 0.9);
+        if (band > 0.86) {
+          const len = 2 + Math.floor(hash2(c, 5, 43) * 3);
+          const sx = Math.floor(hash2(c, 7, 47) * (8 - len));
+          const sy = 1 + Math.floor(hash2(c, 9, 53) * 6);
+          swell.push(px + sx * z, py + sy * z, len * z, z, (band - 0.86) / 0.14);
+        }
+      }
+    }
+    g.fillStyle = PAL.ink;
+    g.globalAlpha = 0.16;
+    for (let i = 0; i < shade.length; i += 4) g.fillRect(shade[i], shade[i + 1], shade[i + 2], shade[i + 3]);
+    g.fillStyle = '#d4f0ff';
+    for (let i = 0; i < swell.length; i += 5) {
+      g.globalAlpha = 0.22 * swell[i + 4];
+      g.fillRect(swell[i], swell[i + 1], swell[i + 2], swell[i + 3]);
+    }
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < foam.length; i += 5) {
+      g.globalAlpha = 0.18 + 0.3 * (1 - foam[i + 4]);
+      g.fillRect(foam[i], foam[i + 1], foam[i + 2], foam[i + 3]);
+    }
     g.globalAlpha = 1;
   }
 
@@ -4520,4 +4597,15 @@ export class Renderer {
     g.fillRect(x1 + t - len, y1, len, t);
     g.fillRect(x1, y1 + t - len, t, len);
   }
+}
+
+/** Which way (-1, 0, 1) a neighbouring square lies across, allowing for the map wrapping round. */
+function neighbourDX(s: GameState, c: number, n: number): number {
+  const d = (n % s.width) - (c % s.width);
+  return d === 0 ? 0 : Math.abs(d) > 1 ? -Math.sign(d) : d;
+}
+
+function neighbourDY(s: GameState, c: number, n: number): number {
+  const d = ((n / s.width) | 0) - ((c / s.width) | 0);
+  return d === 0 ? 0 : Math.abs(d) > 1 ? -Math.sign(d) : d;
 }
