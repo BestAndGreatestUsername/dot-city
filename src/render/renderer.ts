@@ -148,10 +148,12 @@ const SHOT_MS: Record<ShotStyle, number> = {
   flare: 320,
   ion: 600,
   meteor: 1100,
+  flak: 240,
 };
 
 /** The glow a shot gives off in flight, if any. */
 const SHOT_GLOW: Partial<Record<ShotStyle, string>> = {
+  flak: '#ffd070',
   magic: '#c06cff',
   lightning: '#fff36a',
   tesla: '#7ff0ff',
@@ -168,7 +170,7 @@ const SHOT_GLOW: Partial<Record<ShotStyle, string>> = {
   meteor: '#ff7a2a',
 };
 /** How long each kind of blast lasts. */
-const BLAST_MS: Record<BlastStyle, number> = { fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760, quake: 1100 };
+const BLAST_MS: Record<BlastStyle, number> = { flak: 760, fire: 320, frost: 420, heal: 560, cannon: 460, magic: 380, hex: 620, nuke: 2800, emp: 700, tesla: 260, napalm: 420, fear: 650, terrain: 500, meteor: 760, quake: 1100 };
 
 /** How often a block of farms shows what it earned. */
 const HARVEST_MS = 8000;
@@ -391,18 +393,24 @@ export class Renderer {
         // shallows the corners are rounded too (see roundCorners).
         g.fillStyle = deep ? PAL.waterDark : PAL.water;
         g.fillRect(px, py, TILE, TILE);
-        // A darker lip where a bank casts its shadow from the north.
-        if (!isWater(x, y - 1)) {
+        // A cold coast: the water's own biome is snow, or it lies against a snowy bank.
+        const snowy = (nx: number, ny: number) => {
+          const n = cellOf(nx, ny);
+          return n >= 0 && s.terrain[n] !== Terrain.Water && s.biome[n] === 1;
+        };
+        const cold = biome === 1 || snowy(x, y - 1) || snowy(x, y + 1) || snowy(x - 1, y) || snowy(x + 1, y);
+        // A darker lip where a bank casts its shadow from the north (a cold coast has ice there instead).
+        if (!isWater(x, y - 1) && !cold) {
           g.fillStyle = PAL.waterDark;
           g.fillRect(px, py, TILE, 1);
         }
-        if (biome === 1) {
+        if (cold) {
           // Cold water: ice shelves along the shore and floes drifting out on the open water.
           g.fillStyle = '#e2f1fb';
           if (!isWater(x, y + 1)) g.fillRect(px, py + TILE - 2, TILE, 2);
           if (!isWater(x - 1, y)) g.fillRect(px, py, 2, TILE);
           if (!isWater(x + 1, y)) g.fillRect(px + TILE - 2, py, 2, TILE);
-          if (!isWater(x, y - 1)) g.fillRect(px, py + 1, TILE, 1);
+          if (!isWater(x, y - 1)) g.fillRect(px, py, TILE, 2);
           if (hash(23) < 0.16) {
             const fx = 1 + Math.floor(hash(29) * 4) + (frame === 1 && hash(37) < 0.5 ? 1 : 0);
             const fy = 2 + Math.floor(hash(31) * 3);
@@ -803,7 +811,7 @@ export class Renderer {
           // current game speed, so the explosion (sent when it lands) meets it on arrival.
           this.shots.push({ start: now, style, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, ms: e.ticks ? e.ticks * this.tickMs : undefined });
           this.recoil(e.x0, e.y0, e.x1, e.y1, e.owner, now);
-          if (!e.ticks && (style === 'cannon' || style === 'rock' || style === 'magic')) landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
+          if (!e.ticks && (style === 'cannon' || style === 'rock' || style === 'magic' || style === 'flak')) landing.set(`${e.x1.toFixed(2)},${e.y1.toFixed(2)}`, SHOT_MS[style]);
           if (style === 'meteor') {
             const delay = e.ticks ? e.ticks * this.tickMs : SHOT_MS.meteor;
             this.burst(e.x1, e.y1, 26, [PAL.fire, PAL.fireLight, '#ffffff', PAL.rockMid], now + delay, 3.6, -0.4);
@@ -2416,7 +2424,7 @@ export class Renderer {
         // Foam on each side that meets land, washing up and drawing back.
         for (let dir = 0; dir < 4; dir++) {
           const n = neighbour(s, c, dir);
-          if (n < 0 || water(n)) continue;
+          if (n < 0 || water(n) || s.biome[n] === 1) continue;
           const wash = 0.5 + 0.5 * Math.sin(t * 1.6 + hash2(c, dir, 41) * 6.28);
           const off = Math.round(wash * 2.2) * z;
           const dx = neighbourDX(s, c, n);
@@ -3413,6 +3421,19 @@ export class Renderer {
         g.fillRect(Math.round(tx - half), Math.round(ty - half), half, half);
         break;
       }
+      case 'flak': {
+        // A burst of tracer rounds climbing to the aircraft: three bright dashes, one after another.
+        for (let k = 0; k < 3; k++) {
+          const q = p * 1.35 - k * 0.17;
+          if (q <= 0 || q > 1) continue;
+          const [hx, hy] = along(q);
+          const [tx, ty] = along(Math.max(0, q - 0.1));
+          this.pixelLine(tx, ty, hx, hy, z, PAL.fire);
+          g.fillStyle = '#fff6c8';
+          g.fillRect(Math.round(hx - z), Math.round(hy - z), 2 * z, 2 * z);
+        }
+        break;
+      }
       case 'ballista': {
         // A heavy bolt: a long dark shaft with a bright head and a white wake.
         const [hx, hy] = along(p);
@@ -3817,6 +3838,42 @@ export class Renderer {
           g.globalAlpha = 1 - p;
           g.fillStyle = i % 2 ? PAL.rockLight : PAL.trunk;
           g.fillRect(Math.round(cx + Math.cos(a) * d - z / 2), Math.round(cy + Math.sin(a) * d - p * size * 0.5 - z / 2), z, z);
+        }
+        g.globalAlpha = 1;
+        break;
+      }
+      case 'flak': {
+        // A flak burst in the sky: a hot flash, shrapnel flying out, and black smoke that hangs,
+        // swells and drifts up as it thins.
+        const seed = Math.floor(e.start);
+        if (p < 0.18) {
+          const f = Math.round((1 + 2 * (1 - p / 0.18)) * z);
+          g.fillStyle = '#fff6c8';
+          g.fillRect(Math.round(cx - f), Math.round(cy - f), 2 * f, 2 * f);
+          g.fillStyle = PAL.fireLight;
+          g.fillRect(Math.round(cx - f - z), Math.round(cy - z), 2 * f + 2 * z, 2 * z);
+          g.fillRect(Math.round(cx - z), Math.round(cy - f - z), 2 * z, 2 * f + 2 * z);
+        }
+        for (let i = 0; i < 5; i++) {
+          const a = hash2(seed, i, 7) * Math.PI * 2;
+          const d = radius * 0.45 * hash2(seed, i, 8) * (0.4 + 0.6 * Math.min(1, p * 4));
+          const b = Math.round((1.5 + 1.5 * Math.min(1, p * 3) + hash2(seed, i, 9)) * z);
+          const px = Math.round(cx + Math.cos(a) * d - b / 2);
+          const py = Math.round(cy + Math.sin(a) * d * 0.7 - p * size * 0.5 - b / 2);
+          g.globalAlpha = 0.85 * (1 - p) * Math.min(1, p * 8);
+          g.fillStyle = i % 2 ? '#3a3a42' : '#55555e';
+          g.fillRect(px, py, b, b);
+          g.fillStyle = '#74747e';
+          g.fillRect(px, py, b, z);
+        }
+        if (p < 0.55) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + hash2(seed, i, 3);
+            const d = radius * (0.3 + 1.1 * (p / 0.55));
+            g.globalAlpha = 1 - p / 0.55;
+            g.fillStyle = i % 2 ? PAL.fire : PAL.fireLight;
+            g.fillRect(Math.round(cx + Math.cos(a) * d - z / 2), Math.round(cy + Math.sin(a) * d * 0.8 + p * size * 0.4 - z / 2), z, z);
+          }
         }
         g.globalAlpha = 1;
         break;

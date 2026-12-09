@@ -1058,6 +1058,40 @@ describe('aircraft fly escort', () => {
 });
 
 describe('premium units', () => {
+  it('a dragon keeps close to its army at first, then strays out ahead towards the enemy city', () => {
+    const s = board();
+    s.colonies[0].order = 2;
+    const army: Unit[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = unit(s, 1, UnitType.Shield, 14.5 + (i % 2) * 0.7, 9.5 + Math.floor(i / 2) * 0.7, 5000);
+      a.stunUntil = 1e9;
+      army.push(a);
+    }
+    const dragon = unit(s, 1, UnitType.Dragon, 15.5, 8.5, 1e6);
+    const gap = () => Math.min(...army.map((a) => Math.hypot(a.x - dragon.x, a.y - dragon.y)));
+    const towerX = 38;
+    let early = 0;
+    for (let i = 0; i < 6 * calm.tickRate; i++) {
+      run(s, 1);
+      early = Math.max(early, gap());
+    }
+    expect(early).toBeLessThan(4);
+    run(s, 45 * calm.tickRate);
+    let late = 0;
+    let ahead = 0;
+    for (let i = 0; i < 10 * calm.tickRate; i++) {
+      run(s, 1);
+      late += gap();
+      ahead += dragon.x;
+    }
+    late /= 10 * calm.tickRate;
+    ahead /= 10 * calm.tickRate;
+    expect(late).toBeGreaterThan(early + 2);
+    // Out ahead, towards the enemy (but still not far off from its army).
+    expect(ahead).toBeGreaterThan(17);
+    expect(ahead).toBeLessThan(towerX);
+  });
+
   it("a Dreadnought's turrets shell three different targets at once", () => {
     const s = board();
     s.colonies[0].order = 2;
@@ -1068,26 +1102,30 @@ describe('premium units', () => {
     for (const f of foes) expect(f.hp).toBeLessThan(5000);
   });
 
-  it('a Sky Fortress makes straight for the enemy tower, bombing on the way, but takes a while to bring it down', () => {
+  it('a Sky Fortress makes for the enemy city, bombing its nearest buildings first, but takes a while to level it', () => {
     const s = board();
     s.colonies[0].order = 2;
-    // Its own army off to one side: it does not stay with them.
-    for (let i = 0; i < 6; i++) unit(s, 1, UnitType.Shield, 8.5 + (i % 3) * 0.7, 9.5 + Math.floor(i / 3) * 0.5, 5000);
+    // Its own army off to one side (held there): it does not stay with them.
+    for (let i = 0; i < 6; i++) unit(s, 1, UnitType.Shield, 8.5 + (i % 3) * 0.7, 9.5 + Math.floor(i / 3) * 0.5, 5000).stunUntil = 1e9;
     const fort = unit(s, 1, UnitType.SkyFortress, 20.5, 5.5, 1e6);
-    const foe = unit(s, 2, UnitType.Shield, 24.5, 5.5, 5000);
-    foe.stunUntil = 1e9;
+    // A house of the enemy city, nearer than its Center Tower.
+    const house = place(s, 28, 11, 2, Kind.House);
+    const full = s.hp[house];
     const tower = s.colonies[1];
+    const hp = tower.towerHp;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 40 * calm.tickRate && s.owner[house] === 2; i++) step(s, calm, events);
+    // It went for the house, not the tower, and bombed it flat.
+    expect(s.owner[house]).not.toBe(2);
+    expect(Math.hypot(fort.x - 28.5, fort.y - 11.5)).toBeLessThan(3);
+    expect(events.some((e) => e.type === 'shot' && e.style === 'mortar')).toBe(true);
+    expect(tower.towerHp).toBe(hp);
+    expect(full).toBeGreaterThan(0);
+    // Over the tower on its own, it takes well over a minute to bring it down.
     const tx = (tower.tower % W) + 1;
     const ty = ((tower.tower / W) | 0) + 1;
-    const start = Math.hypot(fort.x - tx, fort.y - ty);
-    const events = run(s, 60);
-    expect(Math.hypot(fort.x - tx, fort.y - ty)).toBeLessThan(start - 3);
-    expect(events.some((e) => e.type === 'shot' && e.style === 'mortar')).toBe(true);
-    expect(foe.hp).toBeLessThan(5000);
-    // Over the tower on its own, it takes well over a minute to bring it down.
     fort.x = tx;
     fort.y = ty;
-    const hp = tower.towerHp;
     run(s, 60 * calm.tickRate);
     expect(tower.alive).toBe(true);
     expect(tower.towerHp).toBeLessThan(hp);

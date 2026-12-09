@@ -174,6 +174,8 @@ function destroyCamp(s: GameState, t: Tuning, index: number, events: SimEvent[])
       colony.campOrder = 0;
       colony.nav.camp = null;
     }
+    // The way home is worked out again too: the camp's ground is open now.
+    colony.nav.homeTick = -1000000;
   }
   s.navDirty = true;
   s.navTick = -1000000;

@@ -1504,8 +1504,8 @@ function warOrder(s: GameState, t: Tuning, colony: Colony, strength: number, thr
 }
 
 /**
- * A rival with a few troops to spare sends three of them to drag the nearest landmark home, or to
- * pull against someone else's haul. It does this even while its army is away fighting.
+ * A rival with a few troops to spare sends its army on Hold to drag the nearest landmark home, or
+ * to pull against someone else's haul. It does this even while its army is away fighting.
  */
 function haulOrder(s: GameState, colony: Colony): Command | null {
   if (colony.haul || armyStrength(s, colony.id) < 3) return null;
@@ -1514,6 +1514,7 @@ function haulOrder(s: GameState, colony: Colony): Command | null {
   let best = -1;
   let bestD = 32;
   for (const l of s.loads) {
+    if ((l.restUntil ?? 0) > s.tick) continue;
     const d = dist(s, tx, ty, l.x, l.y);
     if (d < bestD) {
       bestD = d;

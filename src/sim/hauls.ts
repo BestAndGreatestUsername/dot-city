@@ -120,74 +120,94 @@ export function stepHauls(s: GameState, t: Tuning, events: SimEvent[]): void {
   // Each load goes the way of whoever has the most hands on it, slower if someone pulls back.
   let keep = 0;
   for (const load of s.loads) {
-    const pull = new Map<number, number>();
-    for (const u of s.units) {
-      if (u.hp <= 0 || u.drag !== load.id || !pulling(s, u, load)) continue;
-      pull.set(u.owner, (pull.get(u.owner) ?? 0) + 1);
-    }
-    let leader = 0;
-    let most = 0;
-    let rest = 0;
-    for (const [owner, n] of pull) {
-      rest += n;
-      if (n > most || (n === most && owner === load.owner)) {
-        most = n;
-        leader = owner;
-      }
-    }
-    rest -= most;
-    load.owner = leader;
-    load.blocked = undefined;
-    const colony = leader > 0 ? s.colonies[leader - 1] : undefined;
-    if (colony && most > rest) {
-      // Along the shortest way onto the hauler's land, round water, rock, camps and rivals.
-      const next = homeward(s, load, leader);
-      if (!next) {
-        // No way home at all (an island, say): the haulers give up.
-        for (const u of s.units) if (u.owner === leader && u.drag === load.id) u.drag = 0;
-        colony.haul = 0;
-        s.loads[keep++] = load;
-        continue;
-      }
-      // A rival's city in the way: it waits while its crew breaks through.
-      const ahead = cellOfPoint(s, next[0], next[1]);
-      if (ahead >= 0 && s.owner[ahead] !== 0 && s.owner[ahead] !== leader && breaksThrough(s, leader)) {
-        load.blocked = ahead;
-        s.loads[keep++] = load;
-        continue;
-      }
-      const hands = most - rest;
-      const speed = HAUL_SPEED * (Math.min(HAULERS, hands) / HAULERS) * (1 + 0.1 * Math.min(5, Math.max(0, hands - HAULERS))) * colony.mods.unitSpeed;
-      const dx = deltaX(s, load.x, next[0]);
-      const dy = deltaY(s, load.y, next[1]);
-      const d = Math.hypot(dx, dy);
-      const stepLength = Math.min(d, speed / t.tickRate);
-      if (d > 1e-6) {
-        load.x += (dx / d) * stepLength;
-        load.y += (dy / d) * stepLength;
-        wrapPoint(s, load);
-        // Which way it is going, smoothed: the haulers walk ahead of it that way.
-        load.hx = (load.hx ?? dx / d) * 0.9 + (dx / d) * 0.1;
-        load.hy = (load.hy ?? dy / d) * 0.9 + (dy / d) * 0.1;
-      }
-      // Home: it pays out on the hauler's own land.
-      const cell = cellOfPoint(s, load.x, load.y);
-      if (cell >= 0 && s.owner[cell] === leader) {
-        let gold = 0;
-        if (load.feature === 1) colony.pendingDraws++;
-        else {
-          gold = t.map.treasureGold;
-          colony.gold += gold;
-        }
-        events.push({ type: 'landmark', cell, owner: leader, feature: load.feature, gold });
-        for (const u of s.units) if (u.drag === load.id) u.drag = 0;
-        for (const c of s.colonies) if (c.haul === load.id) c.haul = 0;
-        continue;
-      }
+    const wasX = load.x;
+    const wasY = load.y;
+    if (!stepLoad(s, t, load, events)) continue;
+    // Sat still for a long while with a crew on it (wedged, or two crews pulling evenly): every
+    // crew lets go, so nobody stands frozen at it for good.
+    // (Only once a crew has reached it: the long walk out does not count.)
+    const crewed = s.units.some((u) => u.drag === load.id && u.hp > 0 && dist(s, u.x, u.y, load.x, load.y) < ROPE + 1);
+    if (!crewed || load.blocked !== undefined || load.x !== wasX || load.y !== wasY) load.still = 0;
+    else if ((load.still = (load.still ?? 0) + 1) > STUCK_SECONDS * t.tickRate) {
+      for (const u of s.units) if (u.drag === load.id) u.drag = 0;
+      for (const c of s.colonies) if (c.haul === load.id) c.haul = 0;
+      load.still = 0;
+      load.restUntil = s.tick + Math.round(STUCK_SECONDS * t.tickRate);
     }
     s.loads[keep++] = load;
   }
   s.loads.length = keep;
+}
+
+/** How long a crewed load may sit still before its crews give up on it. */
+const STUCK_SECONDS = 90;
+
+/** One load's tick of hauling. Returns false once it has been dragged home (and is gone). */
+function stepLoad(s: GameState, t: Tuning, load: Load, events: SimEvent[]): boolean {
+  const pull = new Map<number, number>();
+  for (const u of s.units) {
+    if (u.hp <= 0 || u.drag !== load.id || !pulling(s, u, load)) continue;
+    pull.set(u.owner, (pull.get(u.owner) ?? 0) + 1);
+  }
+  let leader = 0;
+  let most = 0;
+  let rest = 0;
+  for (const [owner, n] of pull) {
+    rest += n;
+    if (n > most || (n === most && owner === load.owner)) {
+      most = n;
+      leader = owner;
+    }
+  }
+  rest -= most;
+  load.owner = leader;
+  load.blocked = undefined;
+  const colony = leader > 0 ? s.colonies[leader - 1] : undefined;
+  if (colony && most > rest) {
+    // Along the shortest way onto the hauler's land, round water, rock, camps and rivals.
+    const next = homeward(s, load, leader);
+    if (!next) {
+      // No way home at all (an island, say): the haulers give up.
+      for (const u of s.units) if (u.owner === leader && u.drag === load.id) u.drag = 0;
+      colony.haul = 0;
+      return true;
+    }
+    // A rival's city in the way: it waits while its crew breaks through.
+    const ahead = cellOfPoint(s, next[0], next[1]);
+    if (ahead >= 0 && s.owner[ahead] !== 0 && s.owner[ahead] !== leader && breaksThrough(s, leader)) {
+      load.blocked = ahead;
+      return true;
+    }
+    const hands = most - rest;
+    const speed = HAUL_SPEED * (Math.min(HAULERS, hands) / HAULERS) * (1 + 0.1 * Math.min(5, Math.max(0, hands - HAULERS))) * colony.mods.unitSpeed;
+    const dx = deltaX(s, load.x, next[0]);
+    const dy = deltaY(s, load.y, next[1]);
+    const d = Math.hypot(dx, dy);
+    const stepLength = Math.min(d, speed / t.tickRate);
+    if (d > 1e-6) {
+      load.x += (dx / d) * stepLength;
+      load.y += (dy / d) * stepLength;
+      wrapPoint(s, load);
+      // Which way it is going, smoothed: the haulers walk ahead of it that way.
+      load.hx = (load.hx ?? dx / d) * 0.9 + (dx / d) * 0.1;
+      load.hy = (load.hy ?? dy / d) * 0.9 + (dy / d) * 0.1;
+    }
+    // Home: it pays out on the hauler's own land.
+    const cell = cellOfPoint(s, load.x, load.y);
+    if (cell >= 0 && s.owner[cell] === leader) {
+      let gold = 0;
+      if (load.feature === 1) colony.pendingDraws++;
+      else {
+        gold = t.map.treasureGold;
+        colony.gold += gold;
+      }
+      events.push({ type: 'landmark', cell, owner: leader, feature: load.feature, gold });
+      for (const u of s.units) if (u.drag === load.id) u.drag = 0;
+      for (const c of s.colonies) if (c.haul === load.id) c.haul = 0;
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Steps a square costs a hauler: open ground 1; a city is gone round if at all possible. */

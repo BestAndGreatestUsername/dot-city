@@ -301,7 +301,7 @@ const KIND_NOTES: Record<number, string> = {
   [Kind.Armory]: `${cap(Kind.Armory)} juggernauts. Heavy armour; nothing slows or stuns them.`,
   [Kind.MechBay]: `${cap(Kind.MechBay)} mechs. Armoured war machines that burn everything around their target.`,
   [Kind.DragonRoost]: 'PREMIUM. One dragon. Flies anywhere and sets crowds and buildings on fire.',
-  [Kind.SkyDock]: 'PREMIUM. One Sky Fortress. A flying fortress that heads straight for the enemy Center Tower, carpet-bombing everything of theirs on the way.',
+  [Kind.SkyDock]: 'PREMIUM. One Sky Fortress. A flying fortress that heads straight for the enemy city and carpet-bombs its buildings, one after another.',
   [Kind.DreadnoughtWorks]: 'PREMIUM. One Dreadnought. A land battleship: three turrets, three targets at once, at long range.',
   [Kind.TitanVault]: 'PREMIUM. One titan. Its stomp crushes everything; mountains rise where it falls.',
   [Kind.Dock]: `Must touch water. ${cap(Kind.Dock)} longships. Fast; fire arrows at the enemy's coast.`,
@@ -350,7 +350,7 @@ const UNIT_ROLES: Record<number, string> = {
   [UnitType.Mech]: 'A walking war machine that burns everything round its target.',
   [UnitType.Titan]: 'A colossus whose stomp crushes everything; mountains rise where it falls.',
   [UnitType.Dragon]: 'Flies over everything and breathes fire on crowds and buildings.',
-  [UnitType.SkyFortress]: 'A flying fortress: escorts the army and carpet-bombs crowds and buildings below it.',
+  [UnitType.SkyFortress]: 'A flying fortress: makes straight for the enemy city and carpet-bombs its buildings and troops.',
   [UnitType.Dreadnought]: 'A land battleship: three turrets shell three targets at once, at long range.',
   [UnitType.Warlord]: 'Cleaves all foes around him. Leaps onto far crowds.',
   [UnitType.Stormcaller]: 'Chain lightning. Calls a thunderstorm down on many foes at once.',
@@ -520,6 +520,7 @@ function playEvents(): void {
           flare: 'whoosh',
           ion: 'rail',
           meteor: 'whoosh',
+          flak: 'gun',
         };
         // (A coil zaps many at once: one sound is enough.)
         if (e.style === 'tesla' && events.indexOf(e) !== events.findIndex((o) => o.type === 'shot' && o.style === 'tesla' && o.x0 === e.x0 && o.y0 === e.y0)) break;
@@ -527,7 +528,7 @@ function playEvents(): void {
         break;
       }
       case 'blast': {
-        const names: Record<BlastStyle, string> = { fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build', meteor: 'boom', quake: 'collapse' };
+        const names: Record<BlastStyle, string> = { flak: 'thud', fire: 'fire', frost: 'frost', heal: 'heal', cannon: 'boom', magic: 'fire', hex: 'heal', nuke: 'nuke', emp: 'warp', tesla: 'zap', napalm: 'fire', fear: 'groan', terrain: 'build', meteor: 'boom', quake: 'collapse' };
         sound.play(names[e.style], 1, { x: e.x, y: e.y }, ear);
         break;
       }

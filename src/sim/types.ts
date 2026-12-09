@@ -833,6 +833,9 @@ export interface Unit {
   pathTick?: number;
   /** Healers and bearers on the attack: the id of the front-line fighter they keep with. */
   buddy?: number;
+  /** A dragon on the attack: the order it is flying for, and since when (it strays more as time goes on). */
+  flightFor?: number;
+  flightSince?: number;
   /** Current heading, so units turn smoothly instead of snapping between grid directions. */
   vx?: number;
   vy?: number;
@@ -1194,6 +1197,10 @@ export interface Load {
   hy?: number;
   /** A rival's square in its way home, which its crew must break before it can go on. */
   blocked?: number;
+  /** Ticks in a row it has sat still with a crew on it (stuck for good, they let it go). */
+  still?: number;
+  /** Given up as stuck: rivals leave it alone until this tick. */
+  restUntil?: number;
 }
 
 /** Napalm: a patch of burning ground that hurts every enemy ground unit standing in it. */
@@ -1229,8 +1236,9 @@ export type ShotStyle =
   | 'flame'
   | 'flare'
   | 'ion'
-  | 'meteor';
-export type BlastStyle = 'quake' | 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
+  | 'meteor'
+  | 'flak';
+export type BlastStyle = 'flak' | 'quake' | 'fire' | 'frost' | 'heal' | 'cannon' | 'magic' | 'hex' | 'nuke' | 'emp' | 'tesla' | 'napalm' | 'fear' | 'terrain' | 'meteor';
 
 export type SimEvent =
   | { type: 'eruption'; owner: number; x: number; y: number; radius: number }

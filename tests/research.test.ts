@@ -5,7 +5,7 @@ import { costOf, goldPerSecond, sciencePerSecond } from '../src/sim/economy';
 import { growthFactor, sprawlFactor } from '../src/sim/growth';
 import { damageCell, maxHealthAt, towerMaxHealth } from '../src/sim/health';
 import { refreshLinks } from '../src/sim/link';
-import { GAME_ENDERS, RESEARCH, defaultMods, isIncomeOption, nextThreshold, offerPool, openTier, rerollCost, researchOption, rollOffer } from '../src/sim/research';
+import { GAME_ENDERS, RESEARCH, defaultMods, isIncomeOption, isRare, nextThreshold, offerPool, openTier, rerollCost, researchOption, rollOffer } from '../src/sim/research';
 import { applyCommand, step } from '../src/sim/sim';
 import { addColony, createEmptyState, createGame, refreshAround } from '../src/sim/state';
 import { Kind, UnitType, type GameState, type SimEvent, type Tuning } from '../src/sim/types';
@@ -290,6 +290,36 @@ describe('what a draw offers', () => {
     expect(openTier(tiered, colony)).toBe(2);
     while (colony.picks.length < 7) colony.picks.push(`y${colony.picks.length}`);
     expect(openTier(tiered, colony)).toBe(3);
+  });
+
+  it('rare cards (premium wonders, the nuke) are rare: never two in one offer, and never in an age breakthrough', () => {
+    const s = board();
+    const colony = s.colonies[0];
+    colony.age = 4;
+    const rare = new Set(RESEARCH.filter(isRare).map((o) => o.id));
+    expect(rare.has('skydock') && rare.has('dragons') && rare.has('nuke')).toBe(true);
+    let rares = 0;
+    let total = 0;
+    for (let i = 0; i < 3000; i++) {
+      const offer = rollOffer(s, calm, colony);
+      const n = offer.filter((id) => rare.has(id)).length;
+      expect(n).toBeLessThanOrEqual(1);
+      rares += n;
+      total += offer.length;
+    }
+    const share = RESEARCH.filter((o) => o.kind === 'building' && rare.has(o.id)).length / RESEARCH.filter((o) => o.kind === 'building').length;
+    expect(rares / total).toBeLessThan(share * 0.4);
+    // A breakthrough into a new age offers its ordinary buildings, not its rare ones.
+    for (let age = 2; age <= 4; age++) {
+      for (let i = 0; i < 200; i++) {
+        colony.ageOffer = age;
+        for (const id of rollOffer(s, calm, colony)) expect(rare.has(id)).toBe(false);
+      }
+    }
+  });
+
+  it('no card text calls itself very dear', () => {
+    for (const o of RESEARCH) expect(o.text.toLowerCase()).not.toContain('very dear');
   });
 
   it('money and science options come up less often than the rest', () => {

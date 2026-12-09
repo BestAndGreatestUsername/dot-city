@@ -85,6 +85,9 @@ function segmentDistance(px: number, py: number, x0: number, y0: number, x1: num
 }
 
 /** Back-line units a Marksman picks off first. */
+/** How high aircraft fly above their place on the ground, in squares (as they are drawn). */
+const FLIGHT_HEIGHT = 0.9;
+
 const BACK_LINE: number[] = [UnitType.Monk, UnitType.Bearer, UnitType.Sapper, UnitType.Catapult, UnitType.Artillery, UnitType.Mage];
 
 /**
@@ -851,8 +854,9 @@ export function stepDefences(s: GameState, t: Tuning, events: SimEvent[]): void 
         const flak = (spec.damage ?? 0) * m.towerDamage;
         hurt(t, target, flak, true);
         enemiesIn(target.x, target.y, owner, 1.4, (u) => { if (u !== target) hurt(t, u, flak * 0.5, true); }, 'air');
-        events.push({ type: 'shot', x0: x, y0: y, x1: target.x, y1: target.y, owner, style: 'ballista' });
-        events.push({ type: 'blast', x: target.x, y: target.y, radius: 0.8, style: 'cannon' });
+        // Tracers climb to the aircraft (drawn that high above its shadow), and a black flak burst.
+        events.push({ type: 'shot', x0: x, y0: y - 0.3, x1: target.x, y1: target.y - FLIGHT_HEIGHT, owner, style: 'flak' });
+        events.push({ type: 'blast', x: target.x, y: target.y - FLIGHT_HEIGHT, radius: 1, style: 'flak' });
         reload = spec.cooldownSeconds ?? 1;
         break;
       }

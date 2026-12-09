@@ -137,6 +137,17 @@ export function optionWeight(t: Tuning, option: ResearchOption): number {
   return rare * (option.kind === 'modifier' ? t.research.incomeModifierWeight : t.research.incomeWeight);
 }
 
+/** A rare card: weighted below an ordinary one (premium wonders and monsters, the nuke). */
+export function isRare(option: ResearchOption): boolean {
+  return (option.weight ?? 1) < 1;
+}
+
+/** Never two rare cards in one offer: once one is drawn, the other rare ones leave the pool. */
+function oneRare(from: ResearchOption[], drawn: ResearchOption): ResearchOption {
+  if (isRare(drawn)) for (let i = from.length - 1; i >= 0; i--) if (isRare(from[i])) from.splice(i, 1);
+  return drawn;
+}
+
 /** Draw one option, by weight, and take it out of the list. Late on, a rival draws game enders far more often. */
 function drawWeighted(s: GameState, t: Tuning, from: ResearchOption[], boost = 0): ResearchOption {
   const weight = (o: ResearchOption) => optionWeight(t, o) * (boost > 0 && GAME_ENDERS.includes(o.id) ? Math.max(1, 1 / (o.weight ?? 1)) * (1 + 4 * boost) : 1);
@@ -204,10 +215,14 @@ export function boxedIn(s: GameState, colony: Colony): boolean {
 function drawOffer(s: GameState, t: Tuning, colony: Colony): string[] {
   // An age breakthrough offers only the new age's buildings (while any are left to take).
   if (colony.ageOffer > 0) {
-    const fresh = offerPool(t, colony, s).filter((o) => o.kind === 'building' && (o.age ?? 1) === colony.ageOffer);
+    // Rare cards (premium wonders, the nuke) stay out of it: a breakthrough draws from a small pool,
+    // where their low weight would hardly count.
+    const age = offerPool(t, colony, s).filter((o) => o.kind === 'building' && (o.age ?? 1) === colony.ageOffer);
+    const plain = age.filter((o) => !isRare(o));
+    const fresh = plain.length > 0 ? plain : age;
     colony.ageOffer = 0;
     const offer: string[] = [];
-    while (offer.length < t.research.offerSize && fresh.length > 0) offer.push(drawWeighted(s, t, fresh).id);
+    while (offer.length < t.research.offerSize && fresh.length > 0) offer.push(oneRare(fresh, drawWeighted(s, t, fresh)).id);
     if (offer.length > 0) return offer;
   }
   const pool = offerPool(t, colony, s);
@@ -217,7 +232,8 @@ function drawOffer(s: GameState, t: Tuning, colony: Colony): string[] {
   const offer: string[] = [];
   while (offer.length < t.research.offerSize && buildings.length + modifiers.length > 0) {
     const rare = modifiers.length > 0 && (buildings.length === 0 || nextFloat(s) < t.research.modifierChance);
-    offer.push(drawWeighted(s, t, rare ? modifiers : buildings, boost).id);
+    const from = rare ? modifiers : buildings;
+    offer.push(oneRare(from, drawWeighted(s, t, from, boost)).id);
   }
   return offer;
 }

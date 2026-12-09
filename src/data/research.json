@@ -308,7 +308,7 @@
     "age": 1,
     "kind": "building",
     "name": "Hexcraft",
-    "text": "Unlocks the Hex Tower: very dear, with a short reach. Enemies killed by your towers near it rise again, bewitched, and fight for you.",
+    "text": "Unlocks the Hex Tower, with a short reach. Enemies killed by your towers near it rise again, bewitched, and fight for you.",
     "unlock": "hex"
   },
   {
@@ -360,7 +360,7 @@
     "name": "Nuclear Fission",
     "text": "RARE. Unlocks the Nuke Silo: every 150 seconds a nuclear warhead flattens a whole district of the colony you are attacking.",
     "unlock": "nuke",
-    "weight": 0.2
+    "weight": 0.1
   },
   {
     "tier": 1,
@@ -1565,9 +1565,9 @@
     "age": 1,
     "kind": "building",
     "name": "Dragons",
-    "text": "Unlocks the Dragon Roost (PREMIUM, very dear): one dragon that flies over everything and breathes fire on crowds and buildings alike.",
+    "text": "Unlocks the Dragon Roost (PREMIUM): one dragon that flies over everything and breathes fire on crowds and buildings alike.",
     "unlock": "dragons",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1576,9 +1576,9 @@
     "age": 4,
     "kind": "building",
     "name": "Ion Cannon",
-    "text": "Unlocks the Ion Cannon (PREMIUM, very dear): every few seconds a beam from orbit strikes the toughest enemy in a huge reach, and everything around it.",
+    "text": "Unlocks the Ion Cannon (PREMIUM): every few seconds a beam from orbit strikes the toughest enemy in a huge reach, and everything around it.",
     "unlock": "ion",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1587,9 +1587,9 @@
     "age": 2,
     "kind": "building",
     "name": "Great Library",
-    "text": "Unlocks the Great Library (PREMIUM, very dear): a wonder of learning that pours out science.",
+    "text": "Unlocks the Great Library (PREMIUM): a wonder of learning that pours out science.",
     "unlock": "greatlibrary",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1607,9 +1607,9 @@
     "age": 3,
     "kind": "building",
     "name": "Storm Spire",
-    "text": "Unlocks the Storm Spire (PREMIUM, very dear): it calls lightning down on the thickest crowd of attackers in a huge reach, leaping through up to ten of them.",
+    "text": "Unlocks the Storm Spire (PREMIUM): it calls lightning down on the thickest crowd of attackers in a huge reach, leaping through up to ten of them.",
     "unlock": "stormspire",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1618,9 +1618,9 @@
     "age": 2,
     "kind": "building",
     "name": "Colossus",
-    "text": "Unlocks the Colossus (PREMIUM, very dear): a golden wonder that earns gold for every house you have.",
+    "text": "Unlocks the Colossus (PREMIUM): a golden wonder that earns gold for every house you have.",
     "unlock": "colossus",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1629,9 +1629,9 @@
     "age": 4,
     "kind": "building",
     "name": "Earthshaker",
-    "text": "Unlocks the Earthshaker (PREMIUM, very dear): every so often it shakes the ground for a wide ring around it, battering every enemy building and stunning every attacker.",
+    "text": "Unlocks the Earthshaker (PREMIUM): every so often it shakes the ground for a wide ring around it, battering every enemy building and stunning every attacker.",
     "unlock": "earthshaker",
-    "weight": 0.5
+    "weight": 0.2
   },
   {
     "tier": 1,
@@ -1640,9 +1640,9 @@
     "age": 3,
     "kind": "building",
     "name": "Sky Fortress",
-    "text": "Unlocks the Sky Dock (PREMIUM, very dear): one armoured airship that flies escort over your army and carpet-bombs crowds and buildings below it.",
+    "text": "Unlocks the Sky Dock (PREMIUM): one armoured airship that heads straight for the enemy city and carpet-bombs its buildings one after another.",
     "unlock": "skydock",
-    "weight": 0.6
+    "weight": 0.25
   },
   {
     "tier": 1,
@@ -1651,8 +1651,8 @@
     "age": 4,
     "kind": "building",
     "name": "Dreadnought",
-    "text": "Unlocks the Dreadnought Works (PREMIUM, very dear): one land battleship. Hugely tough and slow, its three turrets each shell a different target at long range.",
+    "text": "Unlocks the Dreadnought Works (PREMIUM): one land battleship. Hugely tough and slow, its three turrets each shell a different target at long range.",
     "unlock": "dreadnoughts",
-    "weight": 0.6
+    "weight": 0.25
   }
 ]

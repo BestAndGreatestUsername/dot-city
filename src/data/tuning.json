@@ -520,7 +520,7 @@
       "mech": true
     },
     "dragon": {
-      "hp": 3000,
+      "hp": 1500,
       "speed": 1,
       "damage": 95,
       "cooldownSeconds": 1.8,
@@ -530,7 +530,7 @@
       "hunt": 9,
       "splash": 2.2,
       "flies": true,
-      "armor": 0.5
+      "armor": 0.65
     },
     "warlord": {
       "hp": 700,

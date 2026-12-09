@@ -818,6 +818,29 @@ describe('the AI at war', () => {
     expect(fresh.drag).toBe(s.colonies[1].haul);
   });
 
+  it('a crew stuck at a load that will not budge lets it go after a while, instead of standing there for good', () => {
+    const s = arena();
+    const chest = at(15, 5);
+    s.feature[chest] = 2;
+    const crew = [0, 1, 2].map((i) => spawn(s, 2, UnitType.Shield, 20.5, 4.5 + i * 0.3));
+    expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+    // Wedged behind it: nobody can pull.
+    const pin = () => crew.forEach((u, i) => ((u.x = 13.6), (u.y = 5 + i * 0.3)));
+    for (let i = 0; i < 60 * calm.tickRate; i++) {
+      pin();
+      run(s, 1);
+    }
+    expect(s.colonies[1].haul).toBeGreaterThan(0);
+    for (let i = 0; i < 40 * calm.tickRate; i++) {
+      pin();
+      run(s, 1);
+    }
+    expect(s.colonies[1].haul).toBe(0);
+    for (const u of crew) expect(u.drag ?? 0).toBe(0);
+    // Rivals leave it alone for a while.
+    expect(s.loads[0].restUntil ?? 0).toBeGreaterThan(s.tick);
+  });
+
   it('only troops close by, on the side it is pulled towards, pull a load', () => {
     const s = arena();
     const chest = at(15, 5);

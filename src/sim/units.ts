@@ -1228,9 +1228,16 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
           ? colony.nav.rock
           : colony.nav.tower
       : colony.nav.home;
-    if (!field) continue;
-    const here = field[cell];
-    if (here === Infinity) continue;
+    // Somewhere the way home does not reach (yet): make for the tower directly, never stand frozen.
+    const here = field ? field[cell] : Infinity;
+    if (!field || here === Infinity) {
+      if (!attacking && colony.alive) {
+        const tx = (colony.tower % w) + 1;
+        const ty = ((colony.tower / w) | 0) + 1;
+        if (dist(s, u.x, u.y, tx, ty) > 3) walkTo(s, t, u, tx, ty, speed, separation(s, blocks, u), 24);
+      }
+      continue;
+    }
     // On Hold, a unit that has reached its barracks stays put, drifting apart from its friends.
     if (!attacking && here < 1.5 / def.speed) {
       const [px, py] = separation(s, blocks, u);
@@ -1495,6 +1502,28 @@ function droneTarget(s: GameState, u: Unit, victim: number): number {
  * rakes any of its units it finds on the way (or around that colony's tower); on Hold it
  * guards home and goes after intruders. It never touches buildings.
  */
+/**
+ * The Sky Fortress's next mark: the enemy city's building nearest to it (towers that shoot count
+ * as a little nearer), or the Center Tower if nothing else is left.
+ */
+function cityTarget(s: GameState, u: Unit, victim: number): number {
+  const w = s.width;
+  let best = -1;
+  let bestD = Infinity;
+  for (let c = 0; c < s.owner.length; c++) {
+    if (s.owner[c] !== victim) continue;
+    const d = dist(s, u.x, u.y, (c % w) + 0.5, ((c / w) | 0) + 0.5) - (isAttacking(s.kind[c]) ? 2 : 0);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best >= 0 ? best : s.colonies[victim - 1].tower;
+}
+
+/** How long a dragon takes to go from keeping strictly with its army to roaming well ahead of it. */
+const DRAGON_STRAY_SECONDS = 40;
+
 function stepGunship(
   s: GameState,
   t: Tuning,
@@ -1526,12 +1555,19 @@ function stepGunship(
       u.buddy = escort?.id;
     }
   } else u.buddy = undefined;
-  const leash = (def.hunt ?? 8) * 0.7;
+  // A dragon keeps close to the army at first, then strays further and further from it, ahead
+  // towards the enemy city, the longer the attack goes on: a pull, not a chain.
+  if (u.flightFor !== colony.order) {
+    u.flightFor = colony.order;
+    u.flightSince = s.tick;
+  }
+  const loose = u.type === UnitType.Dragon && escort ? Math.min(1, Math.max(0, (s.tick - (u.flightSince ?? s.tick)) / (DRAGON_STRAY_SECONDS * t.tickRate))) : 0;
+  const leash = (def.hunt ?? 8) * (0.7 + 0.9 * loose);
   // The nearest enemy ground unit it can see: near its escort on the attack, near itself otherwise.
   let prey: Unit | null = null;
   let best = Infinity;
-  const fromX = escort ? escort.x : u.x;
-  const fromY = escort ? escort.y : u.y;
+  const fromX = escort ? escort.x + deltaX(s, escort.x, u.x) * loose : u.x;
+  const fromY = escort ? escort.y + deltaY(s, escort.y, u.y) * loose : u.y;
   const reach = escort ? leash : (def.hunt ?? 8);
   const consider = (o: Unit) => {
     if (o.owner === u.owner || o.hp <= 0 || unitTuning(t, o.type).flies) return;
@@ -1581,10 +1617,12 @@ function stepGunship(
   };
   const victim = colony.order > 0 ? s.colonies[colony.order - 1] : null;
   if (def.bombs && victim && victim.alive) {
-    // Straight for the enemy's Center Tower, bombing whatever of theirs it passes over (troops
-    // first), and the tower itself once there.
-    const tx = (victim.tower % w) + 1;
-    const ty = ((victim.tower / w) | 0) + 1;
+    // Straight for the enemy city: over its nearest buildings, carpet-bombing them one after
+    // another (and any of its troops below), on and on through the city.
+    let mark = u.target ?? -1;
+    if (mark < 0 || s.owner[mark] !== victim.id || (s.tick + u.id) % 30 === 0) mark = u.target = cityTarget(s, u, victim.id);
+    const tx = (mark % w) + 0.5;
+    const ty = ((mark / w) | 0) + 0.5;
     fly(tx, ty, 0.3);
     if (u.cooldown === 0) {
       if (dist(s, u.x, u.y, tx, ty) <= range) breathe(tx, ty);
@@ -1617,12 +1655,22 @@ function stepGunship(
   }
   if (escort) {
     // Nothing to shoot near the army: sweep round it. A dragon scorches any enemy building the
-    // army has reached.
+    // army has reached (or, once it strays, any it flies over), and later circles wider, out
+    // ahead of the army towards the enemy city.
     if (dragon && u.cooldown === 0) {
-      const c = nearestEnemySquare(s, escort, range + 1, colony.order, () => true);
+      const c = nearestEnemySquare(s, loose > 0.3 ? u : escort, range + 1, colony.order, () => true);
       if (c >= 0) breathe((c % w) + 0.5, ((c / w) | 0) + 0.5);
     }
-    const [px, py] = circle(escort.x, escort.y, 2.2);
+    let cx = escort.x;
+    let cy = escort.y;
+    if (loose > 0 && victim && victim.alive) {
+      const vx = deltaX(s, escort.x, (victim.tower % w) + 1);
+      const vy = deltaY(s, escort.y, ((victim.tower / w) | 0) + 1);
+      const ahead = Math.min(Math.hypot(vx, vy), 9 * loose) / (Math.hypot(vx, vy) || 1);
+      cx += vx * ahead;
+      cy += vy * ahead;
+    }
+    const [px, py] = circle(cx, cy, 2.2 + 3 * loose);
     fly(px, py, 0.1);
     return;
   }
