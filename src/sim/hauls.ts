@@ -9,12 +9,15 @@ import { groundFor, passableFor } from './nav';
 import { cellOfPoint, deltaX, deltaY, dist, step, wrapPoint } from './topo';
 import { UnitType, type GameState, type Load, type SimEvent, type Tuning, type Unit } from './types';
 
-/** Hands on a rope for full speed (more hands only pull a little faster). */
+/** Hands on a rope for full speed (each one past that pulls it 10% faster, up to a dozen). */
 export const HAULERS = 3;
 /** Squares a second a load moves with a full crew pulling. */
 const HAUL_SPEED = 0.3;
 /** How close a hauler must be to count as pulling. */
-const ROPE = 2;
+const ROPE = 2.6;
+/** Each hand past the first three adds this much speed, up to EXTRA_HANDS of them. */
+const EXTRA_PULL = 0.1;
+const EXTRA_HANDS = 9;
 /** Haulers side by side in each row of the crew. */
 const ROW = 4;
 
@@ -179,7 +182,7 @@ function stepLoad(s: GameState, t: Tuning, load: Load, events: SimEvent[]): bool
       return true;
     }
     const hands = most - rest;
-    const speed = HAUL_SPEED * (Math.min(HAULERS, hands) / HAULERS) * (1 + 0.1 * Math.min(5, Math.max(0, hands - HAULERS))) * colony.mods.unitSpeed;
+    const speed = HAUL_SPEED * (Math.min(HAULERS, hands) / HAULERS) * (1 + EXTRA_PULL * Math.min(EXTRA_HANDS, Math.max(0, hands - HAULERS))) * colony.mods.unitSpeed;
     const dx = deltaX(s, load.x, next[0]);
     const dy = deltaY(s, load.y, next[1]);
     const d = Math.hypot(dx, dy);

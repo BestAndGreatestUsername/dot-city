@@ -818,6 +818,28 @@ describe('the AI at war', () => {
     expect(fresh.drag).toBe(s.colonies[1].haul);
   });
 
+  it('more than three hands pull a load a little faster, the more the faster', () => {
+    const pulled = (n: number) => {
+      const s = arena();
+      const chest = at(15, 5);
+      s.feature[chest] = 2;
+      for (let i = 0; i < n; i++) spawn(s, 2, UnitType.Shield, 16.5 + (i % 4) * 0.3, 4.5 + Math.floor(i / 4) * 0.4);
+      expect(applyCommand(s, calm, { type: 'haul', owner: 2, cell: chest }, [])).toBe(true);
+      run(s, 30);
+      const x0 = s.loads[0].x;
+      run(s, 60);
+      return s.loads[0].x - x0;
+    };
+    const three = pulled(3);
+    const six = pulled(6);
+    const twelve = pulled(12);
+    expect(three).toBeGreaterThan(0);
+    expect(six).toBeGreaterThan(three * 1.15);
+    expect(twelve).toBeGreaterThan(six * 1.15);
+    // Only a little faster: a dozen hands are not four times as quick as three.
+    expect(twelve).toBeLessThan(three * 2.2);
+  });
+
   it('a crew stuck at a load that will not budge lets it go after a while, instead of standing there for good', () => {
     const s = arena();
     const chest = at(15, 5);
