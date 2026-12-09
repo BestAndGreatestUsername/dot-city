@@ -122,14 +122,6 @@ function turnRate(t: Tuning, type: number): number {
   return 0.45;
 }
 
-/**
- * After a new order, each unit takes up to a second to notice it (some quicker than others), so
- * an army does not wheel round all at once.
- */
-function orderLag(u: Unit): number {
-  return (u.id * 37) % 11;
-}
-
 function isSlowed(s: GameState, u: Unit): boolean {
   return (u.slowUntil ?? 0) > s.tick;
 }
@@ -1024,10 +1016,6 @@ export function stepUnits(s: GameState, t: Tuning, events: SimEvent[]): void {
         }
       }
     }
-
-    // A fresh order: each unit takes a moment to notice it, so the army does not wheel as one.
-    const since = s.tick - (colony.orderTick ?? -1000);
-    if (since >= 0 && since < orderLag(u)) continue;
 
     // On a rope: walk to the landmark being hauled and pull it along.
     // A rival's city in the way (of the hauler, or of the load) is not walked through: broken.
