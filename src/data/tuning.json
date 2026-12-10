@@ -1242,7 +1242,7 @@
       "nukeShield": 0.2
     },
     "dronebay": {
-      "cost": 230,
+      "cost": 140,
       "health": 120
     },
     "rockets": {
